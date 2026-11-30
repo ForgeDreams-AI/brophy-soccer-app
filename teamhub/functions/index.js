@@ -97,8 +97,11 @@ async function sendBatch(tokens, tokenToUid, data, urgent) {
   resp.responses.forEach((r, i) => {
     if (r.success) return;
     const code = r.error?.code || "";
+    // mismatched-credential = token made with a push key from another
+    // project (the old custom key) — it can never be delivered, so prune it.
     if (code === "messaging/invalid-registration-token"
-        || code === "messaging/registration-token-not-registered") {
+        || code === "messaging/registration-token-not-registered"
+        || code === "messaging/mismatched-credential") {
       const tok = tokens[i];
       const uid = tokenToUid.get(tok);
       if (!uid) return;
@@ -231,7 +234,7 @@ exports.onPushTest = onDocumentCreated("pushTests/{id}", async (event) => {
       if (r.success) return;
       const code = r.error?.code || "unknown";
       result.errors.push(code);
-      if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered") stale.push(tokens[i]);
+      if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered" || code === "messaging/mismatched-credential") stale.push(tokens[i]);
     });
     if (stale.length) await db.doc(`users/${t.uid}`).update({ fcmTokens: FieldValue.arrayRemove(...stale) });
     void tokenToUid;

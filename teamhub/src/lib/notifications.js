@@ -12,7 +12,14 @@ import { getToken, onMessage } from "firebase/messaging";
 import { addDoc, collection, doc, getDoc, onSnapshot, serverTimestamp, updateDoc, arrayUnion, arrayRemove } from "firebase/firestore";
 import { messaging, db } from "../firebase";
 
-const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY || "";
+// Push key: we use Firebase's built-in web-push key (no vapidKey passed to
+// getToken). The custom key in VITE_FIREBASE_VAPID_KEY didn't belong to the
+// brophy-soccer-app project, so every send failed with
+// "messaging/mismatched-credential" (2026-11-30). Firebase's default key always
+// matches the project. Phones re-register automatically on next open
+// (refreshPushToken), and the server prunes the old tokens.
+const VAPID_KEY = "firebase-default";
+const tokenOptions = (registration) => ({ serviceWorkerRegistration: registration });
 
 export const notificationsSupported = () =>
   typeof window !== "undefined"
@@ -39,10 +46,7 @@ export async function enablePushNotifications(uid) {
   const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
   await navigator.serviceWorker.ready;
 
-  const token = await getToken(messaging, {
-    vapidKey: VAPID_KEY,
-    serviceWorkerRegistration: registration,
-  });
+  const token = await getToken(messaging, tokenOptions(registration));
   if (!token) throw new Error("Couldn't get a push token from FCM.");
 
   await updateDoc(doc(db, "users", uid), {
@@ -92,7 +96,7 @@ export async function refreshPushToken(uid) {
   try {
     const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
     await navigator.serviceWorker.ready;
-    const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: registration });
+    const token = await getToken(messaging, tokenOptions(registration));
     if (!token) return;
     const old = deviceToken();
     let last = 0;
@@ -179,7 +183,7 @@ export async function pushDiagnostics(uid) {
   } catch (e) { add("Background helper installed", false, e?.message || ""); return checks; }
   add("Background helper installed", Boolean(reg?.active || reg?.installing || reg?.waiting));
   let token;
-  try { token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg }); } catch (e) { add("This phone registered for push", false, e?.message || ""); return checks; }
+  try { token = await getToken(messaging, tokenOptions(reg)); } catch (e) { add("This phone registered for push", false, e?.message || ""); return checks; }
   const sub = await reg.pushManager?.getSubscription?.().catch(() => null);
   if (!add("This phone registered for push", Boolean(token && sub !== null))) return checks;
   // Make sure the account has this phone's token (repairs a lost save).
