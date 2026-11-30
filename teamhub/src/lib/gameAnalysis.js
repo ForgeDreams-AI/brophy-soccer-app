@@ -4,16 +4,19 @@
 // no LLM, no backend. A section is left out when there is no data for it —
 // nothing is ever guessed. Team-first: players are only ever named for
 // something they did well; what to improve is framed for the team.
-import { score, playerLines, teamTotals } from "./gameStats.js";
-import { shotZones, shotSources, passCompletion, passNetwork, turnoverDamage, regainValue, possessionByHalf, subImpact, chains } from "./gameAnalytics.js";
+import { score, playerLines, teamTotals, minuteOf, possessionTotals } from "./gameStats.js";
+import { shotZones, shotSources, passCompletion, passNetwork, turnoverDamage, regainValue, possessionByHalf, subImpact, chains, scoreStates, PERIODS, byClock } from "./gameAnalytics.js";
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 const join = (parts) => parts.filter(Boolean).join(", ");
 
 // game: games/{id} doc; events: its gameEvents; nameOf(uid) → display name.
+// context (optional): { keeperIds: [uid], others: [{ game, events }] } — the
+// team's goalkeepers and its OTHER finished games, for the keeper line and
+// the season comparison.
 // Returns { sections: [{ title, lines: [string] }], text }.
-export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Date.now()) {
+export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Date.now(), context = {}) {
   const name = (uid) => nameOf(uid) || null;
   const sections = [];
   const add = (title, lines) => { const l = lines.filter(Boolean); if (l.length) sections.push({ title, lines: l }); };
@@ -26,6 +29,21 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
   // 1. Result
   const res = sc.us > sc.them ? "Win" : sc.us < sc.them ? "Loss" : "Draw";
   add("Result", [`${game.homeAway === "away" ? `${opp} ${sc.them}–${sc.us} Brophy` : `Brophy ${sc.us}–${sc.them} ${opp}`} · ${res}${game.date ? ` (${game.date})` : ""}.`]);
+  const ordered = byClock(ev);
+  const states = scoreStates([game], { [game.id]: ev }, now);
+
+  // Key moments: goals (with the assist recorded with them) and cards, by minute.
+  const moments = [];
+  ordered.forEach((e, i) => {
+    if (e.type === "goal") {
+      const a = ordered.slice(i + 1, i + 3).find((x) => x.type === "assist" && (x.ms || 0) - (e.ms || 0) <= 120000);
+      moments.push(`${minuteOf(e.ms || 0)}′ ⚽ Goal${name(e.uid) ? ` — ${name(e.uid)}` : ""}${a && name(a.uid) ? ` (assist ${name(a.uid)})` : ""}`);
+    } else if (e.type === "opp_goal") moments.push(`${minuteOf(e.ms || 0)}′ ${opp} goal`);
+    else if (e.type === "red") moments.push(`${minuteOf(e.ms || 0)}′ 🟥 Red card`);
+  });
+  const ydCount = ev.filter((e) => e.type === "yellow").length;
+  if (ydCount) moments.push(`🟨 ${plural(ydCount, "yellow card")}`);
+  add("Key moments", moments);
 
   // 2. Standouts — the top 2–3 positive lines (goals, assists, key passes, saves).
   const standouts = Object.entries(lines)
@@ -97,6 +115,41 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
   else if (halves) possession.push(`Possession: ${halves}.`);
   add("Possession", possession);
 
+  // Momentum: shots for / against in 15-minute spells, and the score state.
+  const momentum = [];
+  const spells = PERIODS.map(([label, a, b]) => {
+    const inP = ev.filter((e) => { const m = (e.ms || 0) / 60000; return m >= a && m < b; });
+    return {
+      label,
+      shots: inP.filter((e) => ["goal", "shot_on", "shot_off"].includes(e.type)).length,
+      opp: inP.filter((e) => e.type === "opp_shot" || e.type === "opp_goal").length,
+      gf: inP.filter((e) => e.type === "goal").length,
+      ga: inP.filter((e) => e.type === "opp_goal").length,
+    };
+  }).filter((p) => p.shots || p.opp);
+  if (t.shots + t.oppShots >= 6 && spells.length >= 2) {
+    const best = [...spells].sort((a, b) => (b.shots - b.opp) - (a.shots - a.opp))[0];
+    const worst = [...spells].sort((a, b) => (b.opp - b.shots) - (a.opp - a.shots))[0];
+    if (best.shots - best.opp >= 2) momentum.push(`Best spell: ${best.label} — ${best.shots} shots to ${best.opp}${best.gf ? `, ${plural(best.gf, "goal")}` : ""}.`);
+    if (worst !== best && worst.opp - worst.shots >= 2) momentum.push(`Toughest spell: ${worst.label} — ${opp} had ${worst.opp} shots to our ${worst.shots}${worst.ga ? `, ${plural(worst.ga, "goal")} against` : ""}.`);
+  }
+  const st = [states.winning.min && `ahead for ${states.winning.min} min`, states.drawing.min && `level for ${states.drawing.min} min`, states.losing.min && `behind for ${states.losing.min} min`].filter(Boolean);
+  if (st.length > 1) momentum.push(`Score: ${st.join(", ")}.`);
+  add("Momentum", momentum);
+
+  // Goalkeeping: saves vs goals against, credited to the keeper on the field.
+  const saves = ev.filter((e) => e.type === "save");
+  const keeper = [];
+  if (saves.length || sc.them) {
+    const sp = pct(saves.length, saves.length + sc.them);
+    keeper.push(`${plural(saves.length, "save")}, ${plural(sc.them, "goal")} against${sp != null ? ` — ${sp}% of shots on target stopped` : ""}${sc.them === 0 ? " · clean sheet" : ""}.`);
+    const bySaver = {};
+    for (const e of saves) if (e.uid) bySaver[e.uid] = (bySaver[e.uid] || 0) + 1;
+    const top = Object.entries(bySaver).sort((a, b) => b[1] - a[1])[0];
+    if (top && name(top[0]) && top[1] >= 2) keeper.push(`${name(top[0])} made ${top[1]} saves.`);
+  }
+  add("Goalkeeping", keeper);
+
   // 7. Subs — what changed when subs came on (team-first; only positives named).
   const subs = ev.filter((e) => e.type === "sub" && e.inUid).sort((a, b) => (a.ms || 0) - (b.ms || 0));
   const subLines = [];
@@ -111,6 +164,42 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
   }
   add("Subs", subLines);
 
+  // Discipline — team totals only.
+  if (t.fouls || t.yellow || t.red) add("Discipline", [`${join([t.fouls && plural(t.fouls, "foul"), t.yellow && plural(t.yellow, "yellow card"), t.red && plural(t.red, "red card")])}.`]);
+
+  // Compared with the season: this game vs the average of the other finished games.
+  const others = (context.others || []).filter((o) => o.game?.status === "final" && o.game.id !== game.id);
+  if (others.length >= 2) {
+    const avg = (f) => { const v = others.map(f).filter((x) => x != null); return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null; };
+    const tt = (o) => teamTotals(o.game, o.events, now);
+    const cmp = [];
+    // lowerIsBetter: goals against. "better" / "worse" / "same" vs the average.
+    const line = (label, mine, theirs, unit = "", lowerIsBetter = false) => {
+      if (mine == null || theirs == null) return;
+      const better = lowerIsBetter ? mine < theirs : mine > theirs;
+      const verdict = mine === theirs ? "same" : better ? "better" : "worse";
+      cmp.push(`${label} ${mine}${unit} (avg ${theirs}${unit}, ${verdict})`);
+    };
+    line("Goals", sc.us, avg((o) => score(o.events).us));
+    line("Against", sc.them, avg((o) => score(o.events).them), "", true);
+    line("Shots", t.shots, avg((o) => tt(o).shots));
+    line("On target", pct(t.shotsOn, t.shots), avg((o) => { const x = tt(o); return pct(x.shotsOn, x.shots); }), "%");
+    line("Pass completion", pc.all, avg((o) => passCompletion(o.events).all), "%");
+    line("Possession", t.possession, avg((o) => possessionTotals(o.game.possession, now).usPct), "%");
+    if (cmp.length) add("Compared with the season", [`vs the other ${others.length} games: ${cmp.join(" · ")}.`]);
+  }
+
+  // Keep doing — what the numbers say went well (team-first).
+  const keep = [];
+  if (sc.them === 0 && ev.length) keep.push(`Clean sheet — ${opp} didn't score.`);
+  if (t.shots >= 4 && pct(t.shotsOn, t.shots) >= 50) keep.push(`Finishing: ${pct(t.shotsOn, t.shots)}% of shots on target.`);
+  if (pc.passes + pc.lost >= 10 && pc.all >= 80) keep.push(`Ball retention: ${pc.all}% pass completion.`);
+  if (rv.total.toShot >= 2) keep.push(`Winning it back high: ${rv.total.toShot} regains turned into shots within a minute.`);
+  if (t.shots - t.oppShots >= 5) keep.push(`Pressure: out-shot ${opp} ${t.shots}–${t.oppShots}.`);
+  if (t.possession != null && t.possession >= 55) keep.push(`Control: ${t.possession}% of the ball.`);
+  if (states.losing.min > 0 && sc.us >= sc.them) keep.push(`Resilience: came back from behind to ${sc.us > sc.them ? "win" : "draw"}.`);
+  add("Keep doing", keep.slice(0, 3));
+
   // 8. Work on — 2–3 concrete points, only from the numbers above.
   const work = [];
   if (t.shots >= 4 && pct(t.shotsOn, t.shots) < 40) work.push(`Shot quality: ${pct(t.shotsOn, t.shots)}% of shots were on target — work on getting shots on frame and on creating closer chances.`);
@@ -122,6 +211,16 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
   if (t.oppShots >= t.shots + 5) work.push(`Defending: ${opp} out-shot us ${t.oppShots}–${t.shots} — work on pressing triggers and winning second balls.`);
   if (t.oppCorners >= t.corners + 4) work.push(`Set pieces against: ${t.oppCorners} ${opp} corners — work on clearances and defending corners.`);
   add("Work on", work.slice(0, 3));
+
+  // Summary: one line — the result plus the two clearest reasons from the numbers.
+  const verb = sc.us > sc.them ? "Won" : sc.us < sc.them ? "Lost" : "Drew";
+  const why = [];
+  if (states.losing.min > 0 && sc.us >= sc.them) why.push("came from behind");
+  if (Math.abs(t.shots - t.oppShots) >= 3) why.push(t.shots > t.oppShots ? `out-shot them ${t.shots}–${t.oppShots}` : `were out-shot ${t.oppShots}–${t.shots}`);
+  if (t.possession != null && (t.possession >= 55 || t.possession <= 45)) why.push(`had ${t.possession}% of the ball`);
+  if (sc.them === 0 && ev.length) why.push("kept a clean sheet");
+  if (td.total.toGoal) why.push(`gave up ${plural(td.total.toGoal, "goal")} straight from a lost ball`);
+  sections.unshift({ title: "Summary", lines: [`${verb} ${sc.us}–${sc.them} ${game.homeAway === "away" ? "at" : "vs"} ${opp}${why.length ? `: ${why.slice(0, 2).join(" and ")}` : ""}.`] });
 
   const text = sections.map((s) => `${s.title}\n${s.lines.map((l) => `• ${l}`).join("\n")}`).join("\n\n");
   return { sections, text };

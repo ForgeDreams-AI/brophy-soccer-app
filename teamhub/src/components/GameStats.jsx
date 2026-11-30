@@ -825,17 +825,31 @@ async function renderReportCard(game, events, playerById) {
 }
 
 // ─── One game: summary ─────────────────────────────────────────────────────
+// Share the analysis text (phone share sheet → Messages, email, notes…),
+// falling back to the clipboard.
+const copyAnalysis = async (text) => {
+  try { await navigator.clipboard.writeText(text || ""); toast("Analysis copied.", "success"); }
+  catch { toast("Couldn't copy on this device."); }
+};
+const shareAnalysis = async (game, text) => {
+  const title = `Game analysis — ${game.homeAway === "away" ? "@" : "vs"} ${game.opponent || ""} (${game.date || ""})`;
+  if (navigator.share) {
+    try { await navigator.share({ title, text: `${title}\n\n${text || ""}` }); return; } catch (e) { if (e?.name === "AbortError") return; }
+  }
+  copyAnalysis(`${title}\n\n${text || ""}`);
+};
+
 // Coach-only "Analyze game" (docs/GAME_ANALYSIS_SPEC.md): a rules-based
 // tactical breakdown built from this game's numbers, saved on the game doc
 // (analysis: { sections, text, createdAt, createdByUid }) so it's there on
 // reload; Regenerate overwrites it. Finished games only.
-function GameAnalysisCard({ game, events, playerById, userUid }) {
+function GameAnalysisCard({ game, events, playerById, userUid, season = {} }) {
   const [busy, setBusy] = useState(false);
   const saved = game.analysis;
   const run = async () => {
     setBusy(true);
     try {
-      const { sections, text } = buildGameAnalysis(game, events, (u) => playerById[u]?.name || "", nowMs());
+      const { sections, text } = buildGameAnalysis(game, events, (u) => playerById[u]?.name || "", nowMs(), season);
       await updateDoc(doc(db, "games", game.id), { analysis: { sections, text, createdAt: new Date().toISOString(), createdByUid: userUid || "" } });
     } catch (e) { toast("Couldn't analyze — " + (e?.message || "")); }
     setBusy(false);
@@ -855,20 +869,31 @@ function GameAnalysisCard({ game, events, playerById, userUid }) {
         </>
       ) : (
         <div className="space-y-3">
-          {(saved.sections || []).map((sec) => (
+          {(saved.sections || []).map((sec) => sec.title === "Summary" ? (
+            <p key={sec.title} className="text-[15px] font-black text-slate-900 leading-snug">{sec.lines[0]}</p>
+          ) : (sec.title === "Keep doing" || sec.title === "Work on") ? (
+            <div key={sec.title} className={`rounded-xl p-3 ${sec.title === "Keep doing" ? "bg-emerald-50" : "bg-red-50"}`}>
+              <div className={`text-[10px] font-black uppercase tracking-wider mb-1 ${sec.title === "Keep doing" ? "text-emerald-700" : ""}`} style={sec.title === "Work on" ? { color: RED } : undefined}>{sec.title === "Keep doing" ? "✓ Keep doing" : "→ Work on"}</div>
+              <ul className="space-y-1">{sec.lines.map((l, i) => <li key={i} className="text-[13px] text-slate-800 leading-snug">{l}</li>)}</ul>
+            </div>
+          ) : (
             <div key={sec.title}>
-              <div className="text-[10px] font-black uppercase tracking-wider mb-0.5" style={{ color: sec.title === "Work on" ? RED : "#64748b" }}>{sec.title}</div>
+              <div className="text-[10px] font-black uppercase tracking-wider mb-0.5 text-slate-500">{sec.title}</div>
               <ul className="space-y-0.5">{sec.lines.map((l, i) => <li key={i} className="text-[13px] text-slate-800 leading-snug">{l}</li>)}</ul>
             </div>
           ))}
-          {saved.createdAt && <p className="text-[10px] text-slate-400">Analyzed {new Date(saved.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>}
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button onClick={() => shareAnalysis(game, saved.text)} className="h-10 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5"><Send className="w-3.5 h-3.5" /> Share</button>
+            <button onClick={() => copyAnalysis(saved.text)} className="h-10 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">Copy text</button>
+          </div>
+          {saved.createdAt && <p className="text-[10px] text-slate-400">Analyzed {new Date(saved.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · from the tracked stats only</p>}
         </div>
       )}
     </div>
   );
 }
 
-function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, onTrack, onBack, highlightUid = null, onSendReport, people = [], userUid = "" }) {
+function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, onTrack, onBack, highlightUid = null, onSendReport, people = [], userUid = "", season = {} }) {
   const sc = score(events);
   const t = teamTotals(game, events);
   const lines = playerLines(game, events);
@@ -947,7 +972,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
         <ShotLegend />
       </div>
       <GameInsights game={game} events={events} playerById={playerById} />
-      {isCoach && game.status === "final" && <GameAnalysisCard game={game} events={events} playerById={playerById} userUid={userUid} />}
+      {isCoach && game.status === "final" && <GameAnalysisCard game={game} events={events} playerById={playerById} userUid={userUid} season={season} />}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
         <h4 className="font-bold text-sm text-slate-900 mb-1">Players</h4>
         <StatsTable lines={lines} playerById={playerById} highlightUid={highlightUid} />
@@ -1293,7 +1318,8 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
     );
   }
   if (openGame) {
-    return <GameSummary game={openGame} events={eventsByGame[openGame.id] || []} playerById={playerById} isCoach={isCoach} canRecord={canRecord} people={players} onTrack={() => setTracking(openGame.id)} onBack={() => setOpenId(null)} highlightUid={isCoach ? null : user.uid} onSendReport={onSendReport} userUid={user.uid} />;
+    return <GameSummary game={openGame} events={eventsByGame[openGame.id] || []} playerById={playerById} isCoach={isCoach} canRecord={canRecord} people={players} onTrack={() => setTracking(openGame.id)} onBack={() => setOpenId(null)} highlightUid={isCoach ? null : user.uid} onSendReport={onSendReport} userUid={user.uid}
+      season={{ keeperIds: players.gkIds || [], others: games.filter((g) => g.status === "final" && g.id !== openGame.id).map((g) => ({ game: g, events: eventsByGame[g.id] || [] })) }} />;
   }
 
   const rec = record(games, eventsByGame);

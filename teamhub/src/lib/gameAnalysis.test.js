@@ -25,7 +25,12 @@ describe("buildGameAnalysis", () => {
   const sec = (t) => sections.find((s) => s.title === t);
 
   it("has the sections in spec order, only with data", () => {
-    expect(sections.map((s) => s.title)).toEqual(["Result", "Standouts", "Attack", "Passing", "Turnovers", "Possession", "Subs", "Work on"]);
+    const titles = sections.map((s) => s.title);
+    // Spec order preserved; extra sections slot in between.
+    const spec = ["Result", "Standouts", "Attack", "Passing", "Turnovers", "Possession", "Subs", "Work on"];
+    expect(titles.filter((t) => spec.includes(t))).toEqual(spec);
+    expect(titles[0]).toBe("Summary");
+    expect(titles).toContain("Key moments");
   });
   it("reports the result from the events", () => {
     expect(sec("Result").lines[0]).toMatch(/^Brophy 2–1 Xavier · Win/);
@@ -51,11 +56,34 @@ describe("buildGameAnalysis", () => {
   });
   it("leaves out sections with no data (never guesses)", () => {
     const empty = buildGameAnalysis({ ...game, possession: null, starters: [] }, [], nameOf, 0);
-    expect(empty.sections.map((s) => s.title)).toEqual(["Result"]);
-    expect(empty.sections[0].lines[0]).toMatch(/0–0 Xavier · Draw/);
+    expect(empty.sections.map((s) => s.title)).toEqual(["Summary", "Result"]);
+    expect(empty.sections[1].lines[0]).toMatch(/0–0 Xavier · Draw/);
+    expect(empty.sections[0].lines[0]).toBe("Drew 0–0 vs Xavier.");
+  });
+  it("summary gives the result and the clearest reasons", () => {
+    expect(sec("Summary").lines[0]).toMatch(/^Won 2–1 vs Xavier/);
+  });
+  it("key moments list goals with minute, scorer and assist", () => {
+    const km = sec("Key moments").lines;
+    expect(km.some((l) => /′ ⚽ Goal — Conor Byers \(assist Will Osborne\)/.test(l))).toBe(true);
+    expect(km.some((l) => /′ Xavier goal/.test(l))).toBe(true);
+  });
+  it("compares with the season only when there are 2+ other finished games", () => {
+    expect(sec("Compared with the season")).toBeUndefined();
+    const other = (id, goals) => ({ game: { id, status: "final", starters: [], clock: { elapsedMs: 0 } }, events: Array.from({ length: goals }, (_, i) => ({ id: `${id}${i}`, gameId: id, type: "goal", ms: i })) });
+    const r = buildGameAnalysis(game, events, nameOf, 0, { others: [other("o1", 0), other("o2", 1)] });
+    const c = r.sections.find((x) => x.title === "Compared with the season").lines[0];
+    expect(c).toContain("vs the other 2 games");
+    expect(c).toContain("Goals 2 (avg 0.5, better)");
+    expect(c).toContain("Against 1 (avg 0, worse)");
+  });
+  it("keep doing lists data-backed positives", () => {
+    const r = buildGameAnalysis(game, events.filter((x) => x.type !== "opp_goal" && x.type !== "opp_shot"), nameOf, 0);
+    expect(r.sections.find((x) => x.title === "Keep doing").lines.join(" ")).toContain("Clean sheet");
   });
   it("away games read opponent first", () => {
     const r = buildGameAnalysis({ ...game, homeAway: "away" }, events, nameOf, 0);
-    expect(r.sections[0].lines[0]).toMatch(/^Xavier 1–2 Brophy · Win/);
+    expect(r.sections.find((x) => x.title === "Result").lines[0]).toMatch(/^Xavier 1–2 Brophy · Win/);
+    expect(r.sections[0].lines[0]).toMatch(/^Won 2–1 at Xavier/);
   });
 });
