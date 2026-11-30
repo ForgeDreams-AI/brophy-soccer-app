@@ -12,14 +12,14 @@ import { getToken, onMessage } from "firebase/messaging";
 import { addDoc, collection, doc, getDoc, onSnapshot, serverTimestamp, updateDoc, arrayUnion, arrayRemove } from "firebase/firestore";
 import { messaging, db } from "../firebase";
 
-// Push key: we use Firebase's built-in web-push key (no vapidKey passed to
-// getToken). The custom key in VITE_FIREBASE_VAPID_KEY didn't belong to the
-// brophy-soccer-app project, so every send failed with
-// "messaging/mismatched-credential" (2026-11-30). Firebase's default key always
-// matches the project. Phones re-register automatically on next open
-// (refreshPushToken), and the server prunes the old tokens.
-const VAPID_KEY = "firebase-default";
-const tokenOptions = (registration) => ({ serviceWorkerRegistration: registration });
+// Push key: the project's own web-push key (VITE_FIREBASE_VAPID_KEY, from
+// Firebase console → Cloud Messaging → Web Push certificates). iPhones
+// (Apple's push service) need it — with Firebase's built-in default key,
+// real sends to Safari/iOS fail with messaging/invalid-argument even though
+// a dry run passes (2026-11-30). The earlier "mismatched-credential" was the
+// functions' account missing FCM send permission, not this key.
+const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY || "";
+const tokenOptions = (registration) => ({ vapidKey: VAPID_KEY, serviceWorkerRegistration: registration });
 
 export const notificationsSupported = () =>
   typeof window !== "undefined"
@@ -64,7 +64,7 @@ export async function enablePushNotifications(uid) {
 const PUSH_OFF_KEY = "brophy_push_off";
 // Bump to make every phone re-register once on its next open (v2: switch to
 // Firebase's default push key, 2026-11-30).
-const PUSH_REGISTRATION_VERSION = "3"; // v3: re-save tokens pruned during the FCM permission outage (2026-11-30)
+const PUSH_REGISTRATION_VERSION = "4"; // v4: back to the project's own web-push key (iPhone needs it), 2026-11-30
 const PUSH_VERSION_KEY = "brophy_push_version";
 
 // This device's FCM token, remembered at enable time so "Turn off" and
