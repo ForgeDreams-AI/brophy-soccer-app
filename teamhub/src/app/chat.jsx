@@ -984,8 +984,7 @@ export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = 
   // thread exists locally until the first message is sent).
   const [startedDm, setStartedDm] = useState(null); // { uid, name }
   const dmThreads = useMemo(() => {
-    if (isOrgAdmin) return [];
-    if (!isAdmin) return [{ id: "coach-dm", name: coachDmName, dm: true }];
+    if (!isAdmin && !isOrgAdmin) return [{ id: "coach-dm", name: coachDmName, dm: true }];
     const byThread = new Map();
     dms.forEach((d) => { if (!byThread.has(d.threadId)) byThread.set(d.threadId, d); });
     const threads = [...byThread.entries()].map(([tid, d]) => ({ id: `dm:${tid}`, name: (dms.find((x) => x.threadId === tid && !x.isCoach)?.senderName) || d.senderName || "Player", dm: true }));
@@ -1197,7 +1196,7 @@ export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = 
   // unread badge clears, like a channel's).
   const dmReadMarkedRef = useRef(new Set());
   useEffect(() => {
-    if (shared || !activeConv || !isDM) return;
+    if (shared || !activeConv || !isDM || isOrgAdmin) return; // admin views only
     const toMark = dmMessages
       .filter((d) => d.senderUid !== user.uid)
       .filter((d) => !d.readBy?.[user.uid])
@@ -1208,7 +1207,7 @@ export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = 
     markDMsRead?.(toMark).catch(() => {
       toMark.forEach((id) => dmReadMarkedRef.current.delete(id));
     });
-  }, [dmMessages, shared, activeConv, isDM, user.uid, markDMsRead]);
+  }, [dmMessages, shared, activeConv, isDM, user.uid, markDMsRead, isOrgAdmin]);
 
   const isOwn = (m) => m.senderUid === user.uid;
   const readByCount = (m) => Object.keys(m.readBy || {}).filter((uid) => uid !== user.uid).length;
@@ -1320,12 +1319,12 @@ export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = 
       if (m.senderUid !== user.uid && !m.readBy?.[user.uid]) meta[id].unread = (meta[id].unread || 0) + 1;
     });
     dms.forEach((d) => {
-      const id = isAdmin ? `dm:${d.threadId}` : "coach-dm";
+      const id = isAdmin || isOrgAdmin ? `dm:${d.threadId}` : "coach-dm";
       bump(id, msOf(d.createdAt), d.createdAt, d.text || "", d.senderName);
-      if (d.senderUid !== user.uid && !d.readBy?.[user.uid]) meta[id].unread = (meta[id].unread || 0) + 1;
+      if (!isOrgAdmin && d.senderUid !== user.uid && !d.readBy?.[user.uid]) meta[id].unread = (meta[id].unread || 0) + 1;
     });
     return meta;
-  }, [messages, dms, isAdmin, user.uid]);
+  }, [messages, dms, isAdmin, isOrgAdmin, user.uid]);
   const convList = channels
     .map((c) => ({ ...c, meta: convMetaById[c.id] || {} }))
     .sort((a, b) => {
@@ -1388,9 +1387,9 @@ export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = 
           <ul className="divide-y divide-slate-100">
             {channelConvs.map((c) => convRow(c))}
           </ul>
-          {!isOrgAdmin && (
+          {(
             <>
-              <div className="px-4 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Direct messages</div>
+              <div className="px-4 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Direct messages{isOrgAdmin ? " · view only" : ""}</div>
               {dmPlayers.length > 0 && (
                 <div className="px-4 pb-2">
                   <select value="" onChange={(e) => startDmWith(e.target.value)} aria-label="Message a player" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs bg-white text-slate-600">
@@ -1551,6 +1550,11 @@ export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = 
           <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendImage(f); e.target.value = ""; }} />
           <input ref={videoInputRef} type="file" accept="video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendVideo(f); e.target.value = ""; }} />
           <input ref={fileInputRef} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f); e.target.value = ""; }} />
+          {isOrgAdmin ? (
+            <div className="px-4 py-3 border-t border-slate-200 bg-white text-center text-[12px] text-slate-500" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+              👁️ View only — you can see this conversation as program admin, but only the player and their coach message here.
+            </div>
+          ) : (
           <ChatComposer
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -1563,6 +1567,7 @@ export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = 
               { key: "file", label: "File", icon: Paperclip, disabled: uploading, onClick: () => fileInputRef.current?.click() },
             ]}
           />
+          )}
           {dmAction && (
             <MessageActionSheet
               preview={dmAction.text}

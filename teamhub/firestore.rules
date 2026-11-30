@@ -420,7 +420,9 @@ service cloud.firestore {
     // Any team member may mark a message read (only the `readBy` map), like
     // message readBy; only the team's coach deletes.
     match /dms/{id} {
-      allow read:   if isTeamCoachOf(rTeam()) || (signedIn() && resource.data.threadId == request.auth.uid && isMemberOf(rTeam()));
+      // The program admin can READ every thread (oversight of coach–player
+      // messages, decision 2026-11-30) but never posts or edits in one.
+      allow read:   if isTeamCoachOf(rTeam()) || isOrgAdmin() || (signedIn() && resource.data.threadId == request.auth.uid && isMemberOf(rTeam()));
       allow create: if signedIn() && request.resource.data.senderUid == request.auth.uid
                     && isMemberOf(wTeam())
                     && (isTeamCoachOf(wTeam()) || request.resource.data.threadId == request.auth.uid);

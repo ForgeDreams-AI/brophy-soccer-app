@@ -1239,14 +1239,13 @@ export default function TeamHubRolesApp() {
   }, [isCoach, eventsRaw, chatGroups, messages, groupsList]);
 
   // Direct messages with the team's coach. Players read only their own
-  // thread; a team coach reads all threads on their team. The org admin
-  // does not subscribe at all — DMs are between a player and their own
-  // team's coach only (decision 2026-11-08). (No orderBy in the query to
-  // avoid a composite index.)
+  // thread; a team coach reads all threads on their team; the org admin
+  // reads all threads too, view-only (decision 2026-11-30 — oversight of
+  // coach–player messages; they never post in a DM).
   const dms = useCollection(
-    noData ? null : (user && user.role !== "orgAdmin" ? "dms" : null),
+    noData ? null : (user ? "dms" : null),
     where("teamId", "==", activeTeamId),
-    ...(isTeamCoach ? [] : [where("threadId", "==", user?.uid || "_")]),
+    ...(isTeamCoach || user?.role === "orgAdmin" ? [] : [where("threadId", "==", user?.uid || "_")]),
     orderBy("createdAt", "desc"),
     limit(msgLimit),
   );
@@ -1285,7 +1284,8 @@ export default function TeamHubRolesApp() {
   // plus DM messages not sent by me and not yet in readBy.
   const chatUnread = useMemo(
     () => messages.filter((m) => m.senderUid !== user?.uid && !m.readBy?.[user?.uid]).length
-      + dms.filter((d) => d.senderUid !== user?.uid && !d.readBy?.[user?.uid]).length,
+      // The org admin only views DMs (can't mark them read), so they don't count.
+      + (user?.role === "orgAdmin" ? 0 : dms.filter((d) => d.senderUid !== user?.uid && !d.readBy?.[user?.uid]).length),
     [messages, dms, user],
   );
 
