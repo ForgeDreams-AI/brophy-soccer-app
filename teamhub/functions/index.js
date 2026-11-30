@@ -83,9 +83,11 @@ async function sendToTokens({ tokens, tokenToUid }, { title, body, link, tag, ca
 async function sendBatch(tokens, tokenToUid, data, urgent) {
   const message = {
     data, // all strings — the service worker shows it (public/firebase-messaging-sw.js)
+    // No webpush.fcmOptions.link: FCM rejects anything but a full https URL
+    // (relative "/?tab=…" → messaging/invalid-argument). Taps are handled by
+    // our service worker from data.link instead.
     webpush: {
       headers: { Urgency: urgent ? "high" : "normal", TTL: "86400" },
-      fcmOptions: { link: data.link || "/" },
     },
     tokens,
   };
@@ -97,11 +99,8 @@ async function sendBatch(tokens, tokenToUid, data, urgent) {
   resp.responses.forEach((r, i) => {
     if (r.success) return;
     const code = r.error?.code || "";
-    // mismatched-credential = token made with a push key from another
-    // project (the old custom key) — it can never be delivered, so prune it.
     if (code === "messaging/invalid-registration-token"
-        || code === "messaging/registration-token-not-registered"
-        || code === "messaging/mismatched-credential") {
+        || code === "messaging/registration-token-not-registered") {
       const tok = tokens[i];
       const uid = tokenToUid.get(tok);
       if (!uid) return;
@@ -227,7 +226,7 @@ exports.onPushTest = onDocumentCreated("pushTests/{id}", async (event) => {
   if (tokens.length) {
     const resp = await getMessaging().sendEachForMulticast({
       data: { title: "🔔 Test notification", body: "Push works on this phone.", link: "/?tab=home", tag: `test-${event.params.id}`, kind: "test", group: "Test", line: "Push works on this phone." },
-      webpush: { headers: { Urgency: "high", TTL: "600" }, fcmOptions: { link: "/?tab=home" } },
+      webpush: { headers: { Urgency: "high", TTL: "600" } },
       tokens,
     });
     result.sent = resp.successCount;
@@ -235,8 +234,9 @@ exports.onPushTest = onDocumentCreated("pushTests/{id}", async (event) => {
     resp.responses.forEach((r, i) => {
       if (r.success) return;
       const code = r.error?.code || "unknown";
-      result.errors.push(code);
-      if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered" || code === "messaging/mismatched-credential") stale.push(tokens[i]);
+      result.errors.push(`${code}: ${(r.error?.message || "").slice(0, 160)}`);
+      console.warn("push test send error", code, r.error?.message);
+      if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered") stale.push(tokens[i]);
     });
     if (stale.length) await db.doc(`users/${t.uid}`).update({ fcmTokens: FieldValue.arrayRemove(...stale) });
   }

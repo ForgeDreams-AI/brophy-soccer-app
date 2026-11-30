@@ -64,7 +64,7 @@ export async function enablePushNotifications(uid) {
 const PUSH_OFF_KEY = "brophy_push_off";
 // Bump to make every phone re-register once on its next open (v2: switch to
 // Firebase's default push key, 2026-11-30).
-const PUSH_REGISTRATION_VERSION = "2";
+const PUSH_REGISTRATION_VERSION = "3"; // v3: re-save tokens pruned during the FCM permission outage (2026-11-30)
 const PUSH_VERSION_KEY = "brophy_push_version";
 
 // This device's FCM token, remembered at enable time so "Turn off" and
