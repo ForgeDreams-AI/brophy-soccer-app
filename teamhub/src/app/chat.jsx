@@ -233,8 +233,20 @@ export const PollCard = ({ message, own, myUid, onVote, isAdmin = false, onSeeVo
 // players. Players show the display name from their own profile, with their
 // email underneath as the disambiguator. Shared by the create form and the
 // after-the-fact membership editor below so the two can't drift apart.
+const PEOPLE_SECTIONS = [
+  ["Coaches", (r) => r === "admin" || r === "orgAdmin"],
+  ["Players", (r) => !r || r === "player"],
+  ["Team managers", (r) => r === "statistician"],
+];
 export const AudiencePicker = ({ groups = [], players = [], nameOf, mode, setMode, groupIds, setGroupIds, emails, setEmails }) => {
   const toggle = (arr, setArr, val) => setArr(arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val]);
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const shown = players.filter((p) => !needle || `${nameOf(p.email)} ${p.email}`.toLowerCase().includes(needle));
+  const hasRoles = players.some((p) => p.role && p.role !== "player");
+  const sections = hasRoles
+    ? PEOPLE_SECTIONS.map(([label, test]) => [label, shown.filter((p) => test(p.role))]).filter(([, l]) => l.length)
+    : [["Players", shown]];
   return (
     <>
       <div className="flex gap-2">
@@ -255,10 +267,17 @@ export const AudiencePicker = ({ groups = [], players = [], nameOf, mode, setMod
             </div>
           )}
           <div>
-            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">Players</p>
-            {players.length === 0 ? <p className="text-[11px] text-slate-400 italic">No players on the roster yet.</p> : (
-              <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
-                {players.map((p) => {
+            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">People {emails.length > 0 && <span className="text-slate-500">· {emails.length} picked</span>}</p>
+            {players.length === 0 ? <p className="text-[11px] text-slate-400 italic">No one on the roster yet.</p> : (
+              <>
+              {players.length > 8 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email…" className="w-full mb-1.5 border border-slate-200 rounded-lg px-3 py-1.5 text-xs" />}
+              <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-200">
+                {sections.length === 0 && <p className="text-[11px] text-slate-400 italic px-3 py-2">No one matches.</p>}
+                {sections.map(([label, list]) => (
+                  <div key={label}>
+                    <div className="sticky top-0 bg-slate-100 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-500">{label} <span className="text-slate-400">{list.length}</span></div>
+                    <div className="divide-y divide-slate-100">
+                {list.map((p) => {
                   const on = emails.includes(p.email);
                   const nm = nameOf(p.email);
                   return (
@@ -272,7 +291,11 @@ export const AudiencePicker = ({ groups = [], players = [], nameOf, mode, setMod
                     </button>
                   );
                 })}
+                    </div>
+                  </div>
+                ))}
               </div>
+              </>
             )}
           </div>
         </div>
@@ -346,9 +369,10 @@ export const ChannelModal = ({ chatGroups, groups, roster, nameByEmail = {}, onC
   const [emails, setEmails] = useState([]);
   const [busy, setBusy] = useState(false);
   const nameOf = (email) => nameByEmail[(email || "").toLowerCase()] || "";
+  // Everyone on the team (coaches, players, team managers), A→Z by name;
+  // AudiencePicker splits them into sections.
   const players = (roster || [])
-    .filter((r) => !isStaffRole(r.role))
-    // Show players with a known name first, then alphabetically by name/email.
+    .filter((r) => r.email)
     .sort((a, b) => (nameOf(a.email) || a.email || "").localeCompare(nameOf(b.email) || b.email || ""));
 
   const create = async () => {
@@ -881,6 +905,21 @@ export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = 
   const nameByUid = useMemo(() => Object.fromEntries((allUsers || []).map((u) => [u.id, u.name || u.email || "Member"])), [allUsers]);
   // email → display name, for showing roster people by name instead of address.
   const nameByEmail = useMemo(() => Object.fromEntries((allUsers || []).filter((u) => u.email && u.name).map((u) => [u.email.toLowerCase(), u.name])), [allUsers]);
+  // Everyone on the team for the group-chat picker: roster invites plus
+  // signed-in accounts (coaches, invite-link joiners, team managers), one per
+  // email, with the account's role when they've signed in.
+  const teamPeople = useMemo(() => {
+    const m = new Map();
+    for (const inv of invites || []) {
+      const e = (inv.email || inv.id || "").toLowerCase();
+      if (e.includes("@")) m.set(e, { email: e, role: inv.role || "player" });
+    }
+    for (const u of allUsers || []) {
+      const e = (u.email || "").toLowerCase();
+      if (e) m.set(e, { email: e, role: u.role || "player" });
+    }
+    return [...m.values()];
+  }, [invites, allUsers]);
   const rosterPlayers = useMemo(() => (allUsers || []).filter((u) => !isStaffRole(u.role)), [allUsers]);
   const openSeen = (m) => {
     const seenUids = Object.keys(m.readBy || {}).filter((uid) => uid !== m.senderUid);
@@ -1371,7 +1410,7 @@ export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = 
           )}
         </div>
         {channelModal && (
-          <ChannelModal chatGroups={chatGroups} groups={groups} roster={invites} nameByEmail={nameByEmail} onCreate={addChatGroup} onDelete={deleteChatGroup} onUpdate={updateChatGroup} onClose={() => setChannelModal(false)} />
+          <ChannelModal chatGroups={chatGroups} groups={groups} roster={teamPeople} nameByEmail={nameByEmail} onCreate={addChatGroup} onDelete={deleteChatGroup} onUpdate={updateChatGroup} onClose={() => setChannelModal(false)} />
         )}
         {scheduledModal && (
           <ScheduledModal scheduled={scheduled} onAdd={addScheduled} onDelete={deleteScheduled} chatGroups={chatGroups} groups={groups} roster={invites} nameByEmail={nameByEmail} onClose={() => setScheduledModal(false)} />
@@ -1408,7 +1447,7 @@ export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = 
         </div>
       )}
       {channelModal && (
-        <ChannelModal chatGroups={chatGroups} groups={groups} roster={invites} nameByEmail={nameByEmail} onCreate={addChatGroup} onDelete={deleteChatGroup} onUpdate={updateChatGroup} onClose={() => setChannelModal(false)} />
+        <ChannelModal chatGroups={chatGroups} groups={groups} roster={teamPeople} nameByEmail={nameByEmail} onCreate={addChatGroup} onDelete={deleteChatGroup} onUpdate={updateChatGroup} onClose={() => setChannelModal(false)} />
       )}
       {viewer && (
         <ViewersModal title={viewer.title} groups={viewer.groups} onClose={() => setViewer(null)} />
