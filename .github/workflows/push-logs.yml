@@ -21,6 +21,12 @@ jobs:
         run: |
           gcloud functions describe onMessageCreated --region us-central1 --gen2 --project brophy-soccer-app --format='value(serviceConfig.serviceAccountEmail)' || true
           gcloud projects get-iam-policy brophy-soccer-app --flatten='bindings[].members' --filter='bindings.role~messaging' --format='table(bindings.role,bindings.members)' || echo "cannot read IAM policy"
+      - name: onPushTest, last 2 hours (everything)
+        run: |
+          gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="onpushtest" AND timestamp>="'"$(date -u -d '-2 hours' +%Y-%m-%dT%H:%M:%SZ)"'"' \
+            --project brophy-soccer-app --limit 60 --format='value(timestamp,severity,textPayload,jsonPayload.message,httpRequest.status)' || true
+      - name: Eventarc triggers
+        run: gcloud eventarc triggers list --project brophy-soccer-app --location us-central1 --format='table(name,serviceAccount,destination.cloudRun.service)' || true
       - name: Last hour, all functions (warnings and errors)
         run: |
           gcloud logging read 'resource.type="cloud_run_revision" AND severity>=WARNING AND timestamp>="'"$(date -u -d '-1 hours' +%Y-%m-%dT%H:%M:%SZ)"'"' \
