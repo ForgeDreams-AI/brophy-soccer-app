@@ -277,7 +277,13 @@ export default function TeamHubRolesApp() {
   }, [inAppBanner]);
   // Keep this device's push token current (silently, once per open).
   useEffect(() => {
-    if (user?.uid && !lockedOut) refreshPushToken(user.uid);
+    if (!user?.uid || lockedOut) return undefined;
+    refreshPushToken(user.uid);
+    // Phones often keep the app suspended instead of reopening it: re-check
+    // the push sign-up whenever it comes back to the screen.
+    const onVisible = () => { if (!document.hidden) refreshPushToken(user.uid); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, [user?.uid, lockedOut]);
 
   // Live from Firestore — see Build Guide §4 + §8

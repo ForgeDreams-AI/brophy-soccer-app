@@ -92,7 +92,7 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, isOrgAdm
     setPushBusy(true);
     try {
       if (pushOn) {
-        await disablePushOnThisDevice(user.uid);
+        await disablePushOnThisDevice(user.uid, { userChoice: true });
         setPushOn(false);
       } else {
         await enablePushNotifications(user.uid);

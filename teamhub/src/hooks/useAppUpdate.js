@@ -29,7 +29,17 @@ export function useAppUpdate(intervalMs = 5 * 60 * 1000) {
       }
     };
     const id = setInterval(check, intervalMs);
-    const onVisible = () => { if (!document.hidden) check(); };
+    // Coming back to the app after a while (phone unlocked, switched back) with
+    // a newer version waiting: reload straight into it — the "restart" a
+    // suspended home-screen app otherwise never gets. Mid-use it still just
+    // shows the Update banner.
+    let hiddenAt = 0;
+    const onVisible = async () => {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      const away = hiddenAt && Date.now() - hiddenAt > 30000;
+      await check();
+      if (away && found.current) window.location.reload();
+    };
     window.addEventListener("focus", onVisible);
     document.addEventListener("visibilitychange", onVisible);
     check();

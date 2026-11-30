@@ -54,9 +54,18 @@ export async function enablePushNotifications(uid) {
     notificationsEnabledAt: new Date().toISOString(),
   });
   rememberDeviceToken(token);
+  try { localStorage.removeItem(PUSH_OFF_KEY); } catch { /* private mode */ }
 
   return token;
 }
+
+// Set when the user turns push Off in Settings, so the automatic re-sign-up
+// below never turns it back on behind their back.
+const PUSH_OFF_KEY = "brophy_push_off";
+// Bump to make every phone re-register once on its next open (v2: switch to
+// Firebase's default push key, 2026-11-30).
+const PUSH_REGISTRATION_VERSION = "2";
+const PUSH_VERSION_KEY = "brophy_push_version";
 
 // This device's FCM token, remembered at enable time so "Turn off" and
 // sign-out remove ONLY this device (other phones keep their pushes).
@@ -79,9 +88,12 @@ export const pushEnabledOnThisDevice = () =>
 // Remove THIS device's token (Settings "Off" toggle, and sign-out so a
 // shared phone stops receiving the previous user's pushes). Other devices
 // of the same user keep theirs.
-export async function disablePushOnThisDevice(uid) {
+// userChoice = the Settings "Turn Off" (remembered, so it isn't turned back
+// on automatically); sign-out only unlinks the phone from that account.
+export async function disablePushOnThisDevice(uid, { userChoice = false } = {}) {
   const token = deviceToken();
   forgetDeviceToken();
+  if (userChoice) { try { localStorage.setItem(PUSH_OFF_KEY, "1"); } catch { /* private mode */ } }
   if (!uid || !token) return;
   await updateDoc(doc(db, "users", uid), { fcmTokens: arrayRemove(token) });
 }
@@ -92,7 +104,11 @@ export async function disablePushOnThisDevice(uid) {
 // changed — or once a day anyway, in case it was pruned server-side.
 const LAST_SYNC_KEY = "brophy_fcm_synced_at";
 export async function refreshPushToken(uid) {
-  if (!uid || !notificationsSupported() || !VAPID_KEY || !pushEnabledOnThisDevice()) return;
+  // Any phone that has allowed notifications (and didn't turn them Off here)
+  // re-registers — including phones whose saved token was lost.
+  let off = false;
+  try { off = localStorage.getItem(PUSH_OFF_KEY) === "1"; } catch { /* private mode */ }
+  if (!uid || !notificationsSupported() || !VAPID_KEY || currentPermission() !== "granted" || off) return;
   try {
     const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
     await navigator.serviceWorker.ready;
@@ -101,12 +117,14 @@ export async function refreshPushToken(uid) {
     const old = deviceToken();
     let last = 0;
     try { last = Number(localStorage.getItem(LAST_SYNC_KEY)) || 0; } catch { /* private mode */ }
-    if (token === old && Date.now() - last < 24 * 3600 * 1000) return;
+    let ver = "";
+    try { ver = localStorage.getItem(PUSH_VERSION_KEY) || ""; } catch { /* private mode */ }
+    if (token === old && ver === PUSH_REGISTRATION_VERSION && Date.now() - last < 24 * 3600 * 1000) return;
     const patch = { fcmTokens: arrayUnion(token) };
     await updateDoc(doc(db, "users", uid), patch);
     if (old && old !== token) await updateDoc(doc(db, "users", uid), { fcmTokens: arrayRemove(old) });
     rememberDeviceToken(token);
-    try { localStorage.setItem(LAST_SYNC_KEY, String(Date.now())); } catch { /* private mode */ }
+    try { localStorage.setItem(LAST_SYNC_KEY, String(Date.now())); localStorage.setItem(PUSH_VERSION_KEY, PUSH_REGISTRATION_VERSION); } catch { /* private mode */ }
   } catch (e) {
     console.warn("push token refresh failed:", e?.message || e);
   }
