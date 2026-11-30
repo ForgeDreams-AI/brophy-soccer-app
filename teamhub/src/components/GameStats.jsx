@@ -131,6 +131,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
   const [spotFor, setSpotFor] = useState(null); // { uid, type, passer } waiting for a shot location
   const [assistFor, setAssistFor] = useState(null); // { scorer, passer } → pick assist
   const [subStep, setSubStep] = useState(null); // null | { out } (picking who comes on)
+  const [massSub, setMassSub] = useState(null); // null | { off: [uid], on: [uid] } — several subs at once
   const [moreOpen, setMoreOpen] = useState(false);
   const [pickFor, setPickFor] = useState(false); // "More → stat for a player" picker
   const [startersOpen, setStartersOpen] = useState(false);
@@ -266,6 +267,13 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
     if (!last) return;
     buzz();
     try {
+      // Several subs made at once share a subBatch: undo them together.
+      if (last.subBatch) {
+        const group = events.filter((e) => e.subBatch === last.subBatch);
+        await Promise.all(group.map((e) => deleteDoc(doc(db, "gameEvents", e.id))));
+        toast(`Undid ${group.length} subs`, "success");
+        return;
+      }
       await deleteDoc(doc(db, "gameEvents", last.id));
       // A won/lost/pass tap also moved the ball: put it back.
       if (last.prevSide !== undefined) save({ possession: takeBall(game.possession, last.prevSide, last.prevUid, running) });
@@ -472,11 +480,53 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
               </button>
             )}
           </ByPosition>
+          {!subStep.out && (
+            <button onClick={() => { setSubStep(null); setMassSub({ off: [], on: [] }); }} className="w-full h-12 mt-3 rounded-2xl text-sm font-black text-white" style={{ backgroundColor: RED }}>Several subs at once</button>
+          )}
           {!subStep.out && bench.length > 0 && fieldPlayers.length < 11 && (
             <button onClick={() => setSubStep({ out: "__none__" })} className="w-full h-12 mt-3 rounded-2xl text-sm font-bold text-slate-600 bg-slate-100">Just add a player (no one off)</button>
           )}
         </Sheet>
       )}
+
+      {massSub && (() => {
+        const { off, on } = massSub;
+        const toggle = (key, id) => setMassSub((m) => ({ ...m, [key]: m[key].includes(id) ? m[key].filter((x) => x !== id) : [...m[key], id] }));
+        // Ons may exceed offs only to fill empty spots (never more than 11).
+        const room = Math.max(0, 11 - fieldPlayers.length);
+        const ok = on.length > 0 && on.length >= off.length && on.length - off.length <= room;
+        const tile = (p, key, n) => {
+          const sel = n > 0;
+          return (
+            <button key={p.id} onClick={() => toggle(key, p.id)} className={`relative rounded-2xl border py-2 flex flex-col items-center gap-1 ${sel ? "border-transparent text-white" : "border-slate-200 bg-white text-slate-800"}`} style={sel ? { backgroundColor: key === "off" ? "#475569" : RED } : undefined}>
+              {sel && <span className="absolute top-1 right-1.5 text-[10px] font-black">{n}</span>}
+              <Face p={p} size={30} /><span className="text-[11px] font-bold text-center leading-tight">{shortName(p.name)}</span>
+            </button>
+          );
+        };
+        const confirmSubs = async () => {
+          const batch = `b${nowMs()}`;
+          const pairs = on.map((inUid, i) => ({ outUid: off[i] || "__none__", inUid }));
+          await Promise.all(pairs.map((pr) => add("sub", { ...pr, subBatch: batch })));
+          if (owner.uid && off.includes(owner.uid)) give("us", null, { auto: false }); // the player on the ball left
+          toast(`${pairs.length} sub${pairs.length === 1 ? "" : "s"} made`, "success");
+          setMassSub(null);
+        };
+        return (
+          <Sheet title="Several subs at once" onClose={() => setMassSub(null)}>
+            <p className="text-[12px] text-slate-500 mb-2">Tap everyone coming <b>off</b>, then everyone coming <b>on</b>. They're paired in the order you tap (1 for 1, 2 for 2…).</p>
+            <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Coming off · {off.length}</div>
+            <ByPosition list={fieldPlayers} players={players}>{(p) => tile(p, "off", off.indexOf(p.id) + 1)}</ByPosition>
+            <div className="text-[11px] font-black uppercase tracking-wider mt-3 mb-1" style={{ color: RED }}>Coming on · {on.length}</div>
+            <ByPosition list={bench} players={players}>{(p) => tile(p, "on", on.indexOf(p.id) + 1)}</ByPosition>
+            {on.length > 0 && on.length < off.length && <p className="text-[12px] text-amber-700 font-semibold mt-2">Pick {off.length - on.length} more coming on.</p>}
+            {on.length - off.length > room && <p className="text-[12px] text-amber-700 font-semibold mt-2">That would put more than 11 on the field — pick who's coming off.</p>}
+            <button onClick={confirmSubs} disabled={!ok} className="w-full h-14 mt-3 rounded-2xl text-white text-base font-black disabled:opacity-40" style={{ backgroundColor: RED }}>
+              {ok ? `Make ${on.length} sub${on.length === 1 ? "" : "s"}` : "Pick players"}
+            </button>
+          </Sheet>
+        );
+      })()}
 
       {startersOpen && <EditStartersSheet game={game} players={players} onClose={() => setStartersOpen(false)} />}
       {moreOpen && (
