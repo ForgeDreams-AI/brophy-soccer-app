@@ -19,6 +19,13 @@ initializeApp({ projectId: "brophy-soccer-app" });
     console.log(`user ${d.id.slice(0, 6)}… tokens: ${tokens.length}`);
     for (const t of tokens) {
       console.log(`  token len=${t.length} starts=${t.slice(0, 12)} hasColon=${t.includes(":")}`);
+      if (process.env.REAL === "1") {
+        try {
+          const id = await getMessaging().send({ token: t, data: { title: "🔔 Test from the server", body: "If you see this, push works.", link: "/?tab=home", tag: "srv-test", kind: "test", group: "Test", line: "If you see this, push works." }, webpush: { headers: { Urgency: "high", TTL: "600" } } });
+          console.log(`    REAL SEND: OK ${id}`);
+        } catch (e) { console.log(`    REAL SEND: ${e.code} | ${e.message} | ${JSON.stringify(e.errorInfo || {}).slice(0, 300)}`); }
+        continue;
+      }
       for (const [name, mk] of Object.entries(variants)) {
         try { await getMessaging().send(mk(t), true); console.log(`    ${name}: OK`); }
         catch (e) { console.log(`    ${name}: ${e.code} | ${e.message} | ${JSON.stringify(e.errorInfo || {}).slice(0, 300)}`); }
