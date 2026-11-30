@@ -81,7 +81,7 @@ describe('push tests', () => {
   })
 })
 
-describe('direct messages: program admin oversight', () => {
+describe('direct messages: program admin', () => {
   beforeEach(async () => {
     await seed(env, 'dms/d1', { teamId: 'varsity', threadId: 'p1', senderUid: 'coachV', text: 'hi', isCoach: true })
   })
@@ -89,9 +89,13 @@ describe('direct messages: program admin oversight', () => {
   test('the org admin can read every DM thread', async () => {
     await assertSucceeds(getDocs(dmQuery(as(env, 'org').firestore())))
   })
-  test('the org admin cannot post in a DM', async () => {
+  test('the org admin can message a player like a coach', async () => {
     const { addDoc } = await import('firebase/firestore')
-    await assertFails(addDoc(collection(as(env, 'org').firestore(), 'dms'), { teamId: 'varsity', threadId: 'p1', senderUid: 'org', text: 'x' }))
+    await assertSucceeds(addDoc(collection(as(env, 'org').firestore(), 'dms'), { teamId: 'varsity', threadId: 'p1', senderUid: 'org', text: 'x' }))
+  })
+  test('a player still cannot post in another player\'s thread', async () => {
+    const { addDoc } = await import('firebase/firestore')
+    await assertFails(addDoc(collection(as(env, 'p2').firestore(), 'dms'), { teamId: 'varsity', threadId: 'p1', senderUid: 'p2', text: 'x' }))
   })
   test('another player still cannot read the thread', async () => {
     await assertFails(getDocs(dmQuery(as(env, 'p2').firestore())))

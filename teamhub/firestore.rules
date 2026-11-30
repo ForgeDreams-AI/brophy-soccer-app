@@ -420,16 +420,16 @@ service cloud.firestore {
     // Any team member may mark a message read (only the `readBy` map), like
     // message readBy; only the team's coach deletes.
     match /dms/{id} {
-      // The program admin can READ every thread (oversight of coach–player
-      // messages, decision 2026-11-30) but never posts or edits in one.
+      // The program admin is a coach of every team: reads every thread and
+      // can message players like a team coach (decision 2026-11-30).
       allow read:   if isTeamCoachOf(rTeam()) || isOrgAdmin() || (signedIn() && resource.data.threadId == request.auth.uid && isMemberOf(rTeam()));
       allow create: if signedIn() && request.resource.data.senderUid == request.auth.uid
                     && isMemberOf(wTeam())
-                    && (isTeamCoachOf(wTeam()) || request.resource.data.threadId == request.auth.uid);
-      allow update: if isTeamCoachOf(rTeam())
+                    && (isTeamCoachOf(wTeam()) || isOrgAdmin() || request.resource.data.threadId == request.auth.uid);
+      allow update: if isTeamCoachOf(rTeam()) || isOrgAdmin()
         || (signedIn() && resource.data.threadId == request.auth.uid && isMemberOf(rTeam())
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']));
-      allow delete: if isTeamCoachOf(rTeam());
+      allow delete: if isTeamCoachOf(rTeam()) || isOrgAdmin();
     }
 
     // App config (line-up logo, "everyone update your profile" prompt).

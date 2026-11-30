@@ -452,7 +452,12 @@ exports.onDMCreated = onDocumentCreated("dms/{id}", async (event) => {
   else body = trunc(data.text);
   if (!body) return;
   const admins = await teamCoachUidsForTeam(data.teamId);
-  const recipients = [...new Set([data.threadId, ...admins])].filter((uid) => uid && uid !== data.senderUid);
+  // The program admin gets a thread's messages once they've written in it
+  // (they can message any player; they don't get every team's DMs).
+  const adminSnap = await db.collection("dms").where("teamId", "==", data.teamId).where("threadId", "==", data.threadId).get();
+  const orgAdmins = (await db.collection("users").where("role", "==", "orgAdmin").get()).docs.map((d) => d.id);
+  const joined = orgAdmins.filter((uid) => adminSnap.docs.some((d) => d.data().senderUid === uid));
+  const recipients = [...new Set([data.threadId, ...admins, ...joined])].filter((uid) => uid && uid !== data.senderUid);
   const bundle = await tokensForUids(recipients);
   // WhatsApp-style DM: the sender's name on top, messages stack per thread.
   await sendToTokens(bundle, {
