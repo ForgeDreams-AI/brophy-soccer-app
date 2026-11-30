@@ -101,3 +101,12 @@ describe('direct messages: program admin', () => {
     await assertFails(getDocs(dmQuery(as(env, 'p2').firestore())))
   })
 })
+
+describe('game analysis', () => {
+  test('a coach can save an analysis on their team\'s finished game', async () => {
+    const { doc, updateDoc } = await import('firebase/firestore')
+    await seed(env, 'games/g1', { teamId: 'varsity', status: 'final', opponent: 'Xavier' })
+    await assertSucceeds(updateDoc(doc(as(env, 'coachV').firestore(), 'games/g1'), { analysis: { text: 'x', sections: [], createdAt: 'now', createdByUid: 'coachV' } }))
+    await assertFails(updateDoc(doc(as(env, 'coachJ').firestore(), 'games/g1'), { analysis: { text: 'x' } }))
+  })
+})

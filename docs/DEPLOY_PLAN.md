@@ -1,5 +1,16 @@
 # Deploy Plan — Brophy Soccer (for the deploying agent)
 
+> **Routine deploys (everything after the first deploy):** push to `main`.
+> `.github/workflows/deploy.yml` runs lint, unit tests, the functions tests
+> and the build, then deploys rules, indexes, hosting and Cloud Functions to
+> `brophy-soccer-app` (see `docs/AUTO_DEPLOY.md`). Before pushing, run locally
+> from `teamhub/`: `npm run lint`, `npm test`, `(cd functions && npm test)`,
+> `npm run build`, and `npm run test:rules` when `firestore.rules` changed.
+> A routine deploy must not include a data migration; if one is needed, use
+> steps 2 (backup) and 8 (migration) below by hand first.
+> The numbered steps below are the original **first deploy / rollback**
+> runbook for PR #1 and are kept for rollback reference.
+
 You are deploying PR #1 (branch `claude/full-app-walkthrough-audit-ytqu45`) of `ForgeDreams-AI/brophy-soccer-app` to the Firebase project **`brophy-soccer-app`**.
 
 - Follow the steps **in order**.

@@ -18,6 +18,7 @@ import { shareSheetPdf } from "../lib/sharePdf";
 import { GameInsights, SeasonAnalytics, PlayerInsights } from "./GameAnalytics";
 import { gameCsv, seasonCsv, scorers, reportText, shareOrDownload, fileSafe, gameTitle, resultLetter } from "../lib/gameExport";
 import { teamDateKey } from "../lib/dates";
+import { buildGameAnalysis } from "../lib/gameAnalysis";
 import { groupByPosition, notJoinedPlayers, sheetAliases } from "../data/rosterPositions";
 import {
   PLAYER_ACTIONS, ACTION_LABEL, isShot, clockMs, fmtClock, minuteOf,
@@ -824,7 +825,50 @@ async function renderReportCard(game, events, playerById) {
 }
 
 // ─── One game: summary ─────────────────────────────────────────────────────
-function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, onTrack, onBack, highlightUid = null, onSendReport, people = [] }) {
+// Coach-only "Analyze game" (docs/GAME_ANALYSIS_SPEC.md): a rules-based
+// tactical breakdown built from this game's numbers, saved on the game doc
+// (analysis: { sections, text, createdAt, createdByUid }) so it's there on
+// reload; Regenerate overwrites it. Finished games only.
+function GameAnalysisCard({ game, events, playerById, userUid }) {
+  const [busy, setBusy] = useState(false);
+  const saved = game.analysis;
+  const run = async () => {
+    setBusy(true);
+    try {
+      const { sections, text } = buildGameAnalysis(game, events, (u) => playerById[u]?.name || "", nowMs());
+      await updateDoc(doc(db, "games", game.id), { analysis: { sections, text, createdAt: new Date().toISOString(), createdByUid: userUid || "" } });
+    } catch (e) { toast("Couldn't analyze — " + (e?.message || "")); }
+    setBusy(false);
+  };
+  return (
+    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <h4 className="font-bold text-sm text-slate-900">Game analysis</h4>
+        {saved && <button onClick={run} disabled={busy} className="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600 disabled:opacity-50">{busy ? "…" : "Regenerate"}</button>}
+      </div>
+      {!saved ? (
+        <>
+          <p className="text-[12px] text-slate-500 mb-2">A plain-language breakdown of this game from the stats: result, standouts, attack, passing, turnovers, possession, subs and what to work on.</p>
+          <button onClick={run} disabled={busy} className="w-full h-12 rounded-2xl text-white text-sm font-black flex items-center justify-center gap-2 disabled:opacity-60" style={{ backgroundColor: RED }}>
+            <BarChart3 className="w-4 h-4" /> {busy ? "Analyzing…" : "Analyze game"}
+          </button>
+        </>
+      ) : (
+        <div className="space-y-3">
+          {(saved.sections || []).map((sec) => (
+            <div key={sec.title}>
+              <div className="text-[10px] font-black uppercase tracking-wider mb-0.5" style={{ color: sec.title === "Work on" ? RED : "#64748b" }}>{sec.title}</div>
+              <ul className="space-y-0.5">{sec.lines.map((l, i) => <li key={i} className="text-[13px] text-slate-800 leading-snug">{l}</li>)}</ul>
+            </div>
+          ))}
+          {saved.createdAt && <p className="text-[10px] text-slate-400">Analyzed {new Date(saved.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, onTrack, onBack, highlightUid = null, onSendReport, people = [], userUid = "" }) {
   const sc = score(events);
   const t = teamTotals(game, events);
   const lines = playerLines(game, events);
@@ -903,6 +947,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
         <ShotLegend />
       </div>
       <GameInsights game={game} events={events} playerById={playerById} />
+      {isCoach && game.status === "final" && <GameAnalysisCard game={game} events={events} playerById={playerById} userUid={userUid} />}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
         <h4 className="font-bold text-sm text-slate-900 mb-1">Players</h4>
         <StatsTable lines={lines} playerById={playerById} highlightUid={highlightUid} />
@@ -1248,7 +1293,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
     );
   }
   if (openGame) {
-    return <GameSummary game={openGame} events={eventsByGame[openGame.id] || []} playerById={playerById} isCoach={isCoach} canRecord={canRecord} people={players} onTrack={() => setTracking(openGame.id)} onBack={() => setOpenId(null)} highlightUid={isCoach ? null : user.uid} onSendReport={onSendReport} />;
+    return <GameSummary game={openGame} events={eventsByGame[openGame.id] || []} playerById={playerById} isCoach={isCoach} canRecord={canRecord} people={players} onTrack={() => setTracking(openGame.id)} onBack={() => setOpenId(null)} highlightUid={isCoach ? null : user.uid} onSendReport={onSendReport} userUid={user.uid} />;
   }
 
   const rec = record(games, eventsByGame);
