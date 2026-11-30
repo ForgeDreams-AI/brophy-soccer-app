@@ -5,7 +5,7 @@ import { Activity, Apple, Bell, BellOff, Camera, Check, ChevronDown, ChevronRigh
 import { deleteDoc, deleteField, doc, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { isLoading } from "../hooks/useCollection";
-import { NOTIF_CATEGORIES, currentPermission, enablePushNotifications, isChatMuted, isIOS, isStandalone, mutedLabel, notificationsSupported, pushEnabledOnThisDevice } from "../lib/notifications";
+import { NOTIF_CATEGORIES, currentPermission, enablePushNotifications, isChatMuted, isIOS, isStandalone, mutedLabel, notificationsSupported, pushEnabledOnThisDevice, pushTurnedOffByUser } from "../lib/notifications";
 import { toast } from "../lib/toast";
 import { teamDateKey, zonedDate } from "../lib/dates";
 import { formatPrescription, resolveLoad } from "../lib/lifting";
@@ -169,6 +169,83 @@ export const MaxesSheet = ({ uid, maxes, workouts = [], focus, onClose }) => {
 // "Turn on notifications" card (Home, players and coaches). Hidden once push
 // is on for this device. On an iPhone that isn't running the Home Screen
 // app, explains that step first — iOS only allows web push from there.
+// Pop-up on every app open (until they say yes): asks the person to approve
+// notifications. iPhone only shows Apple's "Allow" dialog after a tap, so the
+// big button IS that tap. Not shown to anyone who turned push Off in
+// Settings; "Not now" hides it until the next time the app is opened.
+export const PushApprovalSheet = ({ user }) => {
+  const [perm, setPerm] = useState(() => (pushEnabledOnThisDevice() ? "granted" : currentPermission()));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [hidden, setHidden] = useState(() => { try { return sessionStorage.getItem("pushApprovalHidden") === "1"; } catch { return false; } });
+  const iosNeedsInstall = isIOS() && !isStandalone();
+  if (!user?.uid || hidden || pushTurnedOffByUser()) return null;
+  if (perm === "granted") return null;
+  if (!iosNeedsInstall && !notificationsSupported()) return null;
+  const hide = () => { setHidden(true); try { sessionStorage.setItem("pushApprovalHidden", "1"); } catch { /* private mode */ } };
+  const allow = async () => {
+    setErr(""); setBusy(true);
+    try {
+      await enablePushNotifications(user.uid);
+      setPerm("granted");
+      toast("Notifications are on for this phone.", "success");
+    } catch (e) {
+      setPerm(currentPermission());
+      setErr(e.message || "Couldn't turn on notifications.");
+    } finally { setBusy(false); }
+  };
+  return (
+    <div className="fixed inset-0 z-[90] bg-black/55 flex items-end sm:items-center justify-center p-4" role="dialog" aria-label="Allow notifications">
+      <div className="bg-white rounded-3xl w-full max-w-sm p-5 text-center space-y-3 shadow-2xl">
+        <div className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center" style={{ backgroundColor: COLORS.accentSoft }}>
+          <Bell className="w-7 h-7" style={{ color: COLORS.accent }} />
+        </div>
+        <h3 className="text-lg font-black text-slate-900 leading-tight">
+          {iosNeedsInstall ? "Add Brophy to your Home Screen" : perm === "denied" ? "Notifications are blocked" : "Allow notifications"}
+        </h3>
+        {iosNeedsInstall ? (
+          <>
+            <p className="text-[13px] text-slate-600 leading-snug">On iPhone, notifications only work from the app icon on your Home Screen.</p>
+            <ol className="text-left text-[13px] text-slate-700 leading-relaxed list-decimal pl-5 space-y-0.5">
+              <li>Tap <b>Share</b> in Safari (square with an arrow).</li>
+              <li>Tap <b>Add to Home Screen</b>.</li>
+              <li>Open Brophy from the new icon and tap <b>Allow</b>.</li>
+            </ol>
+          </>
+        ) : perm === "denied" ? (
+          <>
+            <p className="text-[13px] text-slate-600 leading-snug">This phone said no earlier, so the app can't ask again. Turn them on here:</p>
+            <ol className="text-left text-[13px] text-slate-700 leading-relaxed list-decimal pl-5 space-y-0.5">
+              {isIOS() ? (
+                <>
+                  <li>Open iPhone <b>Settings</b> → <b>Notifications</b>.</li>
+                  <li>Tap <b>Brophy</b> and turn on <b>Allow Notifications</b>.</li>
+                  <li>Come back and reopen the app.</li>
+                </>
+              ) : (
+                <>
+                  <li>Tap the lock / settings icon next to the web address (or the app's Site settings).</li>
+                  <li>Set <b>Notifications</b> to <b>Allow</b>.</li>
+                  <li>Reopen the app.</li>
+                </>
+              )}
+            </ol>
+          </>
+        ) : (
+          <p className="text-[13px] text-slate-600 leading-snug">Get team chat, game reports, schedule changes and reminders the moment they happen. Tap below, then tap <b>Allow</b>.</p>
+        )}
+        {err && <p className="text-[12px] text-red-500 font-medium">{err}</p>}
+        {!iosNeedsInstall && perm !== "denied" && (
+          <button onClick={allow} disabled={busy} className="w-full h-12 rounded-2xl text-white font-black disabled:opacity-60" style={{ backgroundColor: COLORS.primary }}>
+            {busy ? "Turning on…" : "Turn on notifications"}
+          </button>
+        )}
+        <button onClick={hide} className="w-full h-10 rounded-2xl text-sm font-bold text-slate-500">Not now</button>
+      </div>
+    </div>
+  );
+};
+
 export const PushPrompt = ({ user }) => {
   const [perm, setPerm] = useState(() => (pushEnabledOnThisDevice() ? "granted" : currentPermission() === "denied" ? "denied" : "default"));
   const [busy, setBusy] = useState(false);

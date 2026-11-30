@@ -234,3 +234,6 @@ export function sendTestPush(uid) {
     }).catch(reject);
   });
 }
+
+// The user turned notifications Off in Settings on this phone (don't nag).
+export const pushTurnedOffByUser = () => { try { return localStorage.getItem("brophy_push_off") === "1"; } catch { return false; } };
