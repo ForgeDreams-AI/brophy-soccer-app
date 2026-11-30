@@ -72,3 +72,11 @@ describe('statistician role', () => {
     await assertSucceeds(setDoc(doc(db, 'users/newstat'), { name: 'New Stat', email: 'new.stat@example.com', role: 'statistician', teamIds: ['varsity'], primaryTeamId: 'varsity', initials: 'NS' }))
   })
 })
+
+describe('push tests', () => {
+  test('a user can request a test push for themselves only', async () => {
+    const { addDoc, serverTimestamp } = await import('firebase/firestore')
+    await assertSucceeds(addDoc(collection(as(env, 'p1').firestore(), 'pushTests'), { uid: 'p1', createdAt: serverTimestamp() }))
+    await assertFails(addDoc(collection(as(env, 'p1').firestore(), 'pushTests'), { uid: 'p2', createdAt: serverTimestamp() }))
+  })
+})

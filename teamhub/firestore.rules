@@ -201,6 +201,14 @@ service cloud.firestore {
     // Training maxes (F47): users/{uid}/maxes/{exerciseId} = { value, unit,
     // name }. %-of-max workouts turn into real weights from these. The player
     // owns them; a coach on their team can read them.
+    // Settings → Notifications → "Send me a test": a user asks the server to
+    // push to their own phones; the function writes the result back.
+    match /pushTests/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt']);
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
     match /users/{uid}/maxes/{exerciseId} {
       allow read: if isOwner(uid)
         || (isAdmin() && sharesTeam(get(/databases/$(database)/documents/users/$(uid)).data.get('teamIds', [])));

@@ -212,6 +212,33 @@ async function tokensForAudienceKeys(audienceKeys, { teamId, excludeUid } = {}) 
 
 // ── triggers ─────────────────────────────────────────────────────────────
 
+// Settings → "Send me a test": push to every phone on the caller's account
+// and write back what happened, so a phone that gets nothing can see why.
+exports.onPushTest = onDocumentCreated("pushTests/{id}", async (event) => {
+  const t = event.data?.data();
+  if (!t?.uid) return;
+  const { tokens, tokenToUid } = await tokensForUids([t.uid]);
+  const result = { devices: tokens.length, sent: 0, errors: [] };
+  if (tokens.length) {
+    const resp = await getMessaging().sendEachForMulticast({
+      data: { title: "🔔 Test notification", body: "Push works on this phone.", link: "/?tab=home", tag: `test-${event.params.id}`, kind: "test", group: "Test", line: "Push works on this phone." },
+      webpush: { headers: { Urgency: "high", TTL: "600" }, fcmOptions: { link: "/?tab=home" } },
+      tokens,
+    });
+    result.sent = resp.successCount;
+    const stale = [];
+    resp.responses.forEach((r, i) => {
+      if (r.success) return;
+      const code = r.error?.code || "unknown";
+      result.errors.push(code);
+      if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered") stale.push(tokens[i]);
+    });
+    if (stale.length) await db.doc(`users/${t.uid}`).update({ fcmTokens: FieldValue.arrayRemove(...stale) });
+    void tokenToUid;
+  }
+  await event.data.ref.update({ result });
+});
+
 // Game Stats: when someone other than a coach (a stat keeper / statistician)
 // starts tracking a game, tell the team's coaches so they can watch the
 // stats fill in live. A coach starting their own game notifies no one.

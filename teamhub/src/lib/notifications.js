@@ -9,7 +9,7 @@
 // and enablePushNotifications throws a clear error.
 
 import { getToken, onMessage } from "firebase/messaging";
-import { doc, updateDoc, arrayUnion, arrayRemove } from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, onSnapshot, serverTimestamp, updateDoc, arrayUnion, arrayRemove } from "firebase/firestore";
 import { messaging, db } from "../firebase";
 
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY || "";
@@ -157,4 +157,58 @@ export function syncAppBadge(count) {
     navigator.serviceWorker?.controller?.postMessage({ type: "badge", count });
     navigator.serviceWorker?.getRegistration?.("/firebase-messaging-sw.js").then((r) => r?.active?.postMessage({ type: "badge", count })).catch(() => {});
   } catch { /* not supported */ }
+}
+
+// ─── "Send me a test" (Settings → Notifications) ───────────────────────────
+// Checks every link of the push chain on THIS phone, repairs what it can
+// (re-saves the device token), then asks the server to push to this account
+// and reports what the server saw. Each check: { label, ok, detail }.
+export async function pushDiagnostics(uid) {
+  const checks = [];
+  const add = (label, ok, detail = "") => { checks.push({ label, ok, detail }); return ok; };
+  const ios = isIOS();
+  if (ios) add("Opened from the Home Screen icon", isStandalone(), isStandalone() ? "" : "Push only works in the installed app on iPhone.");
+  if (!add("Phone supports push", Boolean(notificationsSupported()))) return checks;
+  if (!add("Push key set up in the app", Boolean(VAPID_KEY))) return checks;
+  const perm = currentPermission();
+  if (!add("Notifications allowed", perm === "granted", perm === "denied" ? "Blocked — turn on in iPhone Settings → Notifications → Brophy." : perm !== "granted" ? "Not allowed yet — tap Turn On." : "")) return checks;
+  let reg;
+  try {
+    reg = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
+    await navigator.serviceWorker.ready;
+  } catch (e) { add("Background helper installed", false, e?.message || ""); return checks; }
+  add("Background helper installed", Boolean(reg?.active || reg?.installing || reg?.waiting));
+  let token;
+  try { token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg }); } catch (e) { add("This phone registered for push", false, e?.message || ""); return checks; }
+  const sub = await reg.pushManager?.getSubscription?.().catch(() => null);
+  if (!add("This phone registered for push", Boolean(token && sub !== null))) return checks;
+  // Make sure the account has this phone's token (repairs a lost save).
+  try {
+    const d = await getDoc(doc(db, "users", uid));
+    if (!(d.data()?.fcmTokens || []).includes(token)) {
+      await updateDoc(doc(db, "users", uid), { fcmTokens: arrayUnion(token), notificationsEnabledAt: new Date().toISOString() });
+      rememberDeviceToken(token);
+      add("Phone linked to your account", true, "Was missing — fixed now.");
+    } else {
+      rememberDeviceToken(token);
+      add("Phone linked to your account", true);
+    }
+  } catch (e) { add("Phone linked to your account", false, e?.message || ""); return checks; }
+  add("App icon number supported", typeof navigator.setAppBadge === "function", typeof navigator.setAppBadge === "function" ? "" : "This phone doesn't support the number on the icon.");
+  return checks;
+}
+
+// Ask the server to push to this account; resolves with its result
+// { devices, sent, errors[] } or null after 20s.
+export function sendTestPush(uid) {
+  return new Promise((resolve, reject) => {
+    addDoc(collection(db, "pushTests"), { uid, createdAt: serverTimestamp() }).then((ref) => {
+      let done = false;
+      const stop = onSnapshot(ref, (snap) => {
+        const r = snap.data()?.result;
+        if (r && !done) { done = true; stop(); resolve(r); }
+      }, () => {});
+      setTimeout(() => { if (!done) { done = true; stop(); resolve(null); } }, 20000);
+    }).catch(reject);
+  });
 }

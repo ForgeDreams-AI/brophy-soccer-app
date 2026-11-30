@@ -6,7 +6,7 @@ import { signOut } from "firebase/auth";
 import { doc, updateDoc } from "firebase/firestore";
 import { auth, db } from "../firebase";
 import { getDownloadURL } from "firebase/storage";
-import { currentPermission, disablePushOnThisDevice, enablePushNotifications, notificationsSupported, pushEnabledOnThisDevice } from "../lib/notifications";
+import { currentPermission, disablePushOnThisDevice, enablePushNotifications, notificationsSupported, pushDiagnostics, pushEnabledOnThisDevice, sendTestPush } from "../lib/notifications";
 import { toast } from "../lib/toast";
 import { DEFAULT_TEAM_ID, TEAMS, getTeamShortName, isValidTeamId } from "../data/teams";
 import { BUILD_ID } from "../lib/appVersion";
@@ -106,6 +106,29 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, isOrgAdm
   };
 
   const denied = currentPermission() === "denied";
+
+  // "Send me a test": check this phone's push setup, fix what we can, then
+  // have the server push to this account and show what it saw.
+  const [test, setTest] = useState(null); // { busy, checks, result, note }
+  const runTest = async () => {
+    setTest({ busy: true, checks: [] });
+    try {
+      const checks = await pushDiagnostics(user.uid);
+      const allOk = checks.every((c) => c.ok || c.label === "App icon number supported");
+      if (!allOk) { setTest({ busy: false, checks, note: "Fix the first ✗ above, then try again." }); return; }
+      setPushOn(true);
+      setTest({ busy: true, checks, note: "Sending… lock your phone or leave the app to see it." });
+      const result = await sendTestPush(user.uid);
+      setTest({
+        busy: false, checks, result,
+        note: !result ? "The server didn't answer — try again in a minute."
+          : result.sent > 0 ? `Sent to ${result.sent} of ${result.devices} device${result.devices === 1 ? "" : "s"}. If nothing showed up, check iPhone Settings → Notifications → Brophy (Allow, Banners, Lock Screen) and that Focus / Do Not Disturb is off.`
+          : result.devices === 0 ? "Your account has no phone saved — tap Turn Off then Turn On." : `Apple/Google rejected it (${result.errors.join(", ")}). Tap Turn Off then Turn On and test again.`,
+      });
+    } catch (e) {
+      setTest({ busy: false, checks: test?.checks || [], note: e?.message || "Test failed." });
+    }
+  };
 
   // ── People & Roles (org admin only) ──────────────────────────────────────
   // Who can make a coach, and at what level: ONLY the program admin
@@ -391,6 +414,24 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, isOrgAdm
                 >
                   {pushBusy ? "…" : pushOn ? "Turn Off" : "Turn On"}
                 </button>
+              </div>
+            )}
+            {!needsIOSInstall && notificationsSupported() && (
+              <div className="mt-2 bg-slate-50 rounded-2xl p-4 space-y-2">
+                <button onClick={runTest} disabled={test?.busy} className="w-full py-2.5 rounded-full text-[11px] font-black uppercase tracking-[0.14em] text-white disabled:opacity-60" style={{ backgroundColor: COLORS.primary }}>
+                  {test?.busy ? "Testing…" : "Send me a test notification"}
+                </button>
+                {test?.checks?.length > 0 && (
+                  <ul className="space-y-1">
+                    {test.checks.map((c) => (
+                      <li key={c.label} className="text-[11px] leading-snug flex gap-1.5">
+                        <span className={c.ok ? "text-emerald-600 font-black" : "text-red-500 font-black"}>{c.ok ? "✓" : "✗"}</span>
+                        <span className="text-slate-700">{c.label}{c.detail ? <span className="text-slate-500"> — {c.detail}</span> : null}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {test?.note && <p className="text-[11px] font-semibold text-slate-700 leading-snug">{test.note}</p>}
               </div>
             )}
             <NotificationPrefs user={user} />
