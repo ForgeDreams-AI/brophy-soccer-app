@@ -220,8 +220,10 @@ async function tokensForAudienceKeys(audienceKeys, { teamId, excludeUid } = {}) 
 exports.onPushTest = onDocumentCreated("pushTests/{id}", async (event) => {
   const t = event.data?.data();
   if (!t?.uid) return;
-  const { tokens, tokenToUid } = await tokensForUids([t.uid]);
-  const result = { devices: tokens.length, sent: 0, errors: [] };
+  const result = { devices: 0, sent: 0, errors: [] };
+  try {
+  const { tokens } = await tokensForUids([t.uid]);
+  result.devices = tokens.length;
   if (tokens.length) {
     const resp = await getMessaging().sendEachForMulticast({
       data: { title: "🔔 Test notification", body: "Push works on this phone.", link: "/?tab=home", tag: `test-${event.params.id}`, kind: "test", group: "Test", line: "Push works on this phone." },
@@ -237,7 +239,11 @@ exports.onPushTest = onDocumentCreated("pushTests/{id}", async (event) => {
       if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered" || code === "messaging/mismatched-credential") stale.push(tokens[i]);
     });
     if (stale.length) await db.doc(`users/${t.uid}`).update({ fcmTokens: FieldValue.arrayRemove(...stale) });
-    void tokenToUid;
+  }
+  } catch (e) {
+    // Report the failure to the phone instead of going silent.
+    console.error("push test failed", e);
+    result.errors.push(`server: ${e?.code || ""} ${e?.message || e}`.trim().slice(0, 300));
   }
   await event.data.ref.update({ result });
 });

@@ -230,7 +230,7 @@ export function sendTestPush(uid) {
         const r = snap.data()?.result;
         if (r && !done) { done = true; stop(); resolve(r); }
       }, () => {});
-      setTimeout(() => { if (!done) { done = true; stop(); resolve(null); } }, 20000);
+      setTimeout(() => { if (!done) { done = true; stop(); resolve(null); } }, 45000);
     }).catch(reject);
   });
 }

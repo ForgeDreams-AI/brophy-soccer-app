@@ -123,6 +123,7 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, isOrgAdm
         busy: false, checks, result,
         note: !result ? "The server didn't answer — try again in a minute."
           : result.sent > 0 ? `Sent to ${result.sent} of ${result.devices} device${result.devices === 1 ? "" : "s"}. If nothing showed up, check iPhone Settings → Notifications → Brophy (Allow, Banners, Lock Screen) and that Focus / Do Not Disturb is off.`
+          : result.errors?.some((x) => x.startsWith("server:")) ? `Server error: ${result.errors.join(" · ")}`
           : result.devices === 0 ? "Your account has no phone saved — tap Turn Off then Turn On." : `Apple/Google rejected it (${result.errors.join(", ")}). Tap Turn Off then Turn On and test again.`,
       });
     } catch (e) {

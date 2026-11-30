@@ -1,0 +1,19 @@
+# Manual diagnostics: recent Cloud Functions logs for push sending
+# (onPushTest, onMessageCreated, …). Read-only. Run from the Actions tab.
+name: Push logs
+on:
+  workflow_dispatch:
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Function logs (last 3 hours)
+        run: |
+          gcloud logging read 'resource.type=("cloud_run_revision" OR "cloud_function") AND (resource.labels.service_name=~"onpushtest|onmessagecreated" OR resource.labels.function_name=~"onPushTest|onMessageCreated") AND timestamp>="'"$(date -u -d '-3 hours' +%Y-%m-%dT%H:%M:%SZ)"'"' \
+            --project brophy-soccer-app --limit 60 --format='value(timestamp,severity,textPayload,jsonPayload.message)' || echo "COULD NOT READ LOGS (missing Logs Viewer role?)"
+      - name: Function list
+        run: gcloud functions list --project brophy-soccer-app --format='table(name,state,environment)' || true
