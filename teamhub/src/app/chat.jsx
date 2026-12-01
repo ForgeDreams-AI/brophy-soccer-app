@@ -1,7 +1,7 @@
 // Split out of TeamHubRoles.jsx (F81). Area: chat.
 // Every top-level declaration here is exported for the other app modules.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, BarChart3, Bell, BellOff, Camera, Check, ChevronDown, ChevronLeft, ChevronUp, Clock, Copy, Eye, FileText, Folder, Hash, Image as ImageIcon, Layers, Link as LinkIcon, Maximize2, Paperclip, Pin, Play, Plus, Repeat, Reply, Trash2, Video, X } from "lucide-react";
+import { ArrowUp, BarChart3, Bell, BellOff, Camera, Check, ChevronDown, ChevronLeft, ChevronUp, Clock, Copy, Eye, FileText, Folder, Hash, Image as ImageIcon, Layers, Link as LinkIcon, Maximize2, Paperclip, Pin, Play, Plus, Repeat, Reply, Settings, Trash2, Video, X } from "lucide-react";
 import { collection, deleteField, doc, getDocs, updateDoc } from "firebase/firestore";
 import { db, storage } from "../firebase";
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
@@ -362,6 +362,87 @@ export const ChannelRow = ({ channel, groups, players, nameOf, onUpdate, onDelet
 // Coach-only: create a group chat and choose who can see it (everyone, or a mix
 // of existing groups + individual players). Also lists channels, edits their
 // membership after creation, and deletes them.
+// Coach / admin: manage one group chat from inside it — rename, see who's
+// in it, remove people, add people, or delete the whole group.
+export const GroupSettingsSheet = ({ channel, groups = [], roster = [], nameByEmail = {}, onUpdate, onRename, onDelete, onClose }) => {
+  const v = channel.visibleTo || {};
+  const everyone = !(v.emails || []).length && !(v.groupIds || []).length;
+  const nameOf = (email) => nameByEmail[(email || "").toLowerCase()] || "";
+  const [name, setName] = useState(channel.name || "");
+  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [mode, setMode] = useState(everyone ? "everyone" : "custom");
+  const [groupIds, setGroupIds] = useState(v.groupIds || []);
+  const [emails, setEmails] = useState(v.emails || []);
+  const people = [...roster].filter((r) => r.email).sort((a, b) => (nameOf(a.email) || a.email).localeCompare(nameOf(b.email) || b.email));
+  const run = async (fn, ok) => { setBusy(true); try { await fn(); if (ok) toast(ok, "success"); } catch (e) { toast("Couldn't save — " + (e?.message || "")); } finally { setBusy(false); } };
+  const saveMembers = (next) => run(() => onUpdate(channel.id, next), "Members updated");
+  const remove = (kind, val, label) => {
+    const next = { groupIds: (v.groupIds || []).filter((x) => !(kind === "group" && x === val)), emails: (v.emails || []).filter((x) => !(kind === "email" && x === val)) };
+    if (!next.groupIds.length && !next.emails.length) { toast("A group chat needs at least one person — add someone first, or delete the group."); return; }
+    if (!confirm(`Remove ${label} from ${channel.name}? They'll no longer see this chat or its messages.`)) return;
+    saveMembers(next);
+  };
+  const members = [
+    ...(v.groupIds || []).map((gid) => ({ kind: "group", val: gid, label: groups.find((g) => g.id === gid)?.name || "Group", sub: "Group" })),
+    ...(v.emails || []).map((em) => ({ kind: "email", val: em, label: nameOf(em) || em, sub: nameOf(em) ? em : "" })),
+  ];
+  return (
+    <div className="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose} role="dialog" aria-label="Group settings">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
+          <h3 className="text-base font-bold text-slate-900 truncate">Group settings</h3>
+          <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+        </div>
+        <div className="p-5 space-y-5">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">Name</p>
+            <div className="flex gap-2">
+              <input value={name} onChange={(e) => setName(e.target.value)} className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+              <button disabled={busy || !name.trim() || name.trim() === channel.name} onClick={() => run(() => onRename(channel.id, name.trim()), "Renamed")} className="px-4 rounded-lg text-xs font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>Save</button>
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Members {everyone ? "" : `· ${members.length}`}</p>
+              <button onClick={() => {
+                // Start from who's in the group NOW (after any removals).
+                if (!adding) { const cur = channel.visibleTo || {}; setMode((cur.emails || []).length || (cur.groupIds || []).length ? "custom" : "everyone"); setGroupIds(cur.groupIds || []); setEmails(cur.emails || []); }
+                setAdding((x) => !x);
+              }} className="text-[11px] font-bold px-3 py-1 rounded-full text-white" style={{ backgroundColor: COLORS.primary }}>{adding ? "Done" : everyone ? "Choose people" : "+ Add people"}</button>
+            </div>
+            {everyone ? (
+              <p className="text-[12px] text-slate-600 bg-slate-50 rounded-lg px-3 py-2">Everyone on the team can see this chat.</p>
+            ) : (
+              <ul className="rounded-lg border border-slate-200 divide-y divide-slate-100">
+                {members.map((m) => (
+                  <li key={m.kind + m.val} className="flex items-center gap-2 px-3 py-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-semibold text-slate-800 truncate">{m.label}</span>
+                      {m.sub && <span className="block text-[10px] text-slate-400 truncate">{m.sub}</span>}
+                    </span>
+                    <button disabled={busy} onClick={() => remove(m.kind, m.val, m.label)} className="text-[11px] font-bold text-red-500 px-2 py-1 rounded-full bg-red-50">Remove</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-[10px] text-slate-400 mt-1">Coaches always see every group chat on their team.</p>
+            {adding && (
+              <div className="mt-2 space-y-2">
+                <AudiencePicker groups={groups} players={people} nameOf={nameOf} mode={mode} setMode={setMode} groupIds={groupIds} setGroupIds={setGroupIds} emails={emails} setEmails={setEmails} />
+                <button disabled={busy || (mode === "custom" && !groupIds.length && !emails.length)} onClick={async () => { await saveMembers(mode === "custom" ? { groupIds, emails } : { groupIds: [], emails: [] }); setAdding(false); }} className="w-full py-2 rounded-full text-[11px] font-bold uppercase tracking-wider text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Saving…" : "Save members"}</button>
+              </div>
+            )}
+          </div>
+
+          <button disabled={busy} onClick={() => { if (confirm(`Delete "${channel.name}"? The chat and its messages disappear for everyone.`)) run(async () => { await onDelete(channel.id); onClose(true); }, "Group deleted"); }} className="w-full py-2.5 rounded-full text-xs font-bold text-red-600 bg-red-50 flex items-center justify-center gap-1.5"><Trash2 className="w-3.5 h-3.5" /> Delete group chat</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const ChannelModal = ({ chatGroups, groups, roster, nameByEmail = {}, onCreate, onDelete, onUpdate, onClose }) => {
   const [name, setName] = useState("");
   const [mode, setMode] = useState("everyone"); // everyone | custom
@@ -885,7 +966,7 @@ export const LibraryLinkCard = ({ a, own, onOpen }) => {
   );
 };
 
-export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = false, hasOlderMessages = false, onLoadOlder, messages, addMessage, togglePinMessage, deleteMessage, markMessagesRead, voteOnPoll, reactToMessage, rosterCount = 0, chatGroups = [], addChatGroup, deleteChatGroup, updateChatGroup, onPinChannel, groups = [], invites = [], allUsers = [], announcements = [], addAnnouncement, deleteAnnouncement, dms = [], addDM, markDMsRead, scheduled = [], addScheduled, deleteScheduled }) => {
+export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeamId, isOrgAdmin = false, hasOlderMessages = false, onLoadOlder, messages, addMessage, togglePinMessage, deleteMessage, markMessagesRead, voteOnPoll, reactToMessage, rosterCount = 0, chatGroups = [], addChatGroup, deleteChatGroup, updateChatGroup, onPinChannel, groups = [], invites = [], allUsers = [], announcements = [], addAnnouncement, deleteAnnouncement, dms = [], addDM, markDMsRead, scheduled = [], addScheduled, deleteScheduled }) => {
   const isAdmin = user.role === "admin";
   const [input, setInput] = useState("");
   const [showPinned, setShowPinned] = useState(true);
@@ -1009,6 +1090,8 @@ export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = 
   const validIds = channels.map((c) => c.id);
   const activeConv = activeChannel && validIds.includes(activeChannel) ? activeChannel : null;
   const activeName = (channels.find((c) => c.id === activeConv) || {}).name || "Chat";
+  const activeGroup = chatGroups.find((c) => c.id === activeConv) || null;
+  const [groupSettings, setGroupSettings] = useState(false);
   const effectiveChannel = activeConv || "team";
   const isDM = effectiveChannel === "coach-dm" || effectiveChannel.startsWith("dm:");
   const dmThreadId = !isDM ? null : (effectiveChannel === "coach-dm" ? user.uid : effectiveChannel.slice(3));
@@ -1425,7 +1508,12 @@ export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = 
           <ChevronLeft className="w-5 h-5 text-slate-400 flex-shrink-0" />
           <div className="min-w-0 text-left"><h3 className="font-bold text-slate-900 text-sm truncate">{activeName}</h3><p className="text-[10px] text-slate-500">{rosterCount} on roster</p></div>
         </button>
-        <button onClick={() => setMuteOpen(true)} aria-label={muted ? "Chat muted — change" : "Mute notifications"} className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ml-auto" style={{ backgroundColor: muted ? COLORS.accentSoft : "transparent" }}>
+        {(isAdmin || isOrgAdmin) && activeGroup && (
+          <button onClick={() => setGroupSettings(true)} aria-label="Group settings" title="Group settings — members, rename, delete" className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ml-auto bg-slate-100">
+            <Settings className="w-4 h-4 text-slate-500" />
+          </button>
+        )}
+        <button onClick={() => setMuteOpen(true)} aria-label={muted ? "Chat muted — change" : "Mute notifications"} className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${(isAdmin || isOrgAdmin) && activeGroup ? "" : "ml-auto"}`} style={{ backgroundColor: muted ? COLORS.accentSoft : "transparent" }}>
           {muted ? <BellOff className="w-4 h-4" style={{ color: COLORS.primary }} /> : <Bell className="w-4 h-4 text-slate-400" />}
         </button>
         <button onClick={() => setShared(!shared)} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full flex items-center gap-1.5 flex-shrink-0" style={shared ? { backgroundColor: COLORS.primary, color: "white" } : { backgroundColor: COLORS.bg, color: COLORS.textSecondary }}>
@@ -1433,6 +1521,11 @@ export const MessagesPage = ({ onOpenDocument, user, activeTeamId, isOrgAdmin = 
         </button>
       </div>
 
+      {groupSettings && activeGroup && (
+        <GroupSettingsSheet channel={activeGroup} groups={groups} roster={teamPeople} nameByEmail={nameByEmail}
+          onUpdate={updateChatGroup} onRename={renameChatGroup} onDelete={deleteChatGroup}
+          onClose={(deleted) => { setGroupSettings(false); if (deleted === true) { setActiveChannel(null); setShared(false); } }} />
+      )}
       {muteOpen && (
         <div className="fixed inset-0 z-[70] bg-black/50 flex items-end justify-center" onClick={() => setMuteOpen(false)} role="dialog" aria-label="Mute notifications">
           <div className="w-full max-w-md bg-white rounded-t-3xl p-4 pb-[calc(16px+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
