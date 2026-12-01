@@ -1030,7 +1030,25 @@ function NewGameSheet({ players, lineups, onCreate, onClose }) {
   const [starters, setStarters] = useState([]);
   const [busy, setBusy] = useState(false);
   const ids = new Set(players.map((p) => p.id));
-  const fromLineup = (l) => setStarters((l.slots || []).map((s) => s.uid).filter((u) => u && ids.has(u)).slice(0, 11));
+  // Line-up slots hold an account id, or — for players not in the app yet —
+  // just their name (Game Day). Match by id first, then by name / sheet name
+  // / email, so not-yet-joined players start too.
+  const norm = (x) => String(x || "").toLowerCase().replace(/\s+/g, " ").trim();
+  const fromLineup = (l) => {
+    const picked = []; const missing = [];
+    for (const sl of l.slots || []) {
+      if (!sl.uid && !sl.name) continue; // empty spot
+      let id = sl.uid && ids.has(sl.uid) ? sl.uid : null;
+      if (!id) {
+        const n = norm(sl.name);
+        const hit = n && players.find((p) => !picked.includes(p.id) && (norm(p.name) === n || norm(p.sheetName) === n || norm(p.email) === n));
+        id = hit?.id || null;
+      }
+      if (id && !picked.includes(id)) picked.push(id); else if (!id) missing.push(sl.name || "a player");
+    }
+    setStarters(picked.slice(0, 11));
+    if (missing.length) toast(`Not on the roster, so not added: ${missing.join(", ")}. Tap them in below if they're playing.`);
+  };
   const toggle = (id) => setStarters((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 11 ? s : [...s, id]));
   const create = async () => {
     if (!opponent.trim()) { toast("Add the opponent's name."); return; }
