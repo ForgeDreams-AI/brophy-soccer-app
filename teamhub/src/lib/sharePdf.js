@@ -143,7 +143,11 @@ export function pageBreaks(el, pageHeightPx) {
     const limit = offset + pageHeightPx;
     const min = offset + pageHeightPx * 0.25;
     const pick = (list) => list.filter((y) => y > min && y <= limit).pop();
-    const end = Math.floor(pick(blocks) ?? pick(fine) ?? limit);
+    // Break a few px ABOVE the chosen block, in the gap before it: the
+    // rendered canvas can sit a few px off the live layout, which otherwise
+    // slices the first line of the next page in half.
+    const at = pick(blocks) ?? pick(fine);
+    const end = at != null ? Math.max(offset + 1, Math.floor(at) - 10) : Math.floor(limit);
     breaks.push(end);
     offset = end;
   }

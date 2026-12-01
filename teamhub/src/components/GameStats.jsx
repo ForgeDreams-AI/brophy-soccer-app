@@ -19,6 +19,7 @@ import { GameInsights, SeasonAnalytics, PlayerInsights } from "./GameAnalytics";
 import { gameCsv, seasonCsv, scorers, reportText, shareOrDownload, fileSafe, gameTitle, resultLetter } from "../lib/gameExport";
 import { teamDateKey } from "../lib/dates";
 import { buildGameAnalysis } from "../lib/gameAnalysis";
+import { possessionByHalf } from "../lib/gameAnalytics";
 import { groupByPosition, notJoinedPlayers, sheetAliases } from "../data/rosterPositions";
 import {
   PLAYER_ACTIONS, ACTION_LABEL, isShot, clockMs, fmtClock, minuteOf,
@@ -665,8 +666,34 @@ const Bar = ({ label, us, them, pct = false }) => {
 // ─── Report: printable sheet (→ PDF) ───────────────────────────────────────
 // Same pipeline as practice PDFs (lib/sharePdf renders #print-sheet page by
 // page). highlightUid = a player viewing their own report.
-function GameReportSheet({ game, events, playerById, highlightUid, onClose }) {
+// A plain, printable timeline (oldest first) for the PDF.
+function PrintTimeline({ events, playerById }) {
+  const nm = (u) => shortName(playerById[u]?.name) || "?";
+  const list = [...events].sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0));
+  if (!list.length) return <p className="text-sm text-slate-400">Nothing recorded.</p>;
+  return (
+    <ol className="text-[11px] leading-snug" style={{ columnCount: 2, columnGap: "1.5rem" }}>
+      {list.map((e) => {
+        const who = e.type === "sub" ? `${nm(e.inUid)} on${e.outUid && e.outUid !== "__none__" ? ` for ${nm(e.outUid)}` : ""}`
+          : e.type === "pass" ? `${nm(e.uid)} → ${nm(e.toUid)}` : e.uid ? nm(e.uid) : "";
+        return (
+          <li key={e.id} className="break-inside-avoid py-0.5 border-b border-slate-100">
+            <span className="tabular-nums text-slate-400 inline-block w-8">{minuteOf(e.ms || 0)}′</span>
+            <b>{ACTION_LABEL[e.type] || e.type}</b>{who ? <span className="text-slate-600"> · {who}</span> : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function GameReportSheet({ game, events, playerById, highlightUid, isCoach = false, onClose }) {
   const [busy, setBusy] = useState("");
+  // The coach's saved analysis goes in the PDF too (coach can leave it out
+  // before sharing with players).
+  const [withAnalysis, setWithAnalysis] = useState(Boolean(isCoach && game.analysis));
+  const [withTimeline, setWithTimeline] = useState(true);
+  const ph = possessionByHalf(game);
   const sc = score(events);
   const t = teamTotals(game, events);
   const lines = playerLines(game, events);
@@ -691,6 +718,10 @@ function GameReportSheet({ game, events, playerById, highlightUid, onClose }) {
             <button onClick={save} disabled={!!busy} className="flex items-center gap-1.5 text-xs font-bold px-4 h-11 rounded-full bg-white text-slate-900 disabled:opacity-60"><Printer className="w-4 h-4" />{busy || "Save / Share PDF"}</button>
             <button onClick={onClose} className="flex items-center gap-1 text-xs font-bold px-4 h-11 rounded-full bg-white/15 text-white"><X className="w-4 h-4" />Close</button>
           </div>
+        </div>
+        <div className="w-full max-w-[820px] flex flex-wrap gap-x-4 gap-y-1 mb-2 text-white text-xs font-semibold">
+          <label className="flex items-center gap-1.5"><input type="checkbox" checked={withTimeline} onChange={(e) => setWithTimeline(e.target.checked)} /> Include every play (timeline)</label>
+          {isCoach && game.analysis && <label className="flex items-center gap-1.5"><input type="checkbox" checked={withAnalysis} onChange={(e) => setWithAnalysis(e.target.checked)} /> Include coach's game analysis</label>}
         </div>
         <div id="print-sheet" className="w-full max-w-[820px] bg-white text-slate-900 px-6 py-6">
           <div className="flex items-center justify-between border-b-4 pb-3" style={{ borderColor: RED }}>
@@ -749,10 +780,43 @@ function GameReportSheet({ game, events, playerById, highlightUid, onClose }) {
             </div>
           </div>
 
+          {(ph["1"] != null || ph["2"] != null) && (
+            <p className="mt-3 text-xs text-slate-600 sheet-keep"><b>Possession by half:</b> {[ph["1"] != null && `1st ${ph["1"]}%`, ph["2"] != null && `2nd ${ph["2"]}%`].filter(Boolean).join(" · ")}</p>
+          )}
+
           <div className="mt-5">
             <h4 className="text-xs font-black tracking-wider text-slate-500 mb-1">PLAYERS</h4>
             <StatsTable lines={lines} playerById={playerById} highlightUid={highlightUid} print />
           </div>
+
+          <div className="mt-5 sheet-keep">
+            <GameInsights game={game} events={events} playerById={playerById} />
+          </div>
+
+          {withAnalysis && game.analysis?.sections?.length > 0 && (
+            <div className="mt-5">
+              <h4 className="text-xs font-black tracking-wider text-slate-500 mb-1">GAME ANALYSIS</h4>
+              <div className="space-y-2">
+                {game.analysis.sections.map((sec) => (
+                  <div key={sec.title} className="sheet-keep">
+                    {sec.title === "Summary" ? <p className="text-sm font-black">{sec.lines[0]}</p> : (
+                      <>
+                        <div className="text-[10px] font-black uppercase tracking-wider" style={{ color: sec.title === "Work on" ? RED : sec.title === "Keep doing" ? "#047857" : "#64748b" }}>{sec.title}</div>
+                        <ul className="text-[12px] leading-snug">{sec.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {withTimeline && (
+            <div className="mt-5">
+              <h4 className="text-xs font-black tracking-wider text-slate-500 mb-1">TIMELINE · EVERY PLAY</h4>
+              <PrintTimeline events={events} playerById={playerById} />
+            </div>
+          )}
           <div className="mt-4 pt-2 border-t border-slate-200 text-[10px] text-slate-400 sheet-footer">Brophy Soccer · recorded live in the team app</div>
         </div>
       </div>
@@ -985,7 +1049,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
       {canRecord && people.length > 0 && <button onClick={() => setStartersOpen(true)} className="w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">Fix the starting 11</button>}
       {startersOpen && <EditStartersSheet game={game} players={people} onClose={() => setStartersOpen(false)} />}
       {isCoach && <button onClick={del} className="w-full text-xs font-bold text-red-500 py-2">Delete this game</button>}
-      {reportOpen && <GameReportSheet game={game} events={events} playerById={playerById} highlightUid={highlightUid} onClose={() => setReportOpen(false)} />}
+      {reportOpen && <GameReportSheet game={game} events={events} playerById={playerById} highlightUid={highlightUid} isCoach={isCoach} onClose={() => setReportOpen(false)} />}
     </div>
   );
 }
