@@ -1187,13 +1187,26 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
 // recalculate from these.
 const HALF_MIN = 40; // high-school halves
 function SubsEditorSheet({ game, events, players, playerById, onClose }) {
-  const subs = events.filter((e) => e.type === "sub").sort((a, b) => (a.ms || 0) - (b.ms || 0));
-  const [form, setForm] = useState(null); // { id?, minute, outUid, inUid }
+  const subs = events.filter((e) => e.type === "sub" || e.type === "move").sort((a, b) => (a.ms || 0) - (b.ms || 0));
+  const [form, setForm] = useState(null); // { id?, minute, outUid, inUid } | { kind: "move", id?, minute, uid, slotId }
   const [busy, setBusy] = useState(false);
   const nm = (u) => (u === "__none__" ? "no one" : shortName(playerById[u]?.name) || "?");
   const msFor = (m) => Math.max(0, (Math.max(1, Number(m) || 1) - 1) * 60000 + 30000);
   // Who was on the field just before that minute (ignoring the sub being edited).
   const onAt = (minute, exceptId) => onFieldNow(game.starters || [], events.filter((e) => e.id !== exceptId && (e.ms || 0) < msFor(minute)));
+  const saveMove = async () => {
+    const { id, minute, uid, slotId } = form;
+    if (!uid || !slotId) { toast("Pick the player and the spot they moved to."); return; }
+    const data = { uid, slotId, ms: msFor(minute), half: Number(minute) > HALF_MIN ? 2 : 1 };
+    setBusy(true);
+    try {
+      if (id) await updateDoc(doc(db, "gameEvents", id), data);
+      else await addDoc(collection(db, "gameEvents"), { ...data, teamId: game.teamId, gameId: game.id, type: "move", ts: nowMs(), createdAt: serverTimestamp(), fixedAfter: true });
+      toast(id ? "Position change updated." : "Position change added.", "success");
+      setForm(null);
+    } catch (e) { toast("Couldn't save — " + (e?.message || "")); }
+    setBusy(false);
+  };
   const save = async () => {
     const { id, minute, outUid, inUid, slotId = "" } = form;
     if (!inUid) { toast("Pick who came on."); return; }
@@ -1210,9 +1223,43 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
   };
   const hasSpots = Array.isArray(game.slots) && game.slots.length > 0;
   const remove = async (e) => {
-    if (!confirm(`Delete the sub at ${minuteOf(e.ms || 0)}′ (${nm(e.inUid)} on for ${nm(e.outUid)})?`)) return;
+    if (!confirm(e.type === "move" ? `Delete the position change at ${minuteOf(e.ms || 0)}′ (${nm(e.uid)})?` : `Delete the sub at ${minuteOf(e.ms || 0)}′ (${nm(e.inUid)} on for ${nm(e.outUid)})?`)) return;
     try { await deleteDoc(doc(db, "gameEvents", e.id)); toast("Sub deleted.", "success"); } catch (err) { toast("Couldn't delete — " + (err?.message || "")); }
   };
+  if (form && form.kind === "move") {
+    const ms = msFor(form.minute);
+    const before = slotTimeline(game.slots, events.filter((e) => e.id !== form.id && (e.ms || 0) < ms));
+    const on = onAt(form.minute, form.id).map((u) => playerById[u] || { id: u, name: "Player", initials: "?" });
+    const cur = form.uid ? before.slotAt(form.uid, ms - 1) : null;
+    const occupant = (sid) => before.bySlot[sid]?.slice(-1)[0]?.uid;
+    return (
+      <Sheet title={form.id ? "Edit position change" : "Position change"} onClose={() => setForm(null)}>
+        <label className="flex items-center gap-2 mb-3">
+          <span className="text-sm font-bold text-slate-700">Minute</span>
+          <input type="number" min="1" max="120" inputMode="numeric" value={form.minute} onChange={(e) => setForm((f) => ({ ...f, minute: e.target.value }))} className="w-20 h-11 border border-slate-200 rounded-xl px-3 text-base" />
+        </label>
+        <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Player who moved {cur ? `· was ${cur.label}` : ""}</div>
+        <ByPosition list={on} players={players} gridClass="grid grid-cols-3 gap-1.5">{(p) => (
+          <button key={p.id} onClick={() => setForm((f) => ({ ...f, uid: p.id, slotId: "" }))} className={`rounded-xl py-2 px-1 flex flex-col items-center gap-1 border ${form.uid === p.id ? "border-transparent text-white" : "border-slate-200 bg-white text-slate-800"}`} style={form.uid === p.id ? { backgroundColor: RED } : undefined}>
+            <Face p={p} size={28} /><span className="text-[11px] font-bold leading-tight text-center">{shortName(p.name)}</span>
+          </button>
+        )}</ByPosition>
+        {form.uid && (
+          <>
+            <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mt-3 mb-1">Moved to</div>
+            <div className="flex flex-wrap gap-1.5">
+              {game.slots.filter((sl) => !cur || sl.id !== cur.id).map((sl) => {
+                const who = occupant(sl.id); const sel = form.slotId === sl.id;
+                return <button key={sl.id} onClick={() => setForm((f) => ({ ...f, slotId: sl.id }))} className={`h-9 px-3 rounded-full text-xs font-bold border ${sel ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={sel ? { backgroundColor: RED } : undefined}>{sl.label}{who ? ` · ${shortName(playerById[who]?.name)}` : ""}</button>;
+              })}
+            </div>
+            {form.slotId && <p className="text-[11px] text-slate-500 mt-1">{nm(form.uid)} moves to {game.slots.find((x) => x.id === form.slotId)?.label}{occupant(form.slotId) ? `; ${nm(occupant(form.slotId))} swaps to ${cur?.label || "their old spot"}` : ""}.</p>}
+          </>
+        )}
+        <button onClick={saveMove} disabled={busy || !form.uid || !form.slotId} className="w-full h-14 mt-3 rounded-2xl text-white text-base font-black disabled:opacity-40" style={{ backgroundColor: RED }}>{busy ? "…" : "Save position change"}</button>
+      </Sheet>
+    );
+  }
   if (form) {
     const on = onAt(form.minute, form.id);
     const onSet = new Set(on);
@@ -1259,20 +1306,28 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
     );
   }
   return (
-    <Sheet title={`Subs (${subs.length})`} onClose={onClose}>
-      <p className="text-[12px] text-slate-500 mb-2">Fix a sub's minute or players, delete one, or add one you missed. Minutes played, plus/minus, the formation and pass direction update automatically.</p>
+    <Sheet title={`Subs & position changes (${subs.length})`} onClose={onClose}>
+      <p className="text-[12px] text-slate-500 mb-2">Fix a sub's minute, players or spot, record a player switching positions mid-game, delete one, or add one you missed. Minutes, plus/minus, the formation and pass direction update automatically. (Starting spots: the Formation button.)</p>
       {subs.length === 0 && <p className="text-sm text-slate-400 text-center py-4">No subs recorded.</p>}
       <ul className="divide-y divide-slate-100 mb-3">
         {subs.map((e) => (
           <li key={e.id} className="flex items-center gap-2 py-2">
             <span className="w-10 text-sm font-black tabular-nums text-slate-500">{minuteOf(e.ms || 0)}′</span>
-            <span className="flex-1 min-w-0 text-sm text-slate-800"><b>{nm(e.inUid)}</b> on{e.outUid && e.outUid !== "__none__" ? <> for <b>{nm(e.outUid)}</b></> : ""}{e.slotId && hasSpots ? <span className="text-slate-500"> · plays {game.slots.find((x) => x.id === e.slotId)?.label}</span> : null}</span>
-            <button onClick={() => setForm({ id: e.id, minute: String(minuteOf(e.ms || 0)), outUid: e.outUid === "__none__" ? "" : e.outUid || "", inUid: e.inUid || "", slotId: e.slotId || "" })} className="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700">Edit</button>
+            {e.type === "move" ? (
+              <span className="flex-1 min-w-0 text-sm text-slate-800">↔ <b>{nm(e.uid)}</b> moves to {hasSpots ? game.slots.find((x) => x.id === e.slotId)?.label || "?" : "?"}</span>
+            ) : (
+              <span className="flex-1 min-w-0 text-sm text-slate-800"><b>{nm(e.inUid)}</b> on{e.outUid && e.outUid !== "__none__" ? <> for <b>{nm(e.outUid)}</b></> : ""}{e.slotId && hasSpots ? <span className="text-slate-500"> · plays {game.slots.find((x) => x.id === e.slotId)?.label}</span> : null}</span>
+            )}
+            <button onClick={() => setForm(e.type === "move" ? { kind: "move", id: e.id, minute: String(minuteOf(e.ms || 0)), uid: e.uid, slotId: e.slotId } : { id: e.id, minute: String(minuteOf(e.ms || 0)), outUid: e.outUid === "__none__" ? "" : e.outUid || "", inUid: e.inUid || "", slotId: e.slotId || "" })} className="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700">Edit</button>
             <button onClick={() => remove(e)} aria-label="Delete sub" className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400"><Trash2 className="w-4 h-4" /></button>
           </li>
         ))}
       </ul>
-      <button onClick={() => setForm({ minute: String(subs.length ? minuteOf(subs[subs.length - 1].ms || 0) : HALF_MIN), outUid: "", inUid: "" })} className="w-full h-12 rounded-2xl text-white text-sm font-black" style={{ backgroundColor: RED }}>+ Add a sub</button>
+      <div className={`grid gap-2 ${hasSpots ? "grid-cols-2" : ""}`}>
+        <button onClick={() => setForm({ minute: String(subs.length ? minuteOf(subs[subs.length - 1].ms || 0) : HALF_MIN), outUid: "", inUid: "" })} className="h-12 rounded-2xl text-white text-sm font-black" style={{ backgroundColor: RED }}>+ Add a sub</button>
+        {hasSpots && <button onClick={() => setForm({ kind: "move", minute: String(HALF_MIN), uid: "", slotId: "" })} className="h-12 rounded-2xl bg-slate-800 text-white text-sm font-black">+ Position change</button>}
+      </div>
+      {!hasSpots && <p className="text-[11px] text-slate-400 mt-2">Set the formation first to record position changes.</p>}
     </Sheet>
   );
 }

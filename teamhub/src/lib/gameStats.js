@@ -25,7 +25,7 @@ export const TEAM_ACTIONS = [
   { id: "corner", label: "Our corner" },
   { id: "opp_corner", label: "Their corner" },
 ];
-export const ACTION_LABEL = Object.fromEntries([...PLAYER_ACTIONS, ...TEAM_ACTIONS, { id: "sub", label: "Substitution" }, { id: "pass", label: "Pass" }].map((a) => [a.id, a.label]));
+export const ACTION_LABEL = Object.fromEntries([...PLAYER_ACTIONS, ...TEAM_ACTIONS, { id: "sub", label: "Substitution" }, { id: "pass", label: "Pass" }, { id: "move", label: "Position change" }].map((a) => [a.id, a.label]));
 
 const SHOT_TYPES = new Set(["goal", "shot_on", "shot_off"]);
 export const isShot = (type) => SHOT_TYPES.has(type);
@@ -161,7 +161,7 @@ export function playerLines(game, events, now = Date.now()) {
   const lines = {};
   const line = (u) => (lines[u] = lines[u] || emptyLine());
   for (const e of events) {
-    if (!e.uid || e.type === "sub") continue;
+    if (!e.uid || e.type === "sub" || e.type === "move") continue;
     const l = line(e.uid);
     if (e.type in l) l[e.type] += 1;
     if (isShot(e.type)) l.shots += 1;

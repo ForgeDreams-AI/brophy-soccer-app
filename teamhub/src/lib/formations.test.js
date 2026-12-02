@@ -49,6 +49,16 @@ describe("slotTimeline with a chosen spot", () => {
   });
 });
 
+describe("slotTimeline position change", () => {
+  it("a move swaps two players' spots from that minute", () => {
+    const slots = [{ id: "lb", x: 0.2, y: 0.75, group: "DEF", uid: "dan" }, { id: "cm", x: 0.5, y: 0.45, group: "MID", uid: "mo" }];
+    const { slotAt } = slotTimeline(slots, [{ type: "move", uid: "dan", slotId: "cm", ms: 3000 }], 9000);
+    expect(slotAt("dan", 1000).id).toBe("lb");
+    expect(slotAt("dan", 4000).id).toBe("cm");
+    expect(slotAt("mo", 4000).id).toBe("lb");
+  });
+});
+
 describe("passDirection / passTactics", () => {
   const slots = slotsFromLineup([
     { id: "gk", label: "GK", x: 0.5, y: 0.92, uid: "g" },

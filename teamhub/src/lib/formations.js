@@ -123,9 +123,19 @@ export function slotTimeline(slots = [], events = [], endMs = Infinity) {
     current[sid] = uid;
     if (uid) bySlot[sid].push({ uid, from: ms, to: endMs, ...(moved ? { moved: true } : {}) });
   };
-  const subs = events.filter((e) => e.type === "sub" && e.inUid).sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0));
+  // Subs and position changes ("move": e.uid moves to e.slotId mid-game; the
+  // player there swaps into their old spot), in clock order.
+  const subs = events.filter((e) => (e.type === "sub" && e.inUid) || (e.type === "move" && e.uid && e.slotId)).sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0));
   for (const e of subs) {
     const ms = e.ms || 0;
+    if (e.type === "move") {
+      const from = Object.keys(current).find((k) => current[k] === e.uid);
+      if (!from || !(e.slotId in current) || from === e.slotId) continue;
+      const other = current[e.slotId];
+      put(from, other, ms, true);
+      put(e.slotId, e.uid, ms, true);
+      continue;
+    }
     let sid = Object.keys(current).find((k) => current[k] && current[k] === e.outUid);
     if (!sid) sid = Object.keys(current).find((k) => !current[k]);
     if (!sid) continue;
