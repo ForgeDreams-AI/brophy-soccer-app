@@ -1075,6 +1075,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
   const [reportOpen, setReportOpen] = useState(false);
   const [startersOpen, setStartersOpen] = useState(false);
   const [formationOpen, setFormationOpen] = useState(false);
+  const [subsOpen, setSubsOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const exportCsv = () => shareOrDownload(`${fileSafe(`${gameTitle(game)} ${game.date}`)}.csv`, gameCsv(game, events, playerById), "text/csv")
     .catch((e) => toast("Couldn't export — " + (e?.message || "")));
@@ -1162,6 +1163,8 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
         <p className="text-[11px] text-slate-400 -mt-0.5 mb-1">{canRecord ? "Wrong player? Tap the name. Wrong stat? Tap the bin." : ""}</p>
         <EventFeed events={events} playerById={playerById} canDelete={canRecord} people={people} />
       </div>
+      {canRecord && people.length > 0 && <button onClick={() => setSubsOpen(true)} className="w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">Fix subs</button>}
+      {subsOpen && <SubsEditorSheet game={game} events={events} players={people} playerById={playerById} onClose={() => setSubsOpen(false)} />}
       {canRecord && people.length > 0 && <button onClick={() => setStartersOpen(true)} className="w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">Fix the starting 11</button>}
       {startersOpen && <EditStartersSheet game={game} players={people} onClose={() => setStartersOpen(false)} />}
       {isCoach && <button onClick={del} className="w-full text-xs font-bold text-red-500 py-2">Delete this game</button>}
@@ -1173,6 +1176,82 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
 // ─── Fix the starting 11 (any time) ────────────────────────────────────────
 // Minutes, plus/minus and who's on the field are all worked out from the
 // starters + subs, so they all update.
+// Fix subs after the game: every sub with its minute, who went off and who
+// came on — edit any of them, delete one, or add a missed sub at the right
+// minute. Minutes, plus/minus, the formation card and pass direction all
+// recalculate from these.
+const HALF_MIN = 40; // high-school halves
+function SubsEditorSheet({ game, events, players, playerById, onClose }) {
+  const subs = events.filter((e) => e.type === "sub").sort((a, b) => (a.ms || 0) - (b.ms || 0));
+  const [form, setForm] = useState(null); // { id?, minute, outUid, inUid }
+  const [busy, setBusy] = useState(false);
+  const nm = (u) => (u === "__none__" ? "no one" : shortName(playerById[u]?.name) || "?");
+  const msFor = (m) => Math.max(0, (Math.max(1, Number(m) || 1) - 1) * 60000 + 30000);
+  // Who was on the field just before that minute (ignoring the sub being edited).
+  const onAt = (minute, exceptId) => onFieldNow(game.starters || [], events.filter((e) => e.id !== exceptId && (e.ms || 0) < msFor(minute)));
+  const save = async () => {
+    const { id, minute, outUid, inUid } = form;
+    if (!inUid) { toast("Pick who came on."); return; }
+    const ms = msFor(minute);
+    const data = { outUid: outUid || "__none__", inUid, ms, half: Number(minute) > HALF_MIN ? 2 : 1 };
+    setBusy(true);
+    try {
+      if (id) await updateDoc(doc(db, "gameEvents", id), data);
+      else await addDoc(collection(db, "gameEvents"), { ...data, teamId: game.teamId, gameId: game.id, type: "sub", ts: nowMs(), createdAt: serverTimestamp(), fixedAfter: true });
+      toast(id ? "Sub updated." : "Sub added.", "success");
+      setForm(null);
+    } catch (e) { toast("Couldn't save — " + (e?.message || "")); }
+    setBusy(false);
+  };
+  const remove = async (e) => {
+    if (!confirm(`Delete the sub at ${minuteOf(e.ms || 0)}′ (${nm(e.inUid)} on for ${nm(e.outUid)})?`)) return;
+    try { await deleteDoc(doc(db, "gameEvents", e.id)); toast("Sub deleted.", "success"); } catch (err) { toast("Couldn't delete — " + (err?.message || "")); }
+  };
+  if (form) {
+    const on = onAt(form.minute, form.id);
+    const onSet = new Set(on);
+    const offList = on.map((u) => playerById[u] || { id: u, name: "Player", initials: "?" });
+    const benchList = players.filter((p) => !onSet.has(p.id) || p.id === form.inUid);
+    const pick = (key, id) => setForm((f) => ({ ...f, [key]: f[key] === id ? "" : id }));
+    const pickTile = (p, key) => (
+      <button key={p.id} onClick={() => pick(key, p.id)} className={`rounded-xl py-2 px-1 flex flex-col items-center gap-1 border ${form[key] === p.id ? "border-transparent text-white" : "border-slate-200 bg-white text-slate-800"}`} style={form[key] === p.id ? { backgroundColor: key === "outUid" ? "#475569" : RED } : undefined}>
+        <Face p={p} size={28} /><span className="text-[11px] font-bold leading-tight text-center">{shortName(p.name)}</span>
+      </button>
+    );
+    return (
+      <Sheet title={form.id ? "Edit sub" : "Add a sub"} onClose={() => setForm(null)}>
+        <label className="flex items-center gap-2 mb-3">
+          <span className="text-sm font-bold text-slate-700">Minute</span>
+          <input type="number" min="1" max="120" inputMode="numeric" value={form.minute} onChange={(e) => setForm((f) => ({ ...f, minute: e.target.value, outUid: "", inUid: f.inUid }))} className="w-20 h-11 border border-slate-200 rounded-xl px-3 text-base" />
+          <span className="text-[11px] text-slate-400">({Number(form.minute) > HALF_MIN ? "2nd" : "1st"} half)</span>
+        </label>
+        <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Coming off {form.outUid ? `· ${nm(form.outUid)}` : "· tap one (or none)"}</div>
+        <ByPosition list={offList} players={players} gridClass="grid grid-cols-3 gap-1.5">{(p) => pickTile(p, "outUid")}</ByPosition>
+        <div className="text-[11px] font-black uppercase tracking-wider mt-3 mb-1" style={{ color: RED }}>Coming on {form.inUid ? `· ${nm(form.inUid)}` : ""}</div>
+        <ByPosition list={benchList} players={players} gridClass="grid grid-cols-3 gap-1.5">{(p) => pickTile(p, "inUid")}</ByPosition>
+        <button onClick={save} disabled={busy || !form.inUid} className="w-full h-14 mt-3 rounded-2xl text-white text-base font-black disabled:opacity-40" style={{ backgroundColor: RED }}>{busy ? "…" : form.id ? "Save sub" : "Add sub"}</button>
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet title={`Subs (${subs.length})`} onClose={onClose}>
+      <p className="text-[12px] text-slate-500 mb-2">Fix a sub's minute or players, delete one, or add one you missed. Minutes played, plus/minus, the formation and pass direction update automatically.</p>
+      {subs.length === 0 && <p className="text-sm text-slate-400 text-center py-4">No subs recorded.</p>}
+      <ul className="divide-y divide-slate-100 mb-3">
+        {subs.map((e) => (
+          <li key={e.id} className="flex items-center gap-2 py-2">
+            <span className="w-10 text-sm font-black tabular-nums text-slate-500">{minuteOf(e.ms || 0)}′</span>
+            <span className="flex-1 min-w-0 text-sm text-slate-800"><b>{nm(e.inUid)}</b> on{e.outUid && e.outUid !== "__none__" ? <> for <b>{nm(e.outUid)}</b></> : ""}</span>
+            <button onClick={() => setForm({ id: e.id, minute: String(minuteOf(e.ms || 0)), outUid: e.outUid === "__none__" ? "" : e.outUid || "", inUid: e.inUid || "" })} className="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700">Edit</button>
+            <button onClick={() => remove(e)} aria-label="Delete sub" className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400"><Trash2 className="w-4 h-4" /></button>
+          </li>
+        ))}
+      </ul>
+      <button onClick={() => setForm({ minute: String(subs.length ? minuteOf(subs[subs.length - 1].ms || 0) : HALF_MIN), outUid: "", inUid: "" })} className="w-full h-12 rounded-2xl text-white text-sm font-black" style={{ backgroundColor: RED }}>+ Add a sub</button>
+    </Sheet>
+  );
+}
+
 function EditStartersSheet({ game, players, onClose }) {
   const [starters, setStarters] = useState(game.starters || []);
   const [busy, setBusy] = useState(false);
