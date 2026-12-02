@@ -20,7 +20,7 @@ import { gameCsv, seasonCsv, scorers, reportText, shareOrDownload, fileSafe, gam
 import { teamDateKey } from "../lib/dates";
 import { buildGameAnalysis } from "../lib/gameAnalysis";
 import { possessionByHalf } from "../lib/gameAnalytics";
-import { FORMATIONS, formationSlots, slotsFromLineup, assignStarters, slotTimeline } from "../lib/formations";
+import { FORMATIONS, formationSlots, slotsFromLineup, assignStarters, slotTimeline, arrangementAt } from "../lib/formations";
 import { groupByPosition, notJoinedPlayers, sheetAliases } from "../data/rosterPositions";
 import {
   PLAYER_ACTIONS, ACTION_LABEL, isShot, clockMs, fmtClock, minuteOf,
@@ -73,37 +73,104 @@ const FormationPitch = ({ slots = [], renderSpot, onPick, picked = null }) => (
 
 // Edit the starting positions: tap a spot, then another, to swap; or pick a
 // different formation (everyone is re-placed by their roster position).
-function FormationSheet({ game, players, playerById, onClose }) {
+function FormationSheet({ game, events = [], players, playerById, onClose }) {
   const posOf = posOfFrom(players);
   const starters = game.starters || [];
-  const initial = Array.isArray(game.slots) && game.slots.length ? game.slots : assignStarters(formationSlots(game.formation || "4-3-3"), starters, posOf);
+  const hasSlots = Array.isArray(game.slots) && game.slots.length > 0;
+  const initial = hasSlots ? game.slots : assignStarters(formationSlots(game.formation || "4-3-3"), starters, posOf);
   const [formation, setFormation] = useState(game.formation || "4-3-3");
   const [slots, setSlots] = useState(initial);
   const [picked, setPicked] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Moments to fix: the start, then every minute subs happened (a mass line
+  // change is one moment). At a sub moment the pitch shows who was on the
+  // field right after those subs; swap them into the spots they really
+  // played. Saved as a "shape" event at that minute; later subs build on it.
+  const moments = hasSlots ? [...new Set(events.filter((e) => e.type === "sub").map((e) => e.ms || 0))].sort((x, y) => x - y) : [];
+  const [moment, setMoment] = useState(0);
+  // Fixes saved in this sheet apply straight away (before the server echoes
+  // them back), so the next minute builds on them.
+  const [local, setLocal] = useState({}); // ms → { id, assign }
+  const evts = [
+    ...events.filter((e) => !(e.type === "shape" && local[e.ms || 0])),
+    ...Object.entries(local).map(([ms, v]) => ({ id: v.id || `local${ms}`, type: "shape", ms: Number(ms), assign: v.assign, ts: Number.MAX_SAFE_INTEGER })),
+  ];
+  const shapeAt = (ms) => (local[ms] ? { id: local[ms].id, ...local[ms] } : events.find((e) => e.type === "shape" && (e.ms || 0) === ms));
+  const [assign, setAssign] = useState(null); // { slotId: uid } at a sub moment
+  const openMoment = (ms, base = slots, extra = evts) => {
+    setPicked(null);
+    setMoment(ms);
+    setAssign(ms ? arrangementAt(base, extra, ms) : null);
+  };
+  const shown = moment ? slots.map((sl) => ({ ...sl, uid: assign?.[sl.id] || "" })) : slots;
   const pick = (sl) => {
     if (!picked) { setPicked(sl.id); return; }
     if (picked === sl.id) { setPicked(null); return; }
-    setSlots((cur) => { const a = cur.find((x) => x.id === picked); const b = cur.find((x) => x.id === sl.id); return cur.map((x) => (x.id === a.id ? { ...x, uid: b.uid } : x.id === b.id ? { ...x, uid: a.uid } : x)); });
+    if (moment) {
+      setAssign((cur) => ({ ...cur, [picked]: cur[sl.id] || "", [sl.id]: cur[picked] || "" }));
+    } else {
+      setSlots((cur) => { const a = cur.find((x) => x.id === picked); const b = cur.find((x) => x.id === sl.id); return cur.map((x) => (x.id === a.id ? { ...x, uid: b.uid } : x.id === b.id ? { ...x, uid: a.uid } : x)); });
+    }
     setPicked(null);
   };
   const changeFormation = (f) => { setFormation(f); setSlots(assignStarters(formationSlots(f), starters, posOf)); setPicked(null); };
   const save = async () => {
     setBusy(true);
-    try { await updateDoc(doc(db, "games", game.id), { formation, slots }); toast("Positions saved.", "success"); onClose(); }
-    catch (e) { toast("Couldn't save — " + (e?.message || "")); }
+    try {
+      let nextLocal = local;
+      if (!moment) {
+        await updateDoc(doc(db, "games", game.id), { formation, slots });
+      } else {
+        const clean = Object.fromEntries(Object.entries(assign || {}).filter(([, u]) => u));
+        const existing = shapeAt(moment);
+        let id = existing?.id && !String(existing.id).startsWith("local") ? existing.id : null;
+        if (id) await updateDoc(doc(db, "gameEvents", id), { assign: clean });
+        else id = (await addDoc(collection(db, "gameEvents"), { teamId: game.teamId, gameId: game.id, type: "shape", ms: moment, half: minuteOf(moment) > HALF_MIN ? 2 : 1, assign: clean, ts: nowMs(), createdAt: serverTimestamp(), fixedAfter: true })).id;
+        nextLocal = { ...local, [moment]: { id, assign: clean } };
+        setLocal(nextLocal);
+      }
+      toast(moment ? `Positions at ${minuteOf(moment)}′ saved.` : "Positions saved.", "success");
+      // Move on to the next sub moment so the whole game can be fixed in order.
+      const next = moments.find((m) => m > moment);
+      if (next != null) {
+        const extra = [
+          ...events.filter((e) => !(e.type === "shape" && nextLocal[e.ms || 0])),
+          ...Object.entries(nextLocal).map(([ms, v]) => ({ id: v.id, type: "shape", ms: Number(ms), assign: v.assign, ts: Number.MAX_SAFE_INTEGER })),
+        ];
+        openMoment(next, slots, extra);
+      } else onClose();
+    } catch (e) { toast("Couldn't save — " + (e?.message || "")); }
     setBusy(false);
+  };
+  const resetMoment = async () => {
+    const existing = shapeAt(moment);
+    if (!existing || !confirm(`Undo your position fixes at ${minuteOf(moment)}′?`)) return;
+    try { await deleteDoc(doc(db, "gameEvents", existing.id)); toast("Back to the automatic positions.", "success"); onClose(); } catch (e) { toast("Couldn't reset — " + (e?.message || "")); }
   };
   return (
     <Sheet title="Formation & positions" onClose={onClose}>
-      <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1">
-        {Object.keys(FORMATIONS).map((f) => (
-          <button key={f} onClick={() => changeFormation(f)} className={`flex-shrink-0 h-9 px-3 rounded-full text-xs font-bold border ${formation === f ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={formation === f ? { backgroundColor: RED } : undefined}>{f}</button>
-        ))}
-      </div>
-      <p className="text-[12px] text-slate-500 mb-2">{picked ? "Now tap the spot to swap with." : "Tap a player, then another, to swap their spots. Subs take the spot of the player they replace."}</p>
+      {moments.length > 0 && (
+        <>
+          <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Positions at</div>
+          <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1">
+            {[0, ...moments].map((m) => (
+              <button key={m} onClick={() => openMoment(m)} className={`flex-shrink-0 h-9 px-3 rounded-full text-xs font-bold border ${moment === m ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={moment === m ? { backgroundColor: "#0f172a" } : undefined}>
+                {m === 0 ? "Start" : `${minuteOf(m)}′`}{m && shapeAt(m) ? " ✓" : ""}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {!moment && (
+        <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1">
+          {Object.keys(FORMATIONS).map((f) => (
+            <button key={f} onClick={() => changeFormation(f)} className={`flex-shrink-0 h-9 px-3 rounded-full text-xs font-bold border ${formation === f ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={formation === f ? { backgroundColor: RED } : undefined}>{f}</button>
+          ))}
+        </div>
+      )}
+      <p className="text-[12px] text-slate-500 mb-2">{picked ? "Now tap the spot to swap with." : moment ? `Who was on the field right after the ${minuteOf(moment)}′ subs. Tap a player, then another, to put them in the spots they really played.` : "Starting spots. Tap a player, then another, to swap. Then fix each sub minute above in order."}</p>
       <div className="max-w-[340px] mx-auto">
-        <FormationPitch slots={slots} picked={picked} onPick={pick} renderSpot={(sl) => (
+        <FormationPitch slots={shown} picked={picked} onPick={pick} renderSpot={(sl) => (
           <>
             <span className={`rounded-full ${picked === sl.id ? "ring-4 ring-yellow-300" : "ring-2 ring-white/70"}`}><Face p={playerById[sl.uid] || { initials: "–" }} size={30} /></span>
             <span className="mt-0.5 text-[9px] font-black text-white/80">{sl.label}</span>
@@ -111,7 +178,10 @@ function FormationSheet({ game, players, playerById, onClose }) {
           </>
         )} />
       </div>
-      <button onClick={save} disabled={busy} className="w-full h-14 mt-3 rounded-2xl text-white text-base font-black disabled:opacity-50" style={{ backgroundColor: RED }}>{busy ? "…" : "Save positions"}</button>
+      <button onClick={save} disabled={busy} className="w-full h-14 mt-3 rounded-2xl text-white text-base font-black disabled:opacity-50" style={{ backgroundColor: RED }}>
+        {busy ? "…" : moment ? `Save ${minuteOf(moment)}′${moments.find((m) => m > moment) != null ? " & next" : ""}` : moments.length ? "Save start & next" : "Save positions"}
+      </button>
+      {moment > 0 && shapeAt(moment) && <button onClick={resetMoment} className="w-full mt-2 text-xs font-bold text-slate-500 py-2">Undo fixes at {minuteOf(moment)}′</button>}
     </Sheet>
   );
 }
@@ -637,7 +707,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
       })()}
 
       {startersOpen && <EditStartersSheet game={game} players={players} onClose={() => setStartersOpen(false)} />}
-      {formationOpen && <FormationSheet game={game} players={players} playerById={playerById} onClose={() => setFormationOpen(false)} />}
+      {formationOpen && <FormationSheet game={game} events={events} players={players} playerById={playerById} onClose={() => setFormationOpen(false)} />}
       {moreOpen && (
         <Sheet title="More" onClose={() => setMoreOpen(false)}>
           <div className="grid grid-cols-2 gap-2 mb-2">
@@ -1146,7 +1216,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
       {canRecord && people.length > 0 && !(Array.isArray(game.slots) && game.slots.length) && (
         <button onClick={() => setFormationOpen(true)} className="w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">Set the formation & positions (for pass direction)</button>
       )}
-      {formationOpen && <FormationSheet game={game} players={people} playerById={playerById} onClose={() => setFormationOpen(false)} />}
+      {formationOpen && <FormationSheet game={game} events={events} players={people} playerById={playerById} onClose={() => setFormationOpen(false)} />}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
         <h4 className="font-bold text-sm text-slate-900 mb-2">Shot map</h4>
         <HalfPitch shots={shots} />

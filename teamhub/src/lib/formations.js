@@ -119,15 +119,34 @@ export function slotTimeline(slots = [], events = [], endMs = Infinity) {
   const current = Object.fromEntries(slots.map((s) => [s.id, s.uid || ""]));
   const put = (sid, uid, ms, moved = false) => {
     const spell = bySlot[sid][bySlot[sid].length - 1];
-    if (spell && spell.uid === current[sid] && spell.to >= ms) spell.to = ms;
+    // A spell that would last no time at all (set and corrected at the same
+    // minute) is dropped rather than shown.
+    if (spell && spell.uid === current[sid] && spell.from === ms && ms > 0) bySlot[sid].pop();
+    else if (spell && spell.uid === current[sid] && spell.to >= ms) spell.to = ms;
     current[sid] = uid;
     if (uid) bySlot[sid].push({ uid, from: ms, to: endMs, ...(moved ? { moved: true } : {}) });
   };
   // Subs and position changes ("move": e.uid moves to e.slotId mid-game; the
   // player there swaps into their old spot), in clock order.
-  const subs = events.filter((e) => (e.type === "sub" && e.inUid) || (e.type === "move" && e.uid && e.slotId)).sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0));
+  // "shape" = the whole on-field arrangement set by the coach at a moment
+  // ({ assign: { slotId: uid } }), applied after the subs at that moment.
+  const rank = (e) => (e.type === "shape" ? 1 : 0);
+  const subs = events.filter((e) => (e.type === "sub" && e.inUid) || (e.type === "move" && e.uid && e.slotId) || (e.type === "shape" && e.assign))
+    .sort((a, b) => (a.ms || 0) - (b.ms || 0) || rank(a) - rank(b) || (a.ts || 0) - (b.ts || 0));
   for (const e of subs) {
     const ms = e.ms || 0;
+    if (e.type === "shape") {
+      const cameOn = new Set(events.filter((x) => x.type === "sub" && (x.ms || 0) === ms).map((x) => x.inUid));
+      const valid = Object.entries(e.assign).filter(([sid]) => sid in current);
+      for (const [sid, uid] of valid) {
+        if (current[sid] === uid) continue;
+        // Clear the player's other spot first so nobody is in two places.
+        const elsewhere = Object.keys(current).find((k) => k !== sid && current[k] === uid);
+        if (elsewhere && !valid.some(([k]) => k === elsewhere)) put(elsewhere, "", ms);
+        put(sid, uid, ms, !cameOn.has(uid));
+      }
+      continue;
+    }
     if (e.type === "move") {
       const from = Object.keys(current).find((k) => current[k] === e.uid);
       if (!from || !(e.slotId in current) || from === e.slotId) continue;
@@ -157,7 +176,14 @@ export function slotTimeline(slots = [], events = [], endMs = Infinity) {
     }
     return hit ? hit.slot : null;
   };
-  return { bySlot, slotAt };
+  return { bySlot, slotAt, current };
+}
+
+// Who is in each spot right after everything up to `ms` (subs, moves and
+// corrections at that minute included), optionally ignoring one event.
+export function arrangementAt(slots = [], events = [], ms = 0, ignoreId = null) {
+  const { current } = slotTimeline(slots, events.filter((e) => e.id !== ignoreId && (e.ms || 0) <= ms));
+  return { ...current };
 }
 
 // Forward / back / sideways from the passer's spot to the receiver's spot:

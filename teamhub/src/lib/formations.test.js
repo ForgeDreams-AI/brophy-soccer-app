@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formationSlots, assignStarters, slotTimeline, passDirection, passTactics, slotsFromLineup } from "./formations.js";
+import { formationSlots, assignStarters, slotTimeline, passDirection, passTactics, slotsFromLineup, arrangementAt } from "./formations.js";
 
 describe("formationSlots", () => {
   it("4-3-3: GK + 10 spots with labels and groups", () => {
@@ -56,6 +56,26 @@ describe("slotTimeline position change", () => {
     expect(slotAt("dan", 1000).id).toBe("lb");
     expect(slotAt("dan", 4000).id).toBe("cm");
     expect(slotAt("mo", 4000).id).toBe("lb");
+  });
+});
+
+describe("shape corrections after mass subs", () => {
+  const slots = [{ id: "cb", x: 0.4, y: 0.75, group: "DEF", uid: "gavin" }, { id: "lw", x: 0.25, y: 0.15, group: "FWD", uid: "conor" }];
+  // Tap-order pairing put Gavin's replacement (a forward) at CB and Conor's (a defender) at LW.
+  const ev = [
+    { id: "a", type: "sub", outUid: "gavin", inUid: "fwd2", ms: 1000, ts: 1 },
+    { id: "b", type: "sub", outUid: "conor", inUid: "def2", ms: 1000, ts: 2 },
+  ];
+  it("arrangementAt shows who is where after the subs", () => {
+    expect(arrangementAt(slots, ev, 1000)).toEqual({ cb: "fwd2", lw: "def2" });
+  });
+  it("a shape at that minute puts everyone in their real spot, with no phantom spells", () => {
+    const { bySlot, slotAt } = slotTimeline(slots, [...ev, { id: "s", type: "shape", ms: 1000, ts: 9, assign: { cb: "def2", lw: "fwd2" } }], 5000);
+    expect(slotAt("def2", 2000).id).toBe("cb");
+    expect(slotAt("fwd2", 2000).id).toBe("lw");
+    expect(bySlot.cb.map((x) => x.uid)).toEqual(["gavin", "def2"]);
+    expect(bySlot.lw.map((x) => x.uid)).toEqual(["conor", "fwd2"]);
+    expect(bySlot.cb[1].moved).toBeFalsy(); // came on, not a move
   });
 });
 
