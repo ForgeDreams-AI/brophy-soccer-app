@@ -81,6 +81,17 @@ describe("buildGameAnalysis", () => {
     const r = buildGameAnalysis(game, events.filter((x) => x.type !== "opp_goal" && x.type !== "opp_shot"), nameOf, 0);
     expect(r.sections.find((x) => x.title === "Keep doing").lines.join(" ")).toContain("Clean sheet");
   });
+  it("adds pass direction when the game has positions", () => {
+    const slots = [
+      { id: "d", x: 0.4, y: 0.75, group: "DEF", label: "CB", uid: "a" },
+      { id: "m", x: 0.5, y: 0.45, group: "MID", label: "CM", uid: "b" },
+      { id: "f", x: 0.5, y: 0.15, group: "FWD", label: "ST", uid: "c" },
+    ];
+    const P = (u, t, ms) => ({ id: `p${ms}`, gameId: "g", type: "pass", uid: u, toUid: t, ms, half: 1 });
+    const r = buildGameAnalysis({ ...game, formation: "4-3-3", slots }, [P("a", "b", 1), P("b", "c", 2), P("c", "b", 3), P("b", "a", 4), P("a", "b", 5)], nameOf, 0);
+    const passing = r.sections.find((x) => x.title === "Passing").lines.join(" ");
+    expect(passing).toMatch(/Direction \(4-3-3 positions\): 60% forward, 0% sideways, 40% back; 1 move with 2\+ forward passes in a row/);
+  });
   it("away games read opponent first", () => {
     const r = buildGameAnalysis({ ...game, homeAway: "away" }, events, nameOf, 0);
     expect(r.sections.find((x) => x.title === "Result").lines[0]).toMatch(/^Xavier 1–2 Brophy · Win/);

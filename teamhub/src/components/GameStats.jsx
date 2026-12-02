@@ -20,6 +20,7 @@ import { gameCsv, seasonCsv, scorers, reportText, shareOrDownload, fileSafe, gam
 import { teamDateKey } from "../lib/dates";
 import { buildGameAnalysis } from "../lib/gameAnalysis";
 import { possessionByHalf } from "../lib/gameAnalytics";
+import { FORMATIONS, formationSlots, slotsFromLineup, assignStarters, slotTimeline } from "../lib/formations";
 import { groupByPosition, notJoinedPlayers, sheetAliases } from "../data/rosterPositions";
 import {
   PLAYER_ACTIONS, ACTION_LABEL, isShot, clockMs, fmtClock, minuteOf,
@@ -45,6 +46,106 @@ const Face = ({ p, size = 40 }) => (p?.photoURL ? (
     {p?.initials || "?"}
   </div>
 ));
+
+// Roster position (GK / DEF / MID / FWD) of each player, from players.groups.
+const posOfFrom = (players) => {
+  const m = {};
+  for (const k of ["GK", "DEF", "MID", "FWD"]) for (const p of players?.groups?.[k] || []) m[p.id] = k;
+  return (uid) => m[uid];
+};
+
+// A vertical pitch with spots placed by x/y (attacking up). renderSpot(slot)
+// draws what sits on each spot.
+const FormationPitch = ({ slots = [], renderSpot, onPick, picked = null }) => (
+  <div className="relative w-full rounded-2xl overflow-hidden" style={{ aspectRatio: "68 / 100", background: "linear-gradient(#2f8f46, #267a3b)" }}>
+    <svg viewBox="0 0 68 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
+      {[["rect", { x: 2, y: 2, width: 64, height: 96 }], ["line", { x1: 2, y1: 50, x2: 66, y2: 50 }], ["circle", { cx: 34, cy: 50, r: 9 }], ["rect", { x: 14, y: 2, width: 40, height: 16 }], ["rect", { x: 14, y: 82, width: 40, height: 16 }]].map(([T, a], i) => <T key={i} {...a} fill="none" stroke="rgba(255,255,255,.75)" strokeWidth=".5" />)}
+    </svg>
+    {slots.map((sl) => (
+      <button key={sl.id} type="button" disabled={!onPick} onClick={() => onPick?.(sl)}
+        className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center text-center ${picked === sl.id ? "scale-110" : ""}`}
+        style={{ left: `${sl.x * 100}%`, top: `${sl.y * 100}%`, width: "26%" }}>
+        {renderSpot(sl)}
+      </button>
+    ))}
+  </div>
+);
+
+// Edit the starting positions: tap a spot, then another, to swap; or pick a
+// different formation (everyone is re-placed by their roster position).
+function FormationSheet({ game, players, playerById, onClose }) {
+  const posOf = posOfFrom(players);
+  const starters = game.starters || [];
+  const initial = Array.isArray(game.slots) && game.slots.length ? game.slots : assignStarters(formationSlots(game.formation || "4-3-3"), starters, posOf);
+  const [formation, setFormation] = useState(game.formation || "4-3-3");
+  const [slots, setSlots] = useState(initial);
+  const [picked, setPicked] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const pick = (sl) => {
+    if (!picked) { setPicked(sl.id); return; }
+    if (picked === sl.id) { setPicked(null); return; }
+    setSlots((cur) => { const a = cur.find((x) => x.id === picked); const b = cur.find((x) => x.id === sl.id); return cur.map((x) => (x.id === a.id ? { ...x, uid: b.uid } : x.id === b.id ? { ...x, uid: a.uid } : x)); });
+    setPicked(null);
+  };
+  const changeFormation = (f) => { setFormation(f); setSlots(assignStarters(formationSlots(f), starters, posOf)); setPicked(null); };
+  const save = async () => {
+    setBusy(true);
+    try { await updateDoc(doc(db, "games", game.id), { formation, slots }); toast("Positions saved.", "success"); onClose(); }
+    catch (e) { toast("Couldn't save — " + (e?.message || "")); }
+    setBusy(false);
+  };
+  return (
+    <Sheet title="Formation & positions" onClose={onClose}>
+      <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1">
+        {Object.keys(FORMATIONS).map((f) => (
+          <button key={f} onClick={() => changeFormation(f)} className={`flex-shrink-0 h-9 px-3 rounded-full text-xs font-bold border ${formation === f ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={formation === f ? { backgroundColor: RED } : undefined}>{f}</button>
+        ))}
+      </div>
+      <p className="text-[12px] text-slate-500 mb-2">{picked ? "Now tap the spot to swap with." : "Tap a player, then another, to swap their spots. Subs take the spot of the player they replace."}</p>
+      <div className="max-w-[340px] mx-auto">
+        <FormationPitch slots={slots} picked={picked} onPick={pick} renderSpot={(sl) => (
+          <>
+            <span className={`rounded-full ${picked === sl.id ? "ring-4 ring-yellow-300" : "ring-2 ring-white/70"}`}><Face p={playerById[sl.uid] || { initials: "–" }} size={30} /></span>
+            <span className="mt-0.5 text-[9px] font-black text-white/80">{sl.label}</span>
+            <span className="text-[10px] font-bold text-white leading-tight drop-shadow">{sl.uid ? shortName(playerById[sl.uid]?.name) : "Empty"}</span>
+          </>
+        )} />
+      </div>
+      <button onClick={save} disabled={busy} className="w-full h-14 mt-3 rounded-2xl text-white text-base font-black disabled:opacity-50" style={{ backgroundColor: RED }}>{busy ? "…" : "Save positions"}</button>
+    </Sheet>
+  );
+}
+
+// Read-only: the starting formation with each spot's starter and the subs
+// who took that spot after them.
+function FormationCard({ game, events, playerById, onEdit }) {
+  if (!Array.isArray(game.slots) || !game.slots.length) return null;
+  const { bySlot } = slotTimeline(game.slots, events, clockMs(game.clock));
+  return (
+    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 sheet-keep">
+      <div className="flex items-center justify-between mb-2">
+        <h4 className="font-bold text-sm text-slate-900">Formation · {game.formation || "Custom"}</h4>
+        {onEdit && <button onClick={onEdit} className="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600">Edit positions</button>}
+      </div>
+      <div className="max-w-[360px] mx-auto">
+        <FormationPitch slots={game.slots} renderSpot={(sl) => {
+          const spells = bySlot[sl.id] || [];
+          const first = spells[0];
+          return (
+            <>
+              <span className="text-[9px] font-black text-white/80">{sl.label}</span>
+              <span className="text-[11px] font-black text-white leading-tight drop-shadow">{first ? shortName(playerById[first.uid]?.name) || "?" : "—"}</span>
+              {spells.slice(1).map((sp, i) => (
+                <span key={i} className="text-[9px] font-semibold text-yellow-200 leading-tight drop-shadow">↳ {shortName(playerById[sp.uid]?.name) || "?"} {minuteOf(sp.from)}′</span>
+              ))}
+            </>
+          );
+        }} />
+      </div>
+      <p className="text-[10px] text-slate-400 mt-1.5">↳ = came on in that spot. Passes are read as forward / back / sideways from these spots.</p>
+    </div>
+  );
+}
 
 // A player grid split into position sections (Goalkeepers, Defenders,
 // Midfielders, Forwards, then anyone without a position), using the roster
@@ -137,6 +238,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
   const [moreOpen, setMoreOpen] = useState(false);
   const [pickFor, setPickFor] = useState(false); // "More → stat for a player" picker
   const [startersOpen, setStartersOpen] = useState(false);
+  const [formationOpen, setFormationOpen] = useState(false);
   const running = Boolean(game.clock?.running);
 
   // Tick the clock display; keep the screen awake while tracking.
@@ -322,8 +424,11 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
   };
 
   const half = game.clock?.half || 1;
+  const spotTimeline = useMemo(() => (Array.isArray(game.slots) && game.slots.length ? slotTimeline(game.slots, events) : null), [game.slots, events]);
+  const spotLabelOf = (uid) => spotTimeline?.slotAt(uid, clockMs(game.clock, now))?.label || "";
   const tile = (p) => {
     const l = lines[p.id];
+    const spot = spotLabelOf(p.id);
     const bits = l ? [l.goal && `${l.goal}G`, l.assist && `${l.assist}A`, l.shots && `${l.shots}Sh`, l.pass && `${l.pass}P`].filter(Boolean).join(" · ") : "";
     const has = carrier?.id === p.id;
     return (
@@ -331,6 +436,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
         className={`relative rounded-2xl border shadow-sm active:scale-[.97] transition flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 min-h-[68px] ${has ? "border-transparent text-white" : "bg-white border-slate-200 active:bg-slate-50"}`}
         style={has ? { backgroundColor: RED } : undefined}>
         {has && <span className="absolute top-1 right-1.5 text-sm" aria-label="has the ball">⚽</span>}
+        {spot && <span className={`absolute top-1 left-1.5 text-[9px] font-black ${has ? "text-white/80" : "text-slate-400"}`}>{spot}</span>}
         <span className={has ? "rounded-full ring-2 ring-white" : ""}><Face p={p} size={30} /></span>
         <span className={`text-[13px] font-bold leading-tight text-center break-words ${has ? "" : "text-slate-900"}`}>{shortName(p.name)}</span>
         <span className={`text-[10px] font-semibold h-3 leading-none ${has ? "text-white/80" : "text-slate-400"}`}>{bits}</span>
@@ -531,12 +637,14 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
       })()}
 
       {startersOpen && <EditStartersSheet game={game} players={players} onClose={() => setStartersOpen(false)} />}
+      {formationOpen && <FormationSheet game={game} players={players} playerById={playerById} onClose={() => setFormationOpen(false)} />}
       {moreOpen && (
         <Sheet title="More" onClose={() => setMoreOpen(false)}>
           <div className="grid grid-cols-2 gap-2 mb-2">
             <button onClick={setClock} className="h-11 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Set the clock</button>
             {half === 2 ? <button onClick={backToFirstHalf} className="h-11 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Back to 1st half</button> : <span />}
-            <button onClick={() => { setMoreOpen(false); setStartersOpen(true); }} className="col-span-2 h-11 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Fix the starting 11</button>
+            <button onClick={() => { setMoreOpen(false); setStartersOpen(true); }} className="h-11 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Fix the starting 11</button>
+            <button onClick={() => { setMoreOpen(false); setFormationOpen(true); }} className="h-11 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Formation & positions</button>
           </div>
           <div className="grid grid-cols-2 gap-2 mb-4">
             <button onClick={() => { setMoreOpen(false); setPickFor("stat"); }} className="col-span-2 h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Stat for any player (foul, card, save…)</button>
@@ -780,6 +888,8 @@ function GameReportSheet({ game, events, playerById, highlightUid, isCoach = fal
             </div>
           </div>
 
+          <div className="mt-4"><FormationCard game={game} events={events} playerById={playerById} /></div>
+
           {(ph["1"] != null || ph["2"] != null) && (
             <p className="mt-3 text-xs text-slate-600 sheet-keep"><b>Possession by half:</b> {[ph["1"] != null && `1st ${ph["1"]}%`, ph["2"] != null && `2nd ${ph["2"]}%`].filter(Boolean).join(" · ")}</p>
           )}
@@ -964,6 +1074,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
   const shots = events.filter((e) => isShot(e.type) && e.x != null);
   const [reportOpen, setReportOpen] = useState(false);
   const [startersOpen, setStartersOpen] = useState(false);
+  const [formationOpen, setFormationOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const exportCsv = () => shareOrDownload(`${fileSafe(`${gameTitle(game)} ${game.date}`)}.csv`, gameCsv(game, events, playerById), "text/csv")
     .catch((e) => toast("Couldn't export — " + (e?.message || "")));
@@ -1030,6 +1141,11 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
         <Bar label="On target" us={t.shotsOn} them={t.oppGoals} />
         <Bar label="Corners" us={t.corners} them={t.oppCorners} />
       </div>
+      <FormationCard game={game} events={events} playerById={playerById} onEdit={canRecord && people.length > 0 ? () => setFormationOpen(true) : null} />
+      {canRecord && people.length > 0 && !(Array.isArray(game.slots) && game.slots.length) && (
+        <button onClick={() => setFormationOpen(true)} className="w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">Set the formation & positions (for pass direction)</button>
+      )}
+      {formationOpen && <FormationSheet game={game} players={people} playerById={playerById} onClose={() => setFormationOpen(false)} />}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
         <h4 className="font-bold text-sm text-slate-900 mb-2">Shot map</h4>
         <HalfPitch shots={shots} />
@@ -1063,7 +1179,11 @@ function EditStartersSheet({ game, players, onClose }) {
   const toggle = (id) => setStarters((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 11 ? s : [...s, id]));
   const saveIt = async () => {
     setBusy(true);
-    try { await updateDoc(doc(db, "games", game.id), { starters }); toast("Starting 11 updated.", "success"); onClose(); } catch (e) { toast("Couldn't save — " + (e?.message || "")); }
+    // Keep the starting positions in step: kept starters stay in their spot,
+    // new ones go to an open spot that matches their roster position.
+    const patch = { starters };
+    if (Array.isArray(game.slots) && game.slots.length) patch.slots = assignStarters(game.slots, starters, posOfFrom(players));
+    try { await updateDoc(doc(db, "games", game.id), patch); toast("Starting 11 updated.", "success"); onClose(); } catch (e) { toast("Couldn't save — " + (e?.message || "")); }
     setBusy(false);
   };
   return (
@@ -1093,15 +1213,17 @@ function NewGameSheet({ players, lineups, onCreate, onClose }) {
   const [homeAway, setHomeAway] = useState("home");
   const [starters, setStarters] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [formation, setFormation] = useState("4-3-3");
+  const [lineupSlots, setLineupSlots] = useState(null); // spots from a Game Day line-up
   const ids = new Set(players.map((p) => p.id));
   // Line-up slots hold an account id, or — for players not in the app yet —
   // just their name (Game Day). Match by id first, then by name / sheet name
   // / email, so not-yet-joined players start too.
   const norm = (x) => String(x || "").toLowerCase().replace(/\s+/g, " ").trim();
   const fromLineup = (l) => {
-    const picked = []; const missing = [];
+    const picked = []; const missing = []; const spots = [];
     for (const sl of l.slots || []) {
-      if (!sl.uid && !sl.name) continue; // empty spot
+      if (!sl.uid && !sl.name) { spots.push({ ...sl, uid: "" }); continue; } // empty spot
       let id = sl.uid && ids.has(sl.uid) ? sl.uid : null;
       if (!id) {
         const n = norm(sl.name);
@@ -1109,15 +1231,18 @@ function NewGameSheet({ players, lineups, onCreate, onClose }) {
         id = hit?.id || null;
       }
       if (id && !picked.includes(id)) picked.push(id); else if (!id) missing.push(sl.name || "a player");
+      spots.push({ ...sl, uid: id || "" });
     }
     setStarters(picked.slice(0, 11));
+    if (FORMATIONS[l.formation]) setFormation(l.formation);
+    setLineupSlots(slotsFromLineup(spots, l.formation));
     if (missing.length) toast(`Not on the roster, so not added: ${missing.join(", ")}. Tap them in below if they're playing.`);
   };
   const toggle = (id) => setStarters((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 11 ? s : [...s, id]));
   const create = async () => {
     if (!opponent.trim()) { toast("Add the opponent's name."); return; }
     setBusy(true);
-    try { await onCreate({ opponent: opponent.trim(), date, homeAway, starters }); } finally { setBusy(false); }
+    try { await onCreate({ opponent: opponent.trim(), date, homeAway, starters, formation, lineupSlots }); } finally { setBusy(false); }
   };
   return (
     <Sheet title="New game" onClose={onClose}>
@@ -1130,6 +1255,15 @@ function NewGameSheet({ players, lineups, onCreate, onClose }) {
               <button key={h} onClick={() => setHomeAway(h)} className={`px-3 rounded-lg text-sm font-bold capitalize ${homeAway === h ? "bg-white shadow text-slate-900" : "text-slate-500"}`}>{h}</button>
             ))}
           </div>
+        </div>
+        <div>
+          <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Formation</div>
+          <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
+            {Object.keys(FORMATIONS).map((f) => (
+              <button key={f} onClick={() => { setFormation(f); setLineupSlots(null); }} className={`flex-shrink-0 h-9 px-3 rounded-full text-xs font-bold border ${formation === f ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={formation === f ? { backgroundColor: RED } : undefined}>{f}</button>
+            ))}
+          </div>
+          <p className="px-1 text-[10px] text-slate-400">{lineupSlots ? "Positions from the line-up." : "Players are placed by roster position — fix spots later in More → Formation & positions."}</p>
         </div>
         <div>
           <div className="flex items-center justify-between px-1">
@@ -1370,10 +1504,14 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
     return m;
   }, [allEvents]);
 
-  const createGame = async ({ opponent, date, homeAway, starters }) => {
+  const createGame = async ({ opponent, date, homeAway, starters, formation = "4-3-3", lineupSlots = null }) => {
+    // Starting spots: the line-up's own (if used), else the formation's,
+    // with every starter placed (by roster position where possible).
+    const posOf = posOfFrom(players);
+    const slots = assignStarters(lineupSlots && lineupSlots.length ? lineupSlots : formationSlots(formation), starters, posOf);
     try {
       const ref = await addDoc(collection(db, "games"), {
-        teamId: activeTeamId, opponent, date, homeAway, starters, status: "live",
+        teamId: activeTeamId, opponent, date, homeAway, starters, status: "live", formation, slots,
         // Name snapshot so reports read well on every phone, forever.
         roster: Object.fromEntries(players.map((p) => [p.id, { name: p.name || "", initials: p.initials || "" }])),
         clock: { running: false, startedAt: null, elapsedMs: 0, half: 1 },

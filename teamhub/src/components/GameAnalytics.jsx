@@ -8,6 +8,7 @@ import {
   possessionByHalf, goalsByPeriod, firstGoalImpact, scoreStates, pairPlusMinus, startRecords, subImpact,
   minutesLoad, teamSeason, bestXI,
 } from "../lib/gameAnalytics";
+import { passTactics } from "../lib/formations";
 
 const RED = "#980000";
 const short = (name = "") => { const p = String(name).trim().split(/\s+/).filter(Boolean); return p.length < 2 ? p[0] || "" : `${p[0]} ${p[p.length - 1][0]}.`; };
@@ -127,6 +128,27 @@ function PassingInsights({ events, games, playerById }) {
 }
 
 // ── Per game ───────────────────────────────────────────────────────────────
+// Pass direction from the starting formation (subs take the spot of the
+// player they replace). Only for games that have positions set.
+const LINE_NAME = { GK: "keeper", DEF: "defense", MID: "midfield", FWD: "attack" };
+export function PassDirectionInsights({ game, events, playerById }) {
+  const t = passTactics(game, events);
+  if (!t || !t.total) return null;
+  const backs = Object.entries(t.backByLine).sort((a, b) => b[1] - a[1]);
+  const top = Object.entries(t.perPlayer).filter(([, v]) => v.forward > 0).sort((a, b) => b[1].forward - a[1].forward).slice(0, 3);
+  return (
+    <Card title="Pass direction" hint={`From each player's spot in the ${game.formation || "starting"} formation · ${t.total} passes`}>
+      <Meter label="Forward" value={t.forwardPct} right={` (${t.forward})`} />
+      <Meter label="Sideways" value={t.sidewaysPct} right={` (${t.sideways})`} />
+      <Meter label="Back" value={t.backPct} right={` (${t.back})`} />
+      <Row label="2+ forward passes in a row" value={t.forwardRuns2} sub={`Longest: ${t.longestForwardRun} forward in a row`} />
+      <Row label="Line-breaking passes" value={t.lineBreaking} sub="Skipped a whole line (e.g. defense straight to attack)" />
+      {backs.map(([k, n]) => { const [a, b] = k.split("→"); return <Row key={k} label={`Back: ${LINE_NAME[a]} → ${LINE_NAME[b]}`} value={n} />; })}
+      {top.length > 0 && <Row label="Most forward passes" value="" sub={top.map(([u, v]) => `${short(playerById[u]?.name) || "?"} ${v.forward}`).join(" · ")} />}
+    </Card>
+  );
+}
+
 export function GameInsights({ game, events, playerById }) {
   const shots = events.filter((e) => ["goal", "shot_on", "shot_off"].includes(e.type));
   const st = scoreStates([game], { [game.id]: events });
@@ -135,6 +157,7 @@ export function GameInsights({ game, events, playerById }) {
       <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-500 px-1">Insights</h4>
       <ShotInsights shots={shots} events={events} />
       <PassingInsights events={events} games={[game]} playerById={playerById} />
+      <PassDirectionInsights game={game} events={events} playerById={playerById} />
       <Card title="Game state" hint="Minutes spent and shots taken while winning / drawing / losing">
         {Object.entries(st).filter(([, v]) => v.min > 0).map(([k, v]) => <Row key={k} label={k[0].toUpperCase() + k.slice(1)} value={`${v.min} min`} sub={`shots ${v.shots} · against ${v.oppShots}`} />)}
       </Card>

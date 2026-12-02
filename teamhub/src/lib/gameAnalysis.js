@@ -5,6 +5,7 @@
 // nothing is ever guessed. Team-first: players are only ever named for
 // something they did well; what to improve is framed for the team.
 import { score, playerLines, teamTotals, minuteOf, possessionTotals } from "./gameStats.js";
+import { passTactics } from "./formations.js";
 import { shotZones, shotSources, passCompletion, passNetwork, turnoverDamage, regainValue, possessionByHalf, subImpact, chains, scoreStates, PERIODS, byClock } from "./gameAnalytics.js";
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
@@ -92,6 +93,13 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
     if (top.length) passing.push(`Most involved: ${top.map(([u, n]) => `${name(u)} (${n})`).join(", ")}.`);
     const net = passNetwork(ev, 3).filter((x) => x.n >= 2 && name(x.from) && name(x.to));
     if (net.length) passing.push(`Strongest link${net.length > 1 ? "s" : ""}: ${net.map((x) => `${name(x.from)} → ${name(x.to)} (${x.n})`).join(", ")}.`);
+    const tac = passTactics(game, ev);
+    if (tac && tac.total >= 5) {
+      passing.push(`Direction (${game.formation || "starting"} positions): ${tac.forwardPct}% forward, ${tac.sidewaysPct}% sideways, ${tac.backPct}% back; ${plural(tac.forwardRuns2, "move")} with 2+ forward passes in a row${tac.lineBreaking ? `, ${plural(tac.lineBreaking, "line-breaking pass", "line-breaking passes")}` : ""}.`);
+      const LN = { GK: "keeper", DEF: "defense", MID: "midfield", FWD: "attack" };
+      const back = Object.entries(tac.backByLine).sort((a, b) => b[1] - a[1])[0];
+      if (back && back[1] >= 2) { const [a, b] = back[0].split("→"); passing.push(`Most common back pass: ${LN[a]} → ${LN[b]} (${back[1]}).`); }
+    }
     const ch = chains(ev);
     if (ch.count >= 3 && ch.avgPasses != null) passing.push(`Average move: ${ch.avgPasses} passes; longest ${ch.longest}; ${ch.endedInShot ?? 0}% of moves ended in a shot.`);
   }
@@ -196,6 +204,8 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
   if (pc.passes + pc.lost >= 10 && pc.all >= 80) keep.push(`Ball retention: ${pc.all}% pass completion.`);
   if (rv.total.toShot >= 2) keep.push(`Winning it back high: ${rv.total.toShot} regains turned into shots within a minute.`);
   if (t.shots - t.oppShots >= 5) keep.push(`Pressure: out-shot ${opp} ${t.shots}–${t.oppShots}.`);
+  const tacK = passTactics(game, ev);
+  if (tacK && tacK.total >= 10 && tacK.forwardPct >= 45) keep.push(`Playing forward: ${tacK.forwardPct}% of passes went forward${tacK.forwardRuns2 ? `, ${plural(tacK.forwardRuns2, "move")} with 2+ forward passes in a row` : ""}.`);
   if (t.possession != null && t.possession >= 55) keep.push(`Control: ${t.possession}% of the ball.`);
   if (states.losing.min > 0 && sc.us >= sc.them) keep.push(`Resilience: came back from behind to ${sc.us > sc.them ? "win" : "draw"}.`);
   add("Keep doing", keep.slice(0, 3));
@@ -206,6 +216,8 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
   const z = shotZones(shots);
   if (z.mapped >= 4 && z.zones.outside.shots / z.mapped > 0.5) work.push(`Getting into the box: ${z.zones.outside.shots} of ${z.mapped} shots came from outside it — work on combinations that break into the box.`);
   if (pc.passes + pc.lost >= 10 && pc.all != null && pc.all < 70) work.push(`Keeping the ball: ${pc.all}% pass completion — work on support angles and first touch under pressure.`);
+  const tac = passTactics(game, ev);
+  if (tac && tac.total >= 10 && tac.backPct >= 40) work.push(`Playing forward: ${tac.backPct}% of passes went backwards — work on body shape to receive facing forward and on forward passing options.`);
   if (td.total.toShot >= 2) work.push(`Ball security: ${td.total.toShot} lost balls led straight to ${opp} shots — work on rest defense and safer options when pressed.`);
   if (ph["1"] != null && ph["2"] != null && ph["1"] - ph["2"] >= 10) work.push(`Second-half control: possession dropped from ${ph["1"]}% to ${ph["2"]}% — work on keeping shape and the ball late in games.`);
   if (t.oppShots >= t.shots + 5) work.push(`Defending: ${opp} out-shot us ${t.oppShots}–${t.shots} — work on pressing triggers and winning second balls.`);

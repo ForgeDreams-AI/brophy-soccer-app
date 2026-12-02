@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { formationSlots, assignStarters, slotTimeline, passDirection, passTactics, slotsFromLineup } from "./formations.js";
+
+describe("formationSlots", () => {
+  it("4-3-3: GK + 10 spots with labels and groups", () => {
+    const s = formationSlots("4-3-3");
+    expect(s).toHaveLength(11);
+    expect(s.map((x) => x.group).filter((g) => g === "DEF")).toHaveLength(4);
+    expect(s.map((x) => x.label)).toEqual(expect.arrayContaining(["GK", "LB", "CB", "RB", "DM", "ST", "LW", "RW"]));
+  });
+  it("4-2-3-1 names deep and attacking midfield", () => {
+    const labels = formationSlots("4-2-3-1").map((x) => x.label);
+    expect(labels.filter((l) => l === "DM")).toHaveLength(2);
+    expect(labels).toContain("AM");
+  });
+});
+
+describe("assignStarters", () => {
+  it("puts players in their position group, leftovers anywhere", () => {
+    const pos = { g: "GK", d1: "DEF", d2: "DEF", f: "FWD" };
+    const s = assignStarters(formationSlots("4-3-3"), ["f", "d1", "g", "d2", "x"], (u) => pos[u]);
+    expect(s.find((x) => x.uid === "g").group).toBe("GK");
+    expect(s.find((x) => x.uid === "d1").group).toBe("DEF");
+    expect(s.find((x) => x.uid === "f").group).toBe("FWD");
+    expect(s.some((x) => x.uid === "x")).toBe(true);
+  });
+});
+
+describe("slotTimeline", () => {
+  it("a sub takes the spot of the player going off", () => {
+    const slots = [{ id: "a", x: 0.5, y: 0.7, group: "DEF", uid: "d" }, { id: "b", x: 0.5, y: 0.2, group: "FWD", uid: "f" }];
+    const { bySlot, slotAt } = slotTimeline(slots, [{ type: "sub", outUid: "f", inUid: "s", ms: 1000 }], 5000);
+    expect(bySlot.b.map((x) => x.uid)).toEqual(["f", "s"]);
+    expect(slotAt("s", 2000).id).toBe("b");
+    expect(slotAt("f", 500).id).toBe("b");
+    expect(slotAt("f", 2000)).toBe(null);
+  });
+});
+
+describe("passDirection / passTactics", () => {
+  const slots = slotsFromLineup([
+    { id: "gk", label: "GK", x: 0.5, y: 0.92, uid: "g" },
+    { id: "cb", x: 0.4, y: 0.745, uid: "d" }, { id: "rb", x: 0.8, y: 0.745, uid: "d2" },
+    { id: "cm", x: 0.5, y: 0.45, uid: "m" }, { id: "st", x: 0.5, y: 0.155, uid: "f" },
+  ]);
+  const game = { slots };
+  const P = (uid, toUid, ms) => ({ type: "pass", uid, toUid, ms });
+  it("classifies by height", () => {
+    const by = Object.fromEntries(slots.map((s) => [s.uid, s]));
+    expect(passDirection(by.d, by.m)).toBe("forward");
+    expect(passDirection(by.m, by.d)).toBe("back");
+    expect(passDirection(by.d, by.d2)).toBe("sideways");
+  });
+  it("counts back passes by line, line-breaking passes and forward runs", () => {
+    const t = passTactics(game, [
+      P("d", "m", 1), P("m", "d", 2), // MID→DEF back pass
+      P("d", "d2", 3), P("d2", "m", 4), P("m", "f", 5), // 2 forward in a row
+      { type: "shot_off", uid: "f", ms: 6 },
+      P("g", "f", 7), // GK → FWD skips lines
+    ]);
+    expect(t.total).toBe(6);
+    expect(t.back).toBe(1);
+    expect(t.backByLine["MID→DEF"]).toBe(1);
+    expect(t.forwardRuns2).toBe(1);
+    expect(t.longestForwardRun).toBe(2);
+    expect(t.lineBreaking).toBe(1);
+    expect(t.perPlayer.m.forward).toBe(1);
+  });
+  it("returns null for games without a formation", () => {
+    expect(passTactics({}, [P("a", "b", 1)])).toBe(null);
+  });
+});
