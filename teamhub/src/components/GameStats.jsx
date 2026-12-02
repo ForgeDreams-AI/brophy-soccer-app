@@ -1163,7 +1163,12 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
         <p className="text-[11px] text-slate-400 -mt-0.5 mb-1">{canRecord ? "Wrong player? Tap the name. Wrong stat? Tap the bin." : ""}</p>
         <EventFeed events={events} playerById={playerById} canDelete={canRecord} people={people} />
       </div>
-      {canRecord && people.length > 0 && <button onClick={() => setSubsOpen(true)} className="w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">Fix subs</button>}
+      {canRecord && people.length > 0 && (
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => setFormationOpen(true)} className="h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">{Array.isArray(game.slots) && game.slots.length ? "Formation" : "Set formation"}</button>
+          <button onClick={() => setSubsOpen(true)} className="h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">Fix subs</button>
+        </div>
+      )}
       {subsOpen && <SubsEditorSheet game={game} events={events} players={people} playerById={playerById} onClose={() => setSubsOpen(false)} />}
       {canRecord && people.length > 0 && <button onClick={() => setStartersOpen(true)} className="w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">Fix the starting 11</button>}
       {startersOpen && <EditStartersSheet game={game} players={people} onClose={() => setStartersOpen(false)} />}
