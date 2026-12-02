@@ -109,29 +109,43 @@ export function assignStarters(slots, starters = [], posOf = () => undefined) {
 }
 
 // Replay subs: who held each spot when. Returns
-//   { bySlot: { slotId: [{ uid, from, to }] }, slotAt(uid, ms) → slot | null }
+//   { bySlot: { slotId: [{ uid, from, to, moved? }] }, slotAt(uid, ms) → slot | null }
 // A sub takes the spot of the player going off; "just add a player" (no one
-// off) takes the first empty spot.
+// off) takes the first empty spot. A sub with `slotId` plays in THAT spot
+// instead: whoever was there moves into the spot of the player going off
+// (so the shape stays full), shown as a move.
 export function slotTimeline(slots = [], events = [], endMs = Infinity) {
   const bySlot = Object.fromEntries(slots.map((s) => [s.id, s.uid ? [{ uid: s.uid, from: 0, to: endMs }] : []]));
   const current = Object.fromEntries(slots.map((s) => [s.id, s.uid || ""]));
+  const put = (sid, uid, ms, moved = false) => {
+    const spell = bySlot[sid][bySlot[sid].length - 1];
+    if (spell && spell.uid === current[sid] && spell.to >= ms) spell.to = ms;
+    current[sid] = uid;
+    if (uid) bySlot[sid].push({ uid, from: ms, to: endMs, ...(moved ? { moved: true } : {}) });
+  };
   const subs = events.filter((e) => e.type === "sub" && e.inUid).sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0));
   for (const e of subs) {
     const ms = e.ms || 0;
     let sid = Object.keys(current).find((k) => current[k] && current[k] === e.outUid);
     if (!sid) sid = Object.keys(current).find((k) => !current[k]);
     if (!sid) continue;
-    const spell = bySlot[sid][bySlot[sid].length - 1];
-    if (spell && spell.uid === current[sid]) spell.to = ms;
-    current[sid] = e.inUid;
-    bySlot[sid].push({ uid: e.inUid, from: ms, to: endMs });
+    const target = e.slotId && e.slotId in current && e.slotId !== sid ? e.slotId : null;
+    if (target) {
+      const shifted = current[target];
+      put(sid, shifted, ms, true); // the player in the chosen spot moves over
+      put(target, e.inUid, ms);
+    } else {
+      put(sid, e.inUid, ms);
+    }
   }
   const byId = Object.fromEntries(slots.map((s) => [s.id, s]));
   const slotAt = (uid, ms) => {
+    let hit = null;
     for (const [sid, spells] of Object.entries(bySlot)) {
-      if (spells.some((sp) => sp.uid === uid && ms >= sp.from && ms <= sp.to)) return byId[sid];
+      // Latest spell wins at the exact moment of a change.
+      for (const sp of spells) if (sp.uid === uid && ms >= sp.from && ms <= sp.to && (!hit || sp.from >= hit.from)) hit = { from: sp.from, slot: byId[sid] };
     }
-    return null;
+    return hit ? hit.slot : null;
   };
   return { bySlot, slotAt };
 }

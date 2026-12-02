@@ -37,6 +37,18 @@ describe("slotTimeline", () => {
   });
 });
 
+describe("slotTimeline with a chosen spot", () => {
+  it("the sub plays the chosen spot and that player moves to the vacated one", () => {
+    const slots = [{ id: "lm", x: 0.2, y: 0.45, group: "MID", uid: "mike" }, { id: "rb", x: 0.8, y: 0.75, group: "DEF", uid: "del" }];
+    const { bySlot, slotAt } = slotTimeline(slots, [{ type: "sub", outUid: "mike", inUid: "sam", slotId: "rb", ms: 1000 }], 5000);
+    expect(bySlot.rb.map((x) => x.uid)).toEqual(["del", "sam"]);
+    expect(bySlot.lm.map((x) => [x.uid, !!x.moved])).toEqual([["mike", false], ["del", true]]);
+    expect(slotAt("sam", 2000).id).toBe("rb");
+    expect(slotAt("del", 2000).id).toBe("lm");
+    expect(slotAt("del", 500).id).toBe("rb");
+  });
+});
+
 describe("passDirection / passTactics", () => {
   const slots = slotsFromLineup([
     { id: "gk", label: "GK", x: 0.5, y: 0.92, uid: "g" },

@@ -136,13 +136,13 @@ function FormationCard({ game, events, playerById, onEdit }) {
               <span className="text-[9px] font-black text-white/80">{sl.label}</span>
               <span className="text-[11px] font-black text-white leading-tight drop-shadow">{first ? shortName(playerById[first.uid]?.name) || "?" : "—"}</span>
               {spells.slice(1).map((sp, i) => (
-                <span key={i} className="text-[9px] font-semibold text-yellow-200 leading-tight drop-shadow">↳ {shortName(playerById[sp.uid]?.name) || "?"} {minuteOf(sp.from)}′</span>
+                <span key={i} className={`text-[9px] font-semibold leading-tight drop-shadow ${sp.moved ? "text-sky-200" : "text-yellow-200"}`}>{sp.moved ? "↔" : "↳"} {shortName(playerById[sp.uid]?.name) || "?"} {minuteOf(sp.from)}′</span>
               ))}
             </>
           );
         }} />
       </div>
-      <p className="text-[10px] text-slate-400 mt-1.5">↳ = came on in that spot. Passes are read as forward / back / sideways from these spots.</p>
+      <p className="text-[10px] text-slate-400 mt-1.5">↳ = came on in that spot · ↔ = moved into that spot. Passes are read as forward / back / sideways from these spots.</p>
     </div>
   );
 }
@@ -1195,10 +1195,10 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
   // Who was on the field just before that minute (ignoring the sub being edited).
   const onAt = (minute, exceptId) => onFieldNow(game.starters || [], events.filter((e) => e.id !== exceptId && (e.ms || 0) < msFor(minute)));
   const save = async () => {
-    const { id, minute, outUid, inUid } = form;
+    const { id, minute, outUid, inUid, slotId = "" } = form;
     if (!inUid) { toast("Pick who came on."); return; }
     const ms = msFor(minute);
-    const data = { outUid: outUid || "__none__", inUid, ms, half: Number(minute) > HALF_MIN ? 2 : 1 };
+    const data = { outUid: outUid || "__none__", inUid, ms, half: Number(minute) > HALF_MIN ? 2 : 1, slotId };
     setBusy(true);
     try {
       if (id) await updateDoc(doc(db, "gameEvents", id), data);
@@ -1208,6 +1208,7 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
     } catch (e) { toast("Couldn't save — " + (e?.message || "")); }
     setBusy(false);
   };
+  const hasSpots = Array.isArray(game.slots) && game.slots.length > 0;
   const remove = async (e) => {
     if (!confirm(`Delete the sub at ${minuteOf(e.ms || 0)}′ (${nm(e.inUid)} on for ${nm(e.outUid)})?`)) return;
     try { await deleteDoc(doc(db, "gameEvents", e.id)); toast("Sub deleted.", "success"); } catch (err) { toast("Couldn't delete — " + (err?.message || "")); }
@@ -1234,6 +1235,25 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
         <ByPosition list={offList} players={players} gridClass="grid grid-cols-3 gap-1.5">{(p) => pickTile(p, "outUid")}</ByPosition>
         <div className="text-[11px] font-black uppercase tracking-wider mt-3 mb-1" style={{ color: RED }}>Coming on {form.inUid ? `· ${nm(form.inUid)}` : ""}</div>
         <ByPosition list={benchList} players={players} gridClass="grid grid-cols-3 gap-1.5">{(p) => pickTile(p, "inUid")}</ByPosition>
+        {hasSpots && (() => {
+          // Spots as they were just before this sub (ignoring the sub being edited).
+          const before = slotTimeline(game.slots, events.filter((e) => e.id !== form.id && (e.ms || 0) < msFor(form.minute)));
+          const offSpot = form.outUid ? before.slotAt(form.outUid, msFor(form.minute) - 1) : null;
+          return (
+            <div className="mt-3">
+              <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Plays in</div>
+              <div className="flex flex-wrap gap-1.5">
+                <button onClick={() => setForm((f) => ({ ...f, slotId: "" }))} className={`h-9 px-3 rounded-full text-xs font-bold border ${!form.slotId ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={!form.slotId ? { backgroundColor: RED } : undefined}>{offSpot ? `Same spot (${offSpot.label})` : "Same spot"}</button>
+                {game.slots.filter((sl) => !offSpot || sl.id !== offSpot.id).map((sl) => {
+                  const who = Object.entries(before.bySlot).find(([k]) => k === sl.id)?.[1]?.slice(-1)[0]?.uid;
+                  const on = form.slotId === sl.id;
+                  return <button key={sl.id} onClick={() => setForm((f) => ({ ...f, slotId: sl.id }))} className={`h-9 px-3 rounded-full text-xs font-bold border ${on ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={on ? { backgroundColor: RED } : undefined}>{sl.label}{who ? ` · ${shortName(playerById[who]?.name)}` : ""}</button>;
+                })}
+              </div>
+              {form.slotId && <p className="text-[11px] text-slate-500 mt-1">{nm(form.inUid) || "The sub"} plays {game.slots.find((x) => x.id === form.slotId)?.label}; {(() => { const w = before.bySlot[form.slotId]?.slice(-1)[0]?.uid; return w ? `${nm(w)} moves to ${offSpot?.label || "the open spot"}.` : "that spot was open."; })()}</p>}
+            </div>
+          );
+        })()}
         <button onClick={save} disabled={busy || !form.inUid} className="w-full h-14 mt-3 rounded-2xl text-white text-base font-black disabled:opacity-40" style={{ backgroundColor: RED }}>{busy ? "…" : form.id ? "Save sub" : "Add sub"}</button>
       </Sheet>
     );
@@ -1246,8 +1266,8 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
         {subs.map((e) => (
           <li key={e.id} className="flex items-center gap-2 py-2">
             <span className="w-10 text-sm font-black tabular-nums text-slate-500">{minuteOf(e.ms || 0)}′</span>
-            <span className="flex-1 min-w-0 text-sm text-slate-800"><b>{nm(e.inUid)}</b> on{e.outUid && e.outUid !== "__none__" ? <> for <b>{nm(e.outUid)}</b></> : ""}</span>
-            <button onClick={() => setForm({ id: e.id, minute: String(minuteOf(e.ms || 0)), outUid: e.outUid === "__none__" ? "" : e.outUid || "", inUid: e.inUid || "" })} className="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700">Edit</button>
+            <span className="flex-1 min-w-0 text-sm text-slate-800"><b>{nm(e.inUid)}</b> on{e.outUid && e.outUid !== "__none__" ? <> for <b>{nm(e.outUid)}</b></> : ""}{e.slotId && hasSpots ? <span className="text-slate-500"> · plays {game.slots.find((x) => x.id === e.slotId)?.label}</span> : null}</span>
+            <button onClick={() => setForm({ id: e.id, minute: String(minuteOf(e.ms || 0)), outUid: e.outUid === "__none__" ? "" : e.outUid || "", inUid: e.inUid || "", slotId: e.slotId || "" })} className="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700">Edit</button>
             <button onClick={() => remove(e)} aria-label="Delete sub" className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400"><Trash2 className="w-4 h-4" /></button>
           </li>
         ))}
