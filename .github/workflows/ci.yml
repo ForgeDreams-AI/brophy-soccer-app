@@ -65,3 +65,38 @@ jobs:
       - name: Rules tests (demo project, emulators only)
         working-directory: teamhub
         run: npm run test:rules
+
+  e2e:
+    name: Tap-through tests (tracker + chat, emulators)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: teamhub/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Cache Firebase emulators
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-v14
+      - name: Install
+        working-directory: teamhub
+        run: npm ci
+      - name: Install the test browser
+        working-directory: teamhub
+        run: npx playwright install --with-deps chromium
+      - name: Tap-through tests
+        working-directory: teamhub
+        run: npm run test:e2e
+      - name: Keep failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: teamhub/e2e/out
