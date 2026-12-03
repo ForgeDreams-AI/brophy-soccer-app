@@ -355,6 +355,16 @@ service cloud.firestore {
       allow update: if teamUnchanged() && (isCoachOf(rTeam()) || isStatKeeperOf(rTeam()));
       allow delete: if isCoachOf(rTeam());
     }
+    // Season gamecast page: publicTeams/{seasonId} = { teamId, games: {
+    // shareId: { opponent, date, status, us, them } } }. Same idea as
+    // publicGames — an unguessable id, readable by link only, never listed.
+    match /publicTeams/{seasonId} {
+      allow get:    if true;
+      allow list:   if false;
+      allow create: if isTeamId(wTeam()) && isCoachOf(wTeam());
+      allow update: if teamUnchanged() && (isCoachOf(rTeam()) || isStatKeeperOf(rTeam()));
+      allow delete: if isCoachOf(rTeam());
+    }
     match /gameEvents/{id} {
       allow read:   if isMemberOf(rTeam());
       allow create: if (coachCreate() || isStatKeeperOf(wTeam())) && request.resource.data.gameId is string;
@@ -493,7 +503,7 @@ service cloud.firestore {
     match /appConfig/{id} {
       allow read:  if hasTeamRole();
       allow write: if isOrgAdmin()
-        || (id.matches('^(lineupLogo|profilePrompt|rosterPositions|statKeepers)_(jvb|jva|varsity)$') && isCoachOf(id.split('_')[1]));
+        || (id.matches('^(lineupLogo|profilePrompt|rosterPositions|statKeepers|gamecast)_(jvb|jva|varsity)$') && isCoachOf(id.split('_')[1]));
     }
 
     // Scheduled reminders + polls: coach-only, team-scoped. A Cloud Function

@@ -69,6 +69,21 @@ export function buildPublicGame(game, events = [], person = () => ({}), now = Da
   };
 }
 
+// One line of a game for the season page (publicTeams/{seasonId}.games[shareId]).
+export function publicGameSummary(pub) {
+  return { opponent: pub.opponent, date: pub.date, homeAway: pub.homeAway, status: pub.status, us: pub.score?.us || 0, them: pub.score?.them || 0 };
+}
+// Which game the season link shows: the live one (newest), else none.
+// games = { shareId: summary }. Returns { liveId, list (newest first) }.
+export function seasonView(games = {}) {
+  const list = Object.entries(games).map(([shareId, g]) => ({ shareId, ...g })).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return { liveId: list.find((g) => g.status === "live")?.shareId || "", list };
+}
+// Goals of a finished game, for the recap: [{ min, us, name, num, assist }].
+export function recapGoals(feed = [], opponent = "Opponent") {
+  return feed.filter((r) => r.t === "goal" || r.t === "opp_goal").map((r) => ({ min: r.min, us: r.t === "goal", name: r.t === "goal" ? r.p?.name || "Brophy" : opponent, num: r.p?.num || "", assist: r.a?.name || "" }));
+}
+
 // Random, unguessable id for the share link.
 export function newShareId() {
   const abc = "abcdefghijkmnpqrstuvwxyz23456789";

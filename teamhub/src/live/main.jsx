@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 import { initializeApp } from "firebase/app";
 import { getFirestore, doc, onSnapshot, getDocFromServer } from "firebase/firestore";
 import "../index.css";
-import { feedText } from "../lib/gamecast.js";
+import { feedText, seasonView, recapGoals } from "../lib/gamecast.js";
 
 const RED = "#980000";
 // Same public web config as src/firebase.js (no auth / storage / messaging here).
@@ -22,17 +22,18 @@ const app = initializeApp({
 });
 const db = getFirestore(app);
 
-const shareIdFromUrl = () => (window.location.pathname.match(/\/live\/([A-Za-z0-9_-]+)/) || [])[1] || new URLSearchParams(window.location.search).get("g") || "";
+const seasonIdFromUrl = () => (window.location.pathname.match(/\/live\/t\/([A-Za-z0-9_-]+)/) || [])[1] || "";
+const shareIdFromUrl = () => (seasonIdFromUrl() ? "" : (window.location.pathname.match(/\/live\/([A-Za-z0-9_-]+)/) || [])[1] || new URLSearchParams(window.location.search).get("g") || "");
 const fmt = (ms) => { const s = Math.floor(Math.max(0, ms) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const lastName = (n = "") => { const p = String(n).trim().split(/\s+/); return p.length > 1 ? p.slice(1).join(" ") : p[0] || ""; };
 
 const FEED_ICON = { goal: "⚽", opp_goal: "⚽", shot_on: "🎯", shot_off: "↗", opp_shot: "↘", save: "🧤", corner: "⛳", opp_corner: "⛳", yellow: "🟨", red: "🟥", foul: "✋", sub: "🔁" };
 
-function useGame(shareId) {
+function useGame(shareId, coll = "publicGames") {
   const [state, setState] = useState({ loading: Boolean(shareId), game: null });
   useEffect(() => {
     if (!shareId) return undefined;
-    const ref = doc(db, "publicGames", shareId);
+    const ref = doc(db, coll, shareId);
     // (No "newer than" check on timestamps: they come from different phones'
     // clocks, and a phone running fast would freeze every viewer.)
     const apply = (snap) => setState({ loading: false, game: snap.exists() ? snap.data() : null });
@@ -44,7 +45,7 @@ function useGame(shareId) {
     window.addEventListener("online", reconnect);
     const poll = setInterval(() => { if (!document.hidden) getDocFromServer(ref).then(apply).catch(() => {}); }, 15000);
     return () => { unsub(); clearInterval(poll); document.removeEventListener("visibilitychange", reconnect); window.removeEventListener("online", reconnect); };
-  }, [shareId]);
+  }, [shareId, coll]);
   return state;
 }
 
@@ -113,10 +114,85 @@ const StatRow = ({ label, us, them, pct }) => {
   );
 };
 
-function Gamecast() {
-  const shareId = shareIdFromUrl();
+const shareResult = async (text) => {
+  const url = window.location.href;
+  if (navigator.share) { try { await navigator.share({ title: text, text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); alert("Copied — paste it anywhere."); } catch { /* nothing to do */ }
+};
+
+// Final whistle: the result, who scored, and a share button.
+function Recap({ game }) {
+  const us = game.score?.us ?? 0; const them = game.score?.them ?? 0;
+  const word = us > them ? "Brophy win" : us < them ? "Final" : "Draw";
+  const goals = recapGoals(game.feed, game.opponent);
+  const line = `Final: Brophy ${us}–${them} ${game.opponent}`;
+  return (
+    <div className="rounded-2xl p-4" style={{ background: `linear-gradient(160deg, ${RED}, #4a0000)` }}>
+      <div className="text-[11px] font-black tracking-widest text-white/75">FULL TIME · {String(word).toUpperCase()}</div>
+      <div className="text-2xl font-black mt-0.5 leading-tight">Brophy {us}–{them} {game.opponent}</div>
+      {goals.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {goals.map((g, i) => (
+            <li key={i} className={`text-sm flex gap-2 ${g.us ? "text-white font-bold" : "text-white/70"}`}>
+              <span className="w-9 tabular-nums shrink-0">{g.min}′</span>
+              <span>⚽ {g.us && g.num ? `#${g.num} ` : ""}{g.name}{g.assist ? <span className="font-normal text-white/75"> (assist {g.assist})</span> : null}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button onClick={() => shareResult(line)} className="w-full h-11 mt-3 rounded-xl bg-white text-sm font-black" style={{ color: RED }}>Share the result</button>
+    </div>
+  );
+}
+
+// Season link (/live/t/<seasonId>): the game being played, or the results.
+function Season() {
+  const seasonId = seasonIdFromUrl();
+  const { loading, game: team } = useGame(seasonId, "publicTeams");
+  const [pick, setPick] = useState("");
+  useEffect(() => { document.title = "Brophy Soccer — Gamecast"; }, []);
+  if (loading) return <Shell><p className="text-center text-slate-400 py-20">Loading…</p></Shell>;
+  if (!team) return <Shell><div className="text-center py-20 px-6"><p className="text-lg font-black">This link isn't available</p><p className="text-sm text-slate-400 mt-1">It may have been turned off. Ask the coach for a new one.</p></div></Shell>;
+  const { liveId, list } = seasonView(team.games || {});
+  const showing = pick || liveId;
+  if (showing) return <Gamecast shareId={showing} onBack={liveId && !pick ? null : () => setPick("")} />;
+  return (
+    <Shell>
+      <div className="text-white px-4 pt-4 pb-4" style={{ background: `linear-gradient(180deg, ${RED}, #6e0000)`, paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
+        <div className="text-[10px] font-black tracking-widest text-white/75">BROPHY SOCCER · GAMECAST</div>
+        <div className="text-2xl font-black mt-0.5">No game right now</div>
+        <p className="text-sm text-white/80 mt-0.5">This page goes live by itself at kickoff. Keep the link.</p>
+      </div>
+      <div className="px-4 py-4">
+        <div className="text-[11px] font-black tracking-wider text-slate-400 mb-2">RESULTS</div>
+        {list.length === 0 ? <p className="text-sm text-slate-400">Results show up here after the first game.</p> : (
+          <ul className="space-y-2">
+            {list.map((g) => {
+              const r = g.us > g.them ? "W" : g.us < g.them ? "L" : "D";
+              return (
+                <li key={g.shareId}>
+                  <button onClick={() => setPick(g.shareId)} className="w-full bg-slate-800 rounded-2xl p-3 flex items-center gap-3 text-left active:bg-slate-700">
+                    <span className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm font-black ${r === "W" ? "bg-emerald-500/20 text-emerald-300" : r === "L" ? "bg-red-500/20 text-red-300" : "bg-slate-600 text-slate-200"}`}>{r}</span>
+                    <span className="flex-1 min-w-0"><span className="block font-bold truncate">{g.homeAway === "away" ? "@ " : "vs "}{g.opponent}</span><span className="block text-xs text-slate-400">{g.date}</span></span>
+                    <span className="text-lg font-black tabular-nums">{g.us}–{g.them}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </Shell>
+  );
+}
+
+function Gamecast({ shareId = shareIdFromUrl(), onBack = null }) {
   const { loading, game } = useGame(shareId);
   const ms = useClock(game?.clock);
+  // Browser tab / share-sheet title follows the game.
+  useEffect(() => {
+    if (game) document.title = `Brophy ${game.score?.us ?? 0}–${game.score?.them ?? 0} ${game.opponent}${game.status === "final" ? " (Final)" : " — live"}`;
+  }, [game]);
 
   // Goal / shot moments: when a new one arrives (not on first load), send the
   // ball at the goal and flash a banner.
@@ -169,6 +245,8 @@ function Gamecast() {
       {flash?.banner && <div className="mx-4 mt-3 rounded-2xl py-3 text-center text-xl font-black text-white animate-pulse" style={{ backgroundColor: flash.us ? RED : "#111827" }}>⚽ {flash.banner}</div>}
 
       <div className="px-4 py-4 space-y-4">
+        {onBack && <button onClick={onBack} className="text-xs font-bold text-slate-300 bg-slate-800 rounded-full px-3 h-8">← All results</button>}
+        {!live && <Recap game={game} />}
         {/* Ball status line */}
         {live && game.ball?.side && (
           <div className="flex items-center justify-center gap-2 text-sm font-bold">
@@ -177,7 +255,7 @@ function Gamecast() {
           </div>
         )}
 
-        {game.slots?.length > 0 && <Pitch game={game} flash={flash} />}
+        {live && game.slots?.length > 0 && <Pitch game={game} flash={flash} />}
 
         <div className="bg-slate-800 rounded-2xl p-4">
           <div className="flex justify-between text-[11px] font-black tracking-wider text-slate-400 mb-1"><span style={{ color: "#ff8a8a" }}>BROPHY</span><span>TEAM STATS</span><span>{String(game.opponent).toUpperCase().slice(0, 14)}</span></div>
@@ -217,4 +295,4 @@ const Shell = ({ children }) => (
   </div>
 );
 
-createRoot(document.getElementById("root")).render(<StrictMode><Gamecast /></StrictMode>);
+createRoot(document.getElementById("root")).render(<StrictMode>{seasonIdFromUrl() ? <Season /> : <Gamecast />}</StrictMode>);

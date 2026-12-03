@@ -51,3 +51,16 @@ describe("newShareId", () => {
     expect(a).toHaveLength(14); expect(a).not.toBe(b);
   });
 });
+
+describe("season page helpers", () => {
+  it("shows the live game first and lists newest first", async () => {
+    const { seasonView, recapGoals, publicGameSummary } = await import("./gamecast.js");
+    const v = seasonView({ a: { date: "2026-11-01", status: "final", us: 2, them: 1 }, b: { date: "2026-11-08", status: "live", us: 0, them: 0 } });
+    expect(v.liveId).toBe("b");
+    expect(v.list.map((g) => g.shareId)).toEqual(["b", "a"]);
+    expect(seasonView({ a: { date: "2026-11-01", status: "final" } }).liveId).toBe("");
+    expect(recapGoals([{ t: "goal", min: 12, p: { name: "Sam Lee", num: "9" }, a: { name: "Al Diaz" } }, { t: "opp_goal", min: 40 }, { t: "foul", min: 41 }], "Xavier"))
+      .toEqual([{ min: 12, us: true, name: "Sam Lee", num: "9", assist: "Al Diaz" }, { min: 40, us: false, name: "Xavier", num: "", assist: "" }]);
+    expect(publicGameSummary({ opponent: "X", date: "d", homeAway: "home", status: "live", score: { us: 1, them: 0 } })).toEqual({ opponent: "X", date: "d", homeAway: "home", status: "live", us: 1, them: 0 });
+  });
+});

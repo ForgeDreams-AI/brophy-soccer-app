@@ -9,7 +9,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { collection, doc, addDoc, updateDoc, deleteDoc, setDoc, serverTimestamp, where, orderBy } from "firebase/firestore";
+import { collection, doc, addDoc, updateDoc, deleteDoc, setDoc, serverTimestamp, where, orderBy, onSnapshot, deleteField } from "firebase/firestore";
 import { Play, Pause, Undo2, ArrowLeftRight, X, Plus, ChevronLeft, ChevronRight, Trash2, Flag, BarChart3, Users, FileDown, Send, Sheet as SheetIcon, Printer } from "lucide-react";
 import { db } from "../firebase";
 import { useCollection, isLoading } from "../hooks/useCollection";
@@ -24,7 +24,7 @@ import { normalizeDrillDoc } from "../lib/drillDoc";
 import { possessionByHalf } from "../lib/gameAnalytics";
 import { FORMATIONS, formationSlots, slotsFromLineup, assignStarters, slotTimeline, arrangementAt } from "../lib/formations";
 import { groupByPosition, notJoinedPlayers, sheetAliases, jerseyFor } from "../data/rosterPositions";
-import { buildPublicGame, newShareId } from "../lib/gamecast";
+import { buildPublicGame, newShareId, publicGameSummary } from "../lib/gamecast";
 import {
   PLAYER_ACTIONS, ACTION_LABEL, isShot, clockMs, fmtClock, minuteOf,
   playerProfile, possessionTotals, switchPossession, pausePossession, resumePossession, ballOwner, takeBall, possessionEvents, lastPasserTo, score, onFieldNow, playerLines, teamTotals, seasonLines, record, applyAliases, trackerStatus, TRACKER_HEARTBEAT_MS,
@@ -61,8 +61,24 @@ const writePublicGame = (game, events, playerById, shareId = game.shareId) =>
 // Every phone that can record and has this game open does it (tracker or
 // summary), so the gamecast keeps going if the tracking phone is on an old
 // version, asleep, or hands over. Identical content isn't written twice.
+// The team's season gamecast link (appConfig/gamecast_<team>.seasonId →
+// publicTeams/{seasonId}): one link that always shows the current game.
+const seasonUrl = (seasonId) => `${window.location.origin}/live/t/${seasonId}`;
+function useSeasonCast(teamId) {
+  const [seasonId, setSeasonId] = useState("");
+  useEffect(() => {
+    if (!teamId) return undefined;
+    return onSnapshot(doc(db, "appConfig", `gamecast_${teamId}`), (snap) => setSeasonId(snap.data()?.seasonId || ""), () => setSeasonId(""));
+  }, [teamId]);
+  return seasonId;
+}
+const writeSeasonEntry = (seasonId, shareId, summary) =>
+  updateDoc(doc(db, "publicTeams", seasonId), { [`games.${shareId}`]: summary, updatedAt: nowMs() });
+
 function usePublicGameSync(game, events, playerById, active) {
   const last = useRef("");
+  const lastSeason = useRef("");
+  const seasonId = useSeasonCast(active ? game?.teamId : "");
   const warned = useRef(false);
   useEffect(() => {
     if (!active || !game?.shareId) return undefined;
@@ -70,6 +86,10 @@ function usePublicGameSync(game, events, playerById, active) {
       try {
         const pub = buildPublicGame(game, events, publicPerson(playerById, game.teamId), nowMs());
         const key = JSON.stringify({ ...pub, updatedAt: 0, ms: 0 });
+        // The season page's line for this game (score / live / final).
+        const sum = publicGameSummary(pub);
+        const sumKey = seasonId + JSON.stringify(sum);
+        if (seasonId && sumKey !== lastSeason.current) writeSeasonEntry(seasonId, game.shareId, sum).then(() => { lastSeason.current = sumKey; }).catch(() => {});
         if (key === last.current) return;
         // updateDoc, not setDoc: if sharing was stopped (doc deleted) this
         // fails instead of quietly bringing the public page back.
@@ -84,7 +104,7 @@ function usePublicGameSync(game, events, playerById, active) {
       }
     }, 700);
     return () => clearTimeout(t);
-  }, [game, events, playerById, active]);
+  }, [game, events, playerById, active, seasonId]);
 }
 const copyText = async (text, ok = "Link copied.") => {
   try { await navigator.clipboard.writeText(text); toast(ok, "success"); } catch { toast(text); }
@@ -98,6 +118,7 @@ const shareGamecast = async (game) => {
 // Coach card on the game summary: turn sharing on/off, copy or send the link.
 function GamecastCard({ game, events, playerById }) {
   const [busy, setBusy] = useState(false);
+  const seasonId = useSeasonCast(game.teamId);
   const start = async () => {
     setBusy(true);
     try {
@@ -117,6 +138,7 @@ function GamecastCard({ game, events, playerById }) {
       const shareId = game.shareId;
       await updateDoc(doc(db, "games", game.id), { shareId: "" });
       await deleteDoc(doc(db, "publicGames", shareId));
+      if (seasonId) updateDoc(doc(db, "publicTeams", seasonId), { [`games.${shareId}`]: deleteField() }).catch(() => {});
       toast("Gamecast link turned off.", "success");
     } catch (e) { toast("Couldn't turn it off — " + (e?.message || "")); }
     setBusy(false);
@@ -141,6 +163,75 @@ function GamecastCard({ game, events, playerById }) {
           <button onClick={stop} disabled={busy} className="w-full mt-2 text-xs font-bold text-slate-500 py-1.5">Stop sharing</button>
         </>
       )}
+    </div>
+  );
+}
+
+// Coach card on the games list: ONE link (and QR code) for the whole season.
+// While it's on, every new game is shared automatically and the link always
+// shows the game being played, or the results when there isn't one.
+function SeasonCastCard({ teamId, games, eventsByGame, playerById }) {
+  const seasonId = useSeasonCast(teamId);
+  const [busy, setBusy] = useState(false);
+  const [qr, setQr] = useState("");
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!seasonId || !open) return undefined;
+    let live = true;
+    import("qrcode").then((m) => (m.default || m).toDataURL(seasonUrl(seasonId), { width: 640, margin: 2, color: { dark: "#111827", light: "#ffffff" } })).then((url) => { if (live) setQr(url); }).catch(() => {});
+    return () => { live = false; };
+  }, [seasonId, open]);
+  const start = async () => {
+    setBusy(true);
+    try {
+      const id = newShareId();
+      // Games already shared go straight onto the season page.
+      const shared = Object.fromEntries(games.filter((g) => g.shareId).map((g) => [g.shareId, publicGameSummary(buildPublicGame(g, eventsByGame[g.id] || [], publicPerson(playerById, teamId), nowMs()))]));
+      await setDoc(doc(db, "publicTeams", id), { teamId, games: shared, updatedAt: nowMs() });
+      await setDoc(doc(db, "appConfig", `gamecast_${teamId}`), { seasonId: id, updatedAt: new Date().toISOString() });
+      setOpen(true);
+      toast("Season link is on. New games are shared automatically.", "success");
+    } catch (e) { toast("Couldn't turn it on — " + (e?.message || "")); }
+    setBusy(false);
+  };
+  const stop = async () => {
+    if (!confirm("Turn off the season link? It stops working for everyone. (Links to single games keep working.)")) return;
+    setBusy(true);
+    try {
+      await setDoc(doc(db, "appConfig", `gamecast_${teamId}`), { seasonId: "", updatedAt: new Date().toISOString() });
+      await deleteDoc(doc(db, "publicTeams", seasonId));
+      toast("Season link turned off.", "success");
+    } catch (e) { toast("Couldn't turn it off — " + (e?.message || "")); }
+    setBusy(false);
+  };
+  const share = async () => {
+    const url = seasonUrl(seasonId); const title = "Brophy Soccer — live gamecast (every game, same link)";
+    if (navigator.share) { try { await navigator.share({ title, text: title, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+    copyText(url);
+  };
+  return (
+    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+      <button onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-between text-left">
+        <span><span className="block font-bold text-sm text-slate-900">Season gamecast link</span><span className={`block text-[11px] font-semibold ${seasonId ? "text-emerald-700" : "text-slate-500"}`}>{seasonId ? "On — one link for every game" : "One link + QR code for parents, all season"}</span></span>
+        <ChevronRight className={`w-4 h-4 text-slate-300 transition-transform ${open ? "rotate-90" : ""}`} />
+      </button>
+      {open && (!seasonId ? (
+        <>
+          <p className="text-[12px] text-slate-500 mt-2 mb-2">Post it once. It always shows the game being played — score, clock, play-by-play — and the results the rest of the time. New games are shared automatically. Names and numbers only, no photos.</p>
+          <button onClick={start} disabled={busy} className="w-full h-12 rounded-2xl text-white text-sm font-black disabled:opacity-60" style={{ backgroundColor: RED }}>{busy ? "…" : "Turn on the season link"}</button>
+        </>
+      ) : (
+        <>
+          <p className="text-[11px] text-slate-500 break-all bg-slate-50 rounded-lg px-2 py-1.5 my-2 font-mono">{seasonUrl(seasonId)}</p>
+          {qr && <img src={qr} alt="QR code for the season gamecast link" className="w-44 h-44 mx-auto rounded-xl border border-slate-200" />}
+          <div className="grid grid-cols-3 gap-2 mt-2">
+            <button onClick={share} className="h-11 rounded-xl text-white text-xs font-black" style={{ backgroundColor: RED }}>Share link</button>
+            <button onClick={() => copyText(seasonUrl(seasonId))} className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">Copy</button>
+            {qr ? <a href={qr} download="brophy-gamecast-qr.png" className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center">Save QR</a> : <span />}
+          </div>
+          <button onClick={stop} disabled={busy} className="w-full mt-2 text-xs font-bold text-slate-500 py-1.5">Turn off the season link</button>
+        </>
+      ))}
     </div>
   );
 }
@@ -1991,6 +2082,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
     return m;
   }, [allEvents]);
 
+  const seasonId = useSeasonCast(activeTeamId);
   const createGame = async ({ opponent, date, homeAway, starters, formation = "4-3-3", lineupSlots = null }) => {
     // Starting spots: the line-up's own (if used), else the formation's,
     // with every starter placed (by roster position where possible).
@@ -2005,6 +2097,12 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
         possession: { holder: null, since: null, usMs: 0, themMs: 0, byHalf: {}, half: 1 },
         createdBy: user.uid, createdByName: user.name || "", createdAt: serverTimestamp(),
       });
+      // Season link on → this game is shared from the start.
+      if (seasonId) {
+        const shareId = newShareId();
+        const g = { id: ref.id, teamId: activeTeamId, opponent, date, homeAway, starters, status: "live", formation, slots, clock: { running: false, startedAt: null, elapsedMs: 0, half: 1 }, possession: null };
+        writePublicGame(g, [], playerById, shareId).then(() => updateDoc(ref, { shareId })).catch((e) => console.warn("auto-share failed", e?.code || e));
+      }
       setNewOpen(false);
       setOpenId(ref.id);
       setTracking(ref.id);
@@ -2060,6 +2158,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
               <span className="text-left"><span className="block font-black text-base">New game</span><span className="block text-xs text-white/75">Track it live from your phone</span></span>
             </button>
           )}
+          {isCoach && !isLoading(games) && <SeasonCastCard teamId={activeTeamId} games={games} eventsByGame={eventsByGame} playerById={playerById} />}
           {isLoading(games) ? (
             <p className="text-sm text-slate-400 text-center py-6">Loading…</p>
           ) : games.length === 0 ? (

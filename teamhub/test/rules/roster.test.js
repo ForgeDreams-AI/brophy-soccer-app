@@ -197,3 +197,18 @@ describe('private tokens, sender names and reactions', () => {
     await assertFails(updateDoc(doc(db, 'messages/m1'), { reactions: {} }))
   })
 })
+
+describe('season gamecast page', () => {
+  test('anyone can open it by link; only the team writes it', async () => {
+    const { doc, setDoc, getDoc, updateDoc, getDocs } = await import('firebase/firestore')
+    const anon = env.unauthenticatedContext().firestore()
+    await assertSucceeds(setDoc(doc(as(env, 'coachV').firestore(), 'publicTeams/s1'), { teamId: 'varsity', games: {} }))
+    await assertSucceeds(setDoc(doc(as(env, 'coachV').firestore(), 'appConfig/gamecast_varsity'), { seasonId: 's1' }))
+    await assertSucceeds(getDoc(doc(anon, 'publicTeams/s1')))
+    await assertFails(getDocs(collection(anon, 'publicTeams')))
+    await assertFails(updateDoc(doc(as(env, 'p1').firestore(), 'publicTeams/s1'), { 'games.x': { us: 9 } }))
+    await assertFails(updateDoc(doc(as(env, 'coachJ').firestore(), 'publicTeams/s1'), { 'games.x': { us: 9 } }))
+    await assertFails(setDoc(doc(as(env, 'coachJ').firestore(), 'publicTeams/s2'), { teamId: 'varsity', games: {} }))
+    await assertSucceeds(updateDoc(doc(as(env, 'coachV').firestore(), 'publicTeams/s1'), { 'games.x': { us: 1 } }))
+  })
+})
