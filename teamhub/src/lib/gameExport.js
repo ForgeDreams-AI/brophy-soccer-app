@@ -35,7 +35,7 @@ export function gameCsv(game, events, playerById) {
     ["Player", ...STAT_COLUMNS.map(([, label]) => label)],
     ...sortRows(lines, playerById).map(([uid, l]) => [nameOf(playerById, uid), ...STAT_COLUMNS.map(([k]) => l[k])]),
     [], ["Minute", "Event", "Player"],
-    ...[...events].sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0)).map((e) => [
+    ...[...events].filter((e) => e.type !== "shape").sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0)).map((e) => [
       minuteOf(e.ms || 0), ACTION_LABEL[e.type] || e.type,
       e.type === "sub" ? `${nameOf(playerById, e.inUid)} on${e.outUid && e.outUid !== "__none__" ? ` for ${nameOf(playerById, e.outUid)}` : ""}`
         : e.type === "pass" ? `${nameOf(playerById, e.uid)} → ${nameOf(playerById, e.toUid)}`
@@ -69,7 +69,11 @@ export function scorers(events, playerById) {
   const used = new Set(); // never mutate the events themselves
   return goals.map((g) => {
     // The assist recorded right after a goal belongs to it.
-    const a = assists.find((x) => (x.ts || 0) >= (g.ts || 0) && !used.has(x));
+    // …but only before the next goal and within 2 minutes of game clock, so
+    // an unassisted goal never borrows a later goal's assist.
+    const next = goals.find((o) => (o.ts || 0) > (g.ts || 0));
+    const a = assists.find((x) => (x.ts || 0) >= (g.ts || 0) && !used.has(x)
+      && (!next || (x.ts || 0) < (next.ts || 0)) && Math.abs((x.ms || 0) - (g.ms || 0)) <= 120000);
     if (a) used.add(a);
     return { minute: minuteOf(g.ms || 0), name: nameOf(playerById, g.uid), assist: a ? nameOf(playerById, a.uid) : "" };
   });

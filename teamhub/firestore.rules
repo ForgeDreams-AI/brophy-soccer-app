@@ -81,10 +81,13 @@ service cloud.firestore {
     // Roster emails are lowercased at invite time but an auth token's email can
     // carry the case the user typed, so we match both spellings.
     function myAudienceKeys() {
+      // Email keys count only for a VERIFIED email (Google / email-link
+      // sign-in always are), so nobody can claim someone else's address.
+      let em = (request.auth.token.email == null || request.auth.token.get('email_verified', false) != true) ? '' : request.auth.token.email;
       return ['*',
               'uid:' + request.auth.uid,
-              'email:' + (request.auth.token.email == null ? '' : request.auth.token.email),
-              'email:' + (request.auth.token.email == null ? '' : request.auth.token.email.lower())];
+              'email:' + em,
+              'email:' + em.lower()];
     }
     function inAudience() {
       return signedIn() &&
@@ -112,7 +115,8 @@ service cloud.firestore {
         && chKeys.hasAny(mine)
         && msgKeys.hasOnly(chKeys)
         && msgKeys.hasAny(mine)
-        && msg.get('isCoach', false) == false;
+        && msg.get('isCoach', false) == false
+        && msg.get('pinned', false) == false; // only coaches pin
     }
 
     // Teams: the three Brophy teams. Coaches may create their own team's doc
@@ -134,7 +138,10 @@ service cloud.firestore {
         && get(path).data.get('teamId', '') == d.primaryTeamId
         && d.role == 'player'
         && (get(path).data.get('expiresAt', null) == null || get(path).data.expiresAt > request.time)
-        && (get(path).data.get('maxUses', null) == null || get(path).data.get('uses', 0) < get(path).data.maxUses);
+        && (get(path).data.get('maxUses', null) == null || get(path).data.get('uses', 0) < get(path).data.maxUses)
+        // The same batch must count this use, so a capped link can't admit
+        // unlimited accounts (useAuth writes profile + bump together).
+        && getAfter(path).data.get('uses', 0) == get(path).data.get('uses', 0) + 1;
     }
     // Whether a new profile doc `d` is backed by an EMAIL invite
     // (invitedEmails/{d.email}): role and team must be exactly what the
@@ -204,7 +211,7 @@ service cloud.firestore {
     // Settings → Notifications → "Send me a test": a user asks the server to
     // push to their own phones; the function writes the result back.
     match /pushTests/{id} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+      allow create: if hasProfile() && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'createdAt']);
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
     }
@@ -223,14 +230,20 @@ service cloud.firestore {
     match /announcements/{id} {
       allow read:   if isMemberOf(rTeam());
       allow create: if coachCreate();
-      allow update, delete: if coachUpdate() || coachDelete();
+      // Separate rules: an update must keep the doc on its team (coachUpdate
+      // checks teamUnchanged), so a coach can't move it into another team.
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
     }
     // Events carry an audience: coach reads all on their team, a player only
     // reads events addressed to them (everyone / their group / them specifically).
     match /events/{id} {
       allow read:   if isCoachOf(rTeam()) || (isMemberOf(rTeam()) && inAudience());
       allow create: if coachCreate();
-      allow update, delete: if coachUpdate() || coachDelete();
+      // Separate rules: an update must keep the doc on its team (coachUpdate
+      // checks teamUnchanged), so a coach can't move it into another team.
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
     }
     // Shared libraries (no teamId — one library for all three Brophy teams).
     // Readable by anyone with a team-app profile (hasTeamRole) — not by a
@@ -258,7 +271,7 @@ service cloud.firestore {
     // deploy the library's file on its own (it would overwrite the app's
     // rules).
     match /drillLibrary/{drillId} {
-      allow read: if signedIn();
+      allow read: if hasProfile();
       allow create: if canBuildDrills()
         && request.resource.data.createdByUid == request.auth.uid
         && request.resource.data.name is string
@@ -275,8 +288,8 @@ service cloud.firestore {
     // firestore.rules — deploy with the app's rules, never deploy the
     // library's file on its own (it would overwrite the app's rules).
     match /drillSuggestions/{suggestionId} {
-      allow read: if signedIn();
-      allow create: if signedIn()
+      allow read: if hasProfile();
+      allow create: if hasProfile()
         && request.resource.data.suggestedByUid == request.auth.uid
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
@@ -287,18 +300,27 @@ service cloud.firestore {
     match /practices/{id} {
       allow read:   if isMemberOf(rTeam());
       allow create: if coachCreate();
-      allow update, delete: if coachUpdate() || coachDelete();
+      // Separate rules: an update must keep the doc on its team (coachUpdate
+      // checks teamUnchanged), so a coach can't move it into another team.
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
     }
     match /programs/{id} {
       allow read:   if isMemberOf(rTeam());
       allow create: if coachCreate();
-      allow update, delete: if coachUpdate() || coachDelete();
+      // Separate rules: an update must keep the doc on its team (coachUpdate
+      // checks teamUnchanged), so a coach can't move it into another team.
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
     }
     // Game-day starting line-ups: coach builds/saves; everyone on the team reads.
     match /lineups/{id} {
       allow read:   if isMemberOf(rTeam());
       allow create: if coachCreate();
-      allow update, delete: if coachUpdate() || coachDelete();
+      // Separate rules: an update must keep the doc on its team (coachUpdate
+      // checks teamUnchanged), so a coach can't move it into another team.
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
     }
     // Live game stats (Coach Center → Game Stats): a game doc per match and
     // one gameEvents doc per tap. Coaches record; the whole team can read.
@@ -439,7 +461,9 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.senderUid == request.auth.uid
                     && isMemberOf(wTeam())
                     && (isTeamCoachOf(wTeam()) || isOrgAdmin() || request.resource.data.threadId == request.auth.uid);
-      allow update: if isTeamCoachOf(rTeam()) || isOrgAdmin()
+      // Nobody can move a DM to another team / thread or change who sent it.
+      allow update: if ((isTeamCoachOf(rTeam()) || isOrgAdmin()) && teamUnchanged()
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['threadId', 'senderUid']))
         || (signedIn() && resource.data.threadId == request.auth.uid && isMemberOf(rTeam())
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']));
       allow delete: if isTeamCoachOf(rTeam()) || isOrgAdmin();
@@ -462,7 +486,10 @@ service cloud.firestore {
     match /scheduled/{id} {
       allow read:   if isCoachOf(rTeam());
       allow create: if coachCreate();
-      allow update, delete: if coachUpdate() || coachDelete();
+      // Separate rules: an update must keep the doc on its team (coachUpdate
+      // checks teamUnchanged), so a coach can't move it into another team.
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
     }
 
     // Custom push notifications: the coach's own messages (send now, schedule,
@@ -473,7 +500,10 @@ service cloud.firestore {
     match /pushNotifications/{id} {
       allow read:   if isCoachOf(rTeam()) || (isMemberOf(rTeam()) && inAudience());
       allow create: if coachCreate();
-      allow update, delete: if coachUpdate() || coachDelete();
+      // Separate rules: an update must keep the doc on its team (coachUpdate
+      // checks teamUnchanged), so a coach can't move it into another team.
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
     }
 
     match /recipes/{id}       { allow read: if hasTeamRole(); allow write: if isAdmin(); }
@@ -482,7 +512,10 @@ service cloud.firestore {
     match /quotes/{id} {
       allow read:   if isMemberOf(rTeam());
       allow create: if coachCreate();
-      allow update, delete: if coachUpdate() || coachDelete();
+      // Separate rules: an update must keep the doc on its team (coachUpdate
+      // checks teamUnchanged), so a coach can't move it into another team.
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
     }
 
     // Chat: anyone on the team can post as themselves; only the team's coach
@@ -589,7 +622,10 @@ service cloud.firestore {
     match /teamWorkouts/{wid} {
       allow read:   if isMemberOf(rTeam());
       allow create: if coachCreate();
-      allow update, delete: if coachUpdate() || coachDelete();
+      // Separate rules: an update must keep the doc on its team (coachUpdate
+      // checks teamUnchanged), so a coach can't move it into another team.
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
     }
 
     // Invite roster: a coach manages their team's invites; any signed-in user
@@ -598,10 +634,15 @@ service cloud.firestore {
     // don't see who else has been invited.
     match /invitedEmails/{email} {
       allow read:  if signedIn() && (
-        email == (request.auth.token.email == null ? '' : request.auth.token.email.lower())
+        (request.auth.token.get('email_verified', false) == true
+          && email == (request.auth.token.email == null ? '' : request.auth.token.email.lower()))
         || isOrgAdmin()
         || isCoachOf(resource.data.get('teamId', '')));
-      allow create: if coachCreate();
+      // A team coach can only invite players / statisticians; an invite that
+      // grants coach or program-admin access is created by the org admin
+      // only (otherwise a coach could mint an admin by inviting an email).
+      allow create: if coachCreate()
+        && (isOrgAdmin() || request.resource.data.get('role', 'player') in ['player', 'statistician']);
       // Role changes on a roster entry are org-admin-only (decision
       // 2026-11-08) — the `role` field is what a future first-sign-in
       // inherits, so a team coach changing it would be a back-door
@@ -658,8 +699,8 @@ service cloud.firestore {
     // own; an update must start from their own doc. No deletes.
     match /water/{docId} {
       allow read:   if signedIn() && resource.data.uid == request.auth.uid;
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
-      allow update: if signedIn() && request.resource.data.uid == request.auth.uid
+      allow create: if hasProfile() && request.resource.data.uid == request.auth.uid;
+      allow update: if hasProfile() && request.resource.data.uid == request.auth.uid
         && resource.data.uid == request.auth.uid;
     }
 
@@ -685,7 +726,10 @@ service cloud.firestore {
     match /groups/{id} {
       allow read:   if isMemberOf(rTeam());
       allow create: if coachCreate();
-      allow update, delete: if coachUpdate() || coachDelete();
+      // Separate rules: an update must keep the doc on its team (coachUpdate
+      // checks teamUnchanged), so a coach can't move it into another team.
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
     }
   }
 }

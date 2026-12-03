@@ -472,7 +472,7 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
           ) : (
             <ChecklistRow done={loggedToday} icon={Apple} label={loggedToday ? "Meals logged" : "Log your meals"} sub={loggedToday ? "Nice work" : "Open nutrition"} onClick={() => onOpenTrain("nutrition")} />
           )}
-          <ChecklistRow done={waterCups >= WATER_GOAL} icon={Droplet} accent="#0ea5e9" label={`Water · ${waterCups}/${WATER_GOAL} cups`} sub={waterCups >= WATER_GOAL ? "Hydrated!" : "Tap to add a cup"} onClick={() => setWaterCups(Math.min(WATER_GOAL, waterCups + 1))} onMinus={waterCups > 0 ? () => setWaterCups(waterCups - 1) : undefined} />
+          <ChecklistRow done={waterCups >= WATER_GOAL} icon={Droplet} accent="#0ea5e9" label={`Water · ${waterCups}/${WATER_GOAL} cups`} sub={waterCups >= WATER_GOAL ? "Hydrated!" : "Tap to add a cup"} onClick={() => setWaterCups(waterCups + 1)} onMinus={waterCups > 0 ? () => setWaterCups(waterCups - 1) : undefined} />
         </div>
       </div>
     </div>

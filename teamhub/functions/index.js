@@ -208,6 +208,13 @@ async function tokensForAudienceKeys(audienceKeys, { teamId, excludeUid } = {}) 
     const members = await loadMembers();
     members.forEach((m) => { if (emails.has((m.email || "").toLowerCase())) uids.add(m.uid); });
   }
+  // Only people ON this team: a doc's audience keys are written by a client,
+  // so without this a coach of one team could aim a push at another team's
+  // player by uid or email (security review 2026-12-03).
+  if (teamId) {
+    const onTeam = new Set((await db.collection("users").where("teamIds", "array-contains", teamId).get()).docs.map((d) => d.id));
+    for (const u of [...uids]) if (!onTeam.has(u)) uids.delete(u);
+  }
   (await coachUidsForTeam(teamId)).forEach((uid) => uids.add(uid));
   return tokensForUids([...uids], { excludeUid });
 }
@@ -645,6 +652,12 @@ async function processScheduledItems(now) {
     const d = doc.data();
     try {
       if (d.type === "poll") {
+        // A poll queued for a group chat that has since been deleted must not
+        // fall back to the whole team: drop it.
+        if (d.channel && d.channel !== "team" && !(await db.doc(`chatGroups/${d.channel}`).get()).exists) {
+          await doc.ref.update({ sent: true, repeat: "none", lastError: "The group chat was deleted — not sent." });
+          continue;
+        }
         const audienceKeys = await channelAudienceKeys(d.channel);
         // The poll lands in its channel's team — a scheduled poll for a
         // channel of another team must never post into this one.

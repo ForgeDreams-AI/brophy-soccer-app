@@ -1068,12 +1068,12 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
     if (!isAdmin && !isOrgAdmin) return [{ id: "coach-dm", name: coachDmName, dm: true }];
     const byThread = new Map();
     dms.forEach((d) => { if (!byThread.has(d.threadId)) byThread.set(d.threadId, d); });
-    const threads = [...byThread.entries()].map(([tid, d]) => ({ id: `dm:${tid}`, name: (dms.find((x) => x.threadId === tid && !x.isCoach)?.senderName) || d.senderName || "Player", dm: true }));
+    const threads = [...byThread.keys()].map((tid) => ({ id: `dm:${tid}`, name: allUsers.find((u) => u.id === tid)?.name || (dms.find((x) => x.threadId === tid && !x.isCoach)?.senderName) || "Player", dm: true }));
     if (startedDm && !byThread.has(startedDm.uid)) threads.unshift({ id: `dm:${startedDm.uid}`, name: startedDm.name || "Player", dm: true });
     return threads;
-  }, [dms, isAdmin, isOrgAdmin, coachDmName, startedDm]);
+  }, [dms, isAdmin, isOrgAdmin, coachDmName, startedDm, allUsers]);
   const dmPlayers = useMemo(
-    () => (isAdmin || isOrgAdmin ? allUsers.filter((u) => u.role === "player" && u.id !== user.uid) : []),
+    () => (isAdmin || isOrgAdmin ? allUsers.filter((u) => !isStaffRole(u.role) && u.id !== user.uid) : []),
     [allUsers, isAdmin, isOrgAdmin, user.uid],
   );
   const startDmWith = (uid) => {
@@ -1091,7 +1091,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
   const activeConv = activeChannel && validIds.includes(activeChannel) ? activeChannel : null;
   const activeName = (channels.find((c) => c.id === activeConv) || {}).name || "Chat";
   const activeGroup = chatGroups.find((c) => c.id === activeConv) || null;
-  const [groupSettings, setGroupSettings] = useState(false);
+  const [groupSettings, setGroupSettings] = useState(null); // id of the group whose settings are open
   const effectiveChannel = activeConv || "team";
   const isDM = effectiveChannel === "coach-dm" || effectiveChannel.startsWith("dm:");
   const dmThreadId = !isDM ? null : (effectiveChannel === "coach-dm" ? user.uid : effectiveChannel.slice(3));
@@ -1304,11 +1304,12 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
     try {
       if (isDM) {
         await addDM(text, dmThreadId);
-      } else if (announceMode && isAdmin) {
+      } else if (announceMode && isAdmin && effectiveChannel === "team") { // never from a group chat
         await addAnnouncement(text, "");
         setAnnounceMode(false);
       } else {
-        await addMessage(text, { pinned: isAdmin && pinOnSend, replyTo: wasReply, channel: effectiveChannel });
+        // A reply only counts in the chat it was started in.
+        await addMessage(text, { pinned: isAdmin && pinOnSend, replyTo: wasReply && wasReply.ch === effectiveChannel ? wasReply : null, channel: effectiveChannel });
         if (pinOnSend) setPinOnSend(false);
       }
     } catch (e) {
@@ -1335,7 +1336,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
     if (!confirm("Delete this message for everyone?")) return;
     deleteMessage(id).catch(reportError("Couldn't delete the message"));
   };
-  const startReply = (m) => setReplyTo({ id: m.id, sender: m.sender, text: m.text, kind: m.kind, question: m.question });
+  const startReply = (m) => setReplyTo({ id: m.id, sender: m.sender, text: m.text, kind: m.kind, question: m.question, ch: effectiveChannel });
   const cancelReply = () => setReplyTo(null);
   const copyMsg = async (m) => {
     const text = m.kind === "poll" ? m.question : m.text;
@@ -1509,7 +1510,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
           <div className="min-w-0 text-left"><h3 className="font-bold text-slate-900 text-sm truncate">{activeName}</h3><p className="text-[10px] text-slate-500">{rosterCount} on roster</p></div>
         </button>
         {(isAdmin || isOrgAdmin) && activeGroup && (
-          <button onClick={() => setGroupSettings(true)} aria-label="Group settings" title="Group settings — members, rename, delete" className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ml-auto bg-slate-100">
+          <button onClick={() => setGroupSettings(activeGroup.id)} aria-label="Group settings" title="Group settings — members, rename, delete" className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ml-auto bg-slate-100">
             <Settings className="w-4 h-4 text-slate-500" />
           </button>
         )}
@@ -1521,10 +1522,10 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
         </button>
       </div>
 
-      {groupSettings && activeGroup && (
+      {activeGroup && groupSettings === activeGroup.id && (
         <GroupSettingsSheet channel={activeGroup} groups={groups} roster={teamPeople} nameByEmail={nameByEmail}
           onUpdate={updateChatGroup} onRename={renameChatGroup} onDelete={deleteChatGroup}
-          onClose={(deleted) => { setGroupSettings(false); if (deleted === true) { setActiveChannel(null); setShared(false); } }} />
+          onClose={(deleted) => { setGroupSettings(null); if (deleted === true) { setActiveChannel(null); setShared(false); } }} />
       )}
       {muteOpen && (
         <div className="fixed inset-0 z-[70] bg-black/50 flex items-end justify-center" onClick={() => setMuteOpen(false)} role="dialog" aria-label="Mute notifications">
@@ -1605,7 +1606,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
         <>
           <div ref={feedRef} onScroll={onFeedScroll} className="flex-1 min-h-0 overflow-y-auto" style={{ backgroundColor: COLORS.bg }}>
             <div className="min-h-full flex flex-col justify-end px-3 py-4">
-            {isLoading(dms) ? <LoadingNote /> : dmMessages.length === 0 && <p className="text-center text-xs text-slate-400 italic py-6">{isAdmin ? "No messages in this thread yet." : "Message your coach privately. Only you and your team's coach can see this."}</p>}
+            {isLoading(dms) ? <LoadingNote /> : dmMessages.length === 0 && <p className="text-center text-xs text-slate-400 italic py-6">{isAdmin ? "No messages in this thread yet." : "Message your coaches privately. Only you, your team's coaches and the program admin can see this."}</p>}
             {dmStream.map((item, idx) => {
               if (item.kind === "divider") return <div key={item.id} className="pt-3"><DateDivider label={item.label} /></div>;
               const d = item.dm;
@@ -1804,7 +1805,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
             onChange={(e) => setInput(e.target.value)}
             onSend={send}
             uploading={uploading}
-            placeholder={replyTo ? `Reply to ${replyTo.sender}` : "Message"}
+            placeholder={replyTo && replyTo.ch === effectiveChannel ? `Reply to ${replyTo.sender}` : "Message"}
             actions={[
               { key: "photo", label: "Photo", icon: Camera, disabled: uploading, onClick: () => photoInputRef.current?.click() },
               { key: "video", label: "Video", icon: Video, disabled: uploading, onClick: () => videoInputRef.current?.click() },
@@ -1814,7 +1815,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
               ...(isAdmin && effectiveChannel === "team" ? [{ key: "announce", label: "Announce", icon: Bell, active: announceMode, onClick: () => setAnnounceMode(!announceMode) }] : []),
             ]}
             banner={<>
-              {replyTo && (
+              {replyTo && replyTo.ch === effectiveChannel && (
                 <div className="px-4 py-2 flex items-center gap-2 border-b border-slate-100" style={{ backgroundColor: COLORS.accentSoft }}>
                   <Reply className="w-3.5 h-3.5 flex-shrink-0" style={{ color: COLORS.primary }} />
                   <div className="flex-1 min-w-0">
@@ -1825,7 +1826,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
                 </div>
               )}
               {isAdmin && pinOnSend && <div className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}><Pin className="w-3 h-3" /> Next message will be pinned</div>}
-              {isAdmin && announceMode && <div className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}><Bell className="w-3 h-3" /> Posting as an announcement to the whole team</div>}
+              {isAdmin && announceMode && effectiveChannel === "team" && <div className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}><Bell className="w-3 h-3" /> Posting as an announcement to the whole team</div>}
             </>}
           />
           {actionMsg && (

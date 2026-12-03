@@ -69,7 +69,10 @@ function usePublicGameSync(game, events, playerById, active) {
         const pub = buildPublicGame(game, events, publicPerson(playerById, game.teamId), nowMs());
         const key = JSON.stringify({ ...pub, updatedAt: 0, ms: 0 });
         if (key === last.current) return;
-        setDoc(doc(db, "publicGames", game.shareId), pub).then(() => { last.current = key; warned.current = false; }).catch((e) => {
+        // updateDoc, not setDoc: if sharing was stopped (doc deleted) this
+        // fails instead of quietly bringing the public page back.
+        updateDoc(doc(db, "publicGames", game.shareId), pub).then(() => { last.current = key; warned.current = false; }).catch((e) => {
+          if (e?.code === "not-found") return;
           console.warn("gamecast sync failed", e?.code || e);
           if (!warned.current) { warned.current = true; toast("The public gamecast isn't updating from this phone — " + (e?.code || e?.message || "check the connection")); }
         });
@@ -107,8 +110,11 @@ function GamecastCard({ game, events, playerById }) {
     if (!confirm("Stop sharing? The link will stop working for everyone.")) return;
     setBusy(true);
     try {
-      await deleteDoc(doc(db, "publicGames", game.shareId));
+      // Clear the link on the game FIRST so other phones stop feeding it,
+      // then delete the public copy.
+      const shareId = game.shareId;
       await updateDoc(doc(db, "games", game.id), { shareId: "" });
+      await deleteDoc(doc(db, "publicGames", shareId));
       toast("Gamecast link turned off.", "success");
     } catch (e) { toast("Couldn't turn it off — " + (e?.message || "")); }
     setBusy(false);
@@ -442,7 +448,10 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
   // `from` = who held it before (so their phone can say "X took over").
   const claim = (from = null) => updateDoc(gameRef, { tracker: { uid: meRef.current.uid, name: meRef.current.name, at: nowMs(), from } }).catch(() => {});
   useEffect(() => {
-    if (lock === "free" && game.status !== "final") claim();
+    // Auto-claim only when nobody else was tracking (or it was me). If the
+    // other tracker just went quiet, taking over is a deliberate tap — a
+    // phone sitting on this screen must not grab the game by itself.
+    if (lock === "free" && game.status !== "final" && (!game.tracker?.uid || game.tracker.uid === user.uid)) claim();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lock, game.status]);
   useEffect(() => {
@@ -477,7 +486,9 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
     const t = nowMs();
     const next = { side, uid: side === "us" ? uid : null };
     if (next.side === owner.side && next.uid === owner.uid) return;
-    const startClock = !running && clockMs(game.clock, t) === 0; // first tap = kick off
+    // First tap = kick off; and after halftime the first tap restarts the
+    // clock for the 2nd half (as the halftime message says).
+    const startClock = !running && (clockMs(game.clock, t) === 0 || (game.clock?.half === 2 && !events.some((e) => e.half === 2)));
     const patch = { possession: takeBall(game.possession, side, uid, running || startClock, t) };
     if (startClock) patch.clock = { ...game.clock, running: true, startedAt: t };
     save(patch);
@@ -528,7 +539,8 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
     toast(`Clock set to ${fmtClock(Math.round(m * 60000))}.`, "success");
   };
   const undo = async () => {
-    const last = [...events].sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
+    // Position fixes (made in Formation / Fix subs) are not plays to undo.
+    const last = [...events].filter((e) => e.type !== "shape" && e.type !== "move").sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
     if (!last) return;
     buzz();
     try {
@@ -606,13 +618,13 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
   };
   const oppHas = owner.side === "them";
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-50 flex flex-col" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-      {lock === "other" && game.status !== "final" && (
+    <div data-no-reload className="fixed inset-0 z-[60] bg-slate-50 flex flex-col" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+      {lock !== "mine" && game.tracker?.uid && game.tracker.uid !== user.uid && game.status !== "final" && (
         <div className="absolute inset-0 z-[80] bg-slate-900/85 flex items-center justify-center p-6" role="dialog" aria-label="Someone else is tracking">
           <div className="bg-white rounded-3xl p-5 w-full max-w-sm text-center space-y-3">
             <div className="w-12 h-12 mx-auto rounded-2xl flex items-center justify-center text-white text-[11px] font-black animate-pulse" style={{ backgroundColor: RED }}>LIVE</div>
             <h3 className="font-black text-lg text-slate-900 leading-tight">
-              {game.tracker?.from === user.uid ? `${game.tracker?.name || "Someone"} took over tracking` : `${game.tracker?.name || "Someone"} is tracking this game`}
+              {game.tracker?.from === user.uid ? `${game.tracker?.name || "Someone"} took over tracking` : lock === "free" ? `${game.tracker?.name || "Someone"} was tracking — their phone has gone quiet` : `${game.tracker?.name || "Someone"} is tracking this game`}
             </h3>
             <p className="text-[13px] text-slate-500 leading-snug">Only one phone records at a time so nothing gets counted twice. You can watch every stat come in live.</p>
             <button onClick={onClose} className="w-full h-12 rounded-2xl text-white font-black" style={{ backgroundColor: RED }}>Watch live</button>
@@ -827,7 +839,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
 const EDITABLE_PLAYER_STAT = new Set(["goal", "shot_on", "shot_off", "assist", "key_pass", "won", "lost", "save", "foul", "yellow", "red"]);
 function EventFeed({ events, playerById, canDelete, people = [] }) {
   const [fixing, setFixing] = useState(null);
-  const list = [...events].sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  const list = [...events].filter((e) => e.type !== "shape").sort((a, b) => (b.ts || 0) - (a.ts || 0));
   if (!list.length) return <p className="text-sm text-slate-400 text-center py-4">Nothing recorded yet.</p>;
   // fixing = the event; field = "uid" (who did it / passed it) or "toUid"
   // (who received a pass).
@@ -939,7 +951,7 @@ const Bar = ({ label, us, them, pct = false }) => {
 // A plain, printable timeline (oldest first) for the PDF.
 function PrintTimeline({ events, playerById }) {
   const nm = (u) => shortName(playerById[u]?.name) || "?";
-  const list = [...events].sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0));
+  const list = [...events].filter((e) => e.type !== "shape").sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0));
   if (!list.length) return <p className="text-sm text-slate-400">Nothing recorded.</p>;
   return (
     <ol className="text-[11px] leading-snug" style={{ columnCount: 2, columnGap: "1.5rem" }}>
@@ -1377,10 +1389,15 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
   const save = async () => {
     const { id, minute, outUid, inUid, slotId = "" } = form;
     if (!inUid) { toast("Pick who came on."); return; }
-    const ms = msFor(minute);
+    // Keep the exact time when the minute didn't change (position fixes are
+    // tied to it); if it did change, the fixes made for the old time follow
+    // the sub — or go, if other subs still happen at the old time.
+    const old = id ? events.find((e) => e.id === id) : null;
+    const ms = old && String(minuteOf(old.ms || 0)) === String(Number(minute)) ? (old.ms || 0) : msFor(minute);
     const data = { outUid: outUid || "__none__", inUid, ms, half: Number(minute) > HALF_MIN ? 2 : 1, slotId };
     setBusy(true);
     try {
+      if (old && (old.ms || 0) !== ms) await retimeShapes(old.ms || 0, ms, id);
       if (id) await updateDoc(doc(db, "gameEvents", id), data);
       else await addDoc(collection(db, "gameEvents"), { ...data, teamId: game.teamId, gameId: game.id, type: "sub", ts: nowMs(), createdAt: serverTimestamp(), fixedAfter: true });
       toast(id ? "Sub updated." : "Sub added.", "success");
@@ -1389,9 +1406,20 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
     setBusy(false);
   };
   const hasSpots = Array.isArray(game.slots) && game.slots.length > 0;
+  // Position fixes ("shape") saved for a sub time: move them with the sub, or
+  // delete them when no sub is left at that time.
+  const retimeShapes = async (oldMs, newMs, exceptId) => {
+    const othersAtOld = events.some((e) => e.type === "sub" && e.id !== exceptId && (e.ms || 0) === oldMs);
+    if (othersAtOld) return;
+    const shapes = events.filter((e) => e.type === "shape" && (e.ms || 0) === oldMs);
+    await Promise.all(shapes.map((sh) => (newMs == null ? deleteDoc(doc(db, "gameEvents", sh.id)) : updateDoc(doc(db, "gameEvents", sh.id), { ms: newMs }))));
+  };
   const remove = async (e) => {
     if (!confirm(e.type === "move" ? `Delete the position change at ${minuteOf(e.ms || 0)}′ (${nm(e.uid)})?` : `Delete the sub at ${minuteOf(e.ms || 0)}′ (${nm(e.inUid)} on for ${nm(e.outUid)})?`)) return;
-    try { await deleteDoc(doc(db, "gameEvents", e.id)); toast("Sub deleted.", "success"); } catch (err) { toast("Couldn't delete — " + (err?.message || "")); }
+    try {
+      if (e.type === "sub") await retimeShapes(e.ms || 0, null, e.id);
+      await deleteDoc(doc(db, "gameEvents", e.id)); toast(e.type === "move" ? "Position change deleted." : "Sub deleted.", "success");
+    } catch (err) { toast("Couldn't delete — " + (err?.message || "")); }
   };
   if (form && form.kind === "move") {
     const ms = msFor(form.minute);

@@ -222,3 +222,14 @@ describe("trackerStatus (one tracker at a time)", () => {
     expect(trackerStatus({ uid: "b", at: now - TRACKER_STALE_MS - 1 }, "a", now)).toBe("free");
   });
 });
+
+describe("applyAliases covers formation spots and position fixes", () => {
+  it("re-points slots and shape assignments", async () => {
+    const { applyAliases } = await import("./gameStats.js");
+    const games = [{ id: "g", starters: ["sheet:Joey"], slots: [{ id: "st", uid: "sheet:Joey" }, { id: "cm", uid: "u2" }] }];
+    const events = [{ id: "s", gameId: "g", type: "shape", ms: 1, assign: { st: "sheet:Joey", cm: "u2" } }];
+    const out = applyAliases(games, events, { "sheet:Joey": "u1" });
+    expect(out.games[0].slots.map((s) => s.uid)).toEqual(["u1", "u2"]);
+    expect(out.events[0].assign).toEqual({ st: "u1", cm: "u2" });
+  });
+});

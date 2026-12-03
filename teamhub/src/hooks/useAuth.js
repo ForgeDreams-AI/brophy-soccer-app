@@ -6,15 +6,22 @@ import { DEFAULT_TEAM_ID, getTeamShortName, isValidTeamId } from "../data/teams"
 
 // Invite-link redemption: a coach shares a link like
 // <app>/?invite=CODE. Read the code from the URL ("" when absent).
+// The invite code from ?invite=CODE. It is also remembered on this device,
+// because "Email me a sign-in link" comes back without the query string.
+const INVITE_KEY = "brophy_invite_code";
 const readInviteCode = () => {
   try {
-    return new URLSearchParams(window.location.search).get("invite") || "";
+    const fromUrl = new URLSearchParams(window.location.search).get("invite") || "";
+    if (fromUrl) { try { localStorage.setItem(INVITE_KEY, fromUrl); } catch { /* private mode */ } return fromUrl; }
+    return localStorage.getItem(INVITE_KEY) || "";
   } catch { return ""; }
 };
+readInviteCode(); // remember it as soon as the app loads from an invite link
 
 // Drop ?invite= from the URL (after redemption, or after a bad link so a
 // retry signs in through the normal email-invite path).
 const clearInviteParam = () => {
+  try { localStorage.removeItem(INVITE_KEY); } catch { /* private mode */ }
   try {
     const url = new URL(window.location.href);
     if (!url.searchParams.has("invite")) return;
@@ -60,7 +67,7 @@ const toUser = (uid, data) => {
     notifPrefs: data.notifPrefs || {},
     sub: data.role === "admin" || data.role === "orgAdmin"
       ? (data.role === "orgAdmin" ? "Program Admin" : "Head Coach")
-      : `Player · ${getTeamShortName(primaryTeamId)}`,
+      : `${data.role === "statistician" ? "Team manager" : "Player"} · ${getTeamShortName(primaryTeamId)}`,
   };
 };
 

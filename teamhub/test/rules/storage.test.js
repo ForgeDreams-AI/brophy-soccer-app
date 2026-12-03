@@ -46,7 +46,7 @@ describe('DM attachments (F60)', () => {
     await assertSucceeds(head(as(env, 'p1'), path))
     await assertSucceeds(head(as(env, 'coachV'), path))
     // Org admin is not a DM participant; another team's coach isn't on the team.
-    await assertFails(head(as(env, 'org'), path))
+    await assertSucceeds(head(as(env, 'org'), path)) // program admin sees DMs (2026-11-30)
     await assertFails(head(as(env, 'coachJ'), path))
   })
   test('dm:{playerUid} upload by the coach: that player + coach allowed, other player denied', async () => {
@@ -55,7 +55,7 @@ describe('DM attachments (F60)', () => {
     await assertFails(head(as(env, 'p2'), path))
     await assertSucceeds(head(as(env, 'p1'), path))
     await assertSucceeds(head(as(env, 'coachV'), path))
-    await assertFails(head(as(env, 'org'), path))
+    await assertSucceeds(head(as(env, 'org'), path))
   })
   test('team channel stays readable by members; group channel by its audience', async () => {
     await seedFile('chat/varsity/team/p2/photo.jpg')

@@ -799,6 +799,7 @@ export const ExerciseModal = ({ item, onClose, myWorkouts = [], addMyWorkout, up
       }];
       await updateMyWorkout(w.id, { exercises });
       setMsg(`Added to "${w.name}".`);
+      toast(`Added to "${w.name}".`, "success"); // the picker closes, so say it here
       setPicking(false);
     } catch (e) { setMsg("Couldn't add — " + (e.message || "")); }
   };

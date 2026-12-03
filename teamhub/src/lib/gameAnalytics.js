@@ -1,7 +1,7 @@
 // ─── Game analytics (derived only) ─────────────────────────────────────────
 // Deeper numbers worked out from the same game + event docs the tracker
 // already records. Nothing here needs a new tap.
-import { score, onFieldSpells, clockMs, minutesPlayed } from "./gameStats";
+import { score, onFieldSpells, clockMs, minutesPlayed, NON_PLAY } from "./gameStats";
 
 const MIN = 60000;
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
@@ -48,7 +48,7 @@ export function shotZones(shots) {
 export function shotSources(events) {
   const out = { afterPass: { shots: 0, goals: 0 }, afterWin: { shots: 0, goals: 0 }, other: { shots: 0, goals: 0 } };
   for (const group of byGame(events)) {
-  const ev = byClock(group).filter((e) => e.type !== "sub");
+  const ev = byClock(group).filter((e) => !NON_PLAY.has(e.type));
   ev.forEach((e, i) => {
     if (!["goal", "shot_on", "shot_off"].includes(e.type)) return;
     let j = i - 1;

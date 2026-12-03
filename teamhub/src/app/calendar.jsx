@@ -352,7 +352,9 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
   const [importMsg, setImportMsg] = useState("");
   const [silentImport, setSilentImport] = useState(true);
   const [view, setView] = useState("list"); // month | week | day | list
-  const [cursor, setCursor] = useState(new Date());
+  // "Today" is the TEAM's day (Phoenix), not the phone's — a travelling
+  // phone must not drop tonight's events or highlight tomorrow.
+  const [cursor, setCursor] = useState(() => parseLocalDate(teamDateKey()));
   const todayStr = teamDateKey();
   const blank = { title: "", date: todayStr, start: "15:00", end: "17:00", location: "", type: "Practice", runByUid: "", practiceId: "", workoutId: "", coachNotes: "", reminders: [] };
   const [form, setForm] = useState(blank);
@@ -530,7 +532,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
         <div className="grid grid-cols-7">
           {cells.map((d, i) => {
             const inMonth = d.getMonth() === cursor.getMonth();
-            const isToday = sameDay(d, new Date());
+            const isToday = sameDay(d, parseLocalDate(teamDateKey()));
             const dayEvents = eventsByDate[fmtLocalDate(d)] || [];
             return (
               <button key={i} onClick={() => { setCursor(d); setView("day"); }} className={`min-h-[64px] p-1 border-b border-r border-slate-100 text-left ${inMonth ? "bg-white" : "bg-slate-50"} ${i % 7 === 6 ? "border-r-0" : ""} hover:bg-slate-50`}>
@@ -558,7 +560,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
       <div className="space-y-2">
         {days.map((d) => {
           const evs = eventsByDate[fmtLocalDate(d)] || [];
-          const isToday = sameDay(d, new Date());
+          const isToday = sameDay(d, parseLocalDate(teamDateKey()));
           return (
             <div key={fmtLocalDate(d)} className={`bg-white rounded-2xl p-3 shadow-sm border ${isToday ? "border-slate-300" : "border-slate-100"}`}>
               <div className="flex items-center justify-between mb-2">
@@ -601,7 +603,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
   };
 
   const renderList = () => {
-    const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+    const today0 = parseLocalDate(teamDateKey());
     const upcoming = allEvents
       .filter((e) => parseLocalDate(e.date) >= today0)
       .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
@@ -649,7 +651,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
         <div className="flex items-center justify-between gap-2">
           <button onClick={() => nav(-1)} aria-label="Previous" className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center"><ChevronLeft className="w-4 h-4 text-slate-600" /></button>
           <div className="flex-1 text-center text-sm font-bold text-slate-900">{navLabel}</div>
-          <button onClick={() => setCursor(new Date())} className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full text-slate-600 border border-slate-200">Today</button>
+          <button onClick={() => setCursor(parseLocalDate(teamDateKey()))} className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full text-slate-600 border border-slate-200">Today</button>
           <button onClick={() => nav(1)} aria-label="Next" className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center"><ChevronRight className="w-4 h-4 text-slate-600" /></button>
         </div>
       )}

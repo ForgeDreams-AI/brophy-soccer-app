@@ -40,7 +40,10 @@ export const maxFor = (entry, maxesById) =>
 // → { mode, pct?, weight?, resolved, unit, needsMax }
 export function resolveLoad(entry, maxesById = {}) {
   if (entry?.loadMode === "percent" && entry.pct !== "" && entry.pct != null) {
-    const pct = Number(entry.pct);
+    // Coaches sometimes type "70%" or "70-75": read the first number, and if
+    // there isn't a sensible one show their text as written (never "NaN%").
+    const pct = parseFloat(String(entry.pct).replace(",", "."));
+    if (!Number.isFinite(pct) || pct <= 0 || pct > 200) return { mode: "weight", weight: `${String(entry.pct).replace(/%+$/, "")}%`, resolved: null, needsMax: false };
     const max = maxFor(entry, maxesById);
     if (max && Number(max.value) > 0 && !Number.isNaN(pct)) {
       return { mode: "percent", pct, unit: max.unit || "lb", resolved: roundLoad((Number(max.value) * pct) / 100), needsMax: false };

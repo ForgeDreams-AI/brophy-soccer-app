@@ -33,12 +33,9 @@ function useGame(shareId) {
   useEffect(() => {
     if (!shareId) return undefined;
     const ref = doc(db, "publicGames", shareId);
-    const apply = (snap) => setState((cur) => {
-      const g = snap.exists() ? snap.data() : null;
-      // Never go backwards (a slow re-check can arrive after a live update).
-      if (g && cur.game && (g.updatedAt || 0) < (cur.game.updatedAt || 0)) return cur;
-      return { loading: false, game: g };
-    });
+    // (No "newer than" check on timestamps: they come from different phones'
+    // clocks, and a phone running fast would freeze every viewer.)
+    const apply = (snap) => setState({ loading: false, game: snap.exists() ? snap.data() : null });
     let unsub = onSnapshot(ref, apply, () => setState((cur) => (cur.game ? cur : { loading: false, game: null })));
     // Phones pause pages in the background and the live connection can stall:
     // re-connect when the page is shown again, and re-check every 15 seconds.

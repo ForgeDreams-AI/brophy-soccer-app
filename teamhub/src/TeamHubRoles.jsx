@@ -377,7 +377,7 @@ export default function TeamHubRolesApp() {
   );
   const events = useMemo(() => {
     if (!user) return eventsRaw;
-    if (user.role === "admin") return eventsRaw;
+    if (isCoach) return eventsRaw; // team coaches AND the program admin see every event
     // Group membership stores uids (preferred). Falls back to emails for
     // players added before they signed in once.
     const myGroupIds = new Set(
@@ -397,7 +397,7 @@ export default function TeamHubRolesApp() {
       if (directList.includes(user.uid) || directList.includes(user.email)) return true;
       return groupIds.some((id) => myGroupIds.has(id));
     });
-  }, [eventsRaw, user, groupsList]);
+  }, [eventsRaw, user, groupsList, isCoach]);
   // Keep `audienceKeys` in sync whenever an event's visibility is set/changed.
   const withEventAudience = (data) =>
     Object.prototype.hasOwnProperty.call(data, "visibleTo")
@@ -942,12 +942,14 @@ export default function TeamHubRolesApp() {
     // primary if it's still one of them).
     const finalTeams = finalRole === "orgAdmin" ? [...TEAM_IDS] : validTeams;
     const finalPrimary = finalTeams.includes(primaryTeamId) ? primaryTeamId : (finalTeams[0] || null);
-    await updateDoc(doc(db, "users", uid), { role: finalRole, teamIds: finalTeams, primaryTeamId: finalPrimary });
-    // Keep the invite record in sync so a future re-sign-in doesn't revert
-    // the role. Best-effort: invite-link sign-ups have no invitedEmails doc.
+    // Invite FIRST, then the account: the role-sync effect above trusts a
+    // coach invite over a "player" account, so the other order silently
+    // turned a demoted coach back into a coach. Best-effort: invite-link
+    // sign-ups have no invitedEmails doc (updateDoc fails → ignored).
     if (email) {
-      try { await setDoc(doc(db, "invitedEmails", email), { role: finalRole }, { merge: true }); } catch { /* users doc is authoritative */ }
+      try { await updateDoc(doc(db, "invitedEmails", email), { role: finalRole }); } catch { /* no invite doc */ }
     }
+    await updateDoc(doc(db, "users", uid), { role: finalRole, teamIds: finalTeams, primaryTeamId: finalPrimary });
   };
 
   // Workouts — personal (private subcollection) + team-published
@@ -1146,7 +1148,19 @@ export default function TeamHubRolesApp() {
       createdByName: user.name,
       createdAt: serverTimestamp(),
     });
-  const deleteChatGroup = (id) => deleteDoc(doc(db, "chatGroups", id));
+  // Deleting a group chat also deletes its messages (otherwise they stay
+  // readable, keep counting as unread with no way to open them) and any
+  // polls still scheduled for it. The group doc goes last so a failure
+  // part-way can simply be retried.
+  const deleteChatGroup = async (id) => {
+    const ch = chatGroups.find((c) => c.id === id);
+    const teamId = ch?.teamId || activeTeamId;
+    const msgs = await getDocs(query(collection(db, "messages"), where("teamId", "==", teamId), where("channel", "==", id)));
+    await commitInChunks(msgs.docs, (b, d) => b.delete(d.ref));
+    const queued = (scheduled || []).filter((sc) => sc.channel === id);
+    await Promise.all(queued.map((sc) => deleteDoc(doc(db, "scheduled", sc.id)).catch(() => {})));
+    await deleteDoc(doc(db, "chatGroups", id));
+  };
   const renameChatGroup = (id, name) => updateDoc(doc(db, "chatGroups", id), { name: String(name || "").trim() });
   // Edit who can see an existing group chat. Messages inherit their channel's
   // audience at post time, so changing the channel means re-stamping every
@@ -1283,8 +1297,14 @@ export default function TeamHubRolesApp() {
   // Mirrors the inbox: channel messages not sent by me and not yet in readBy,
   // plus DM messages not sent by me and not yet in readBy.
   const chatUnread = useMemo(
-    () => messages.filter((m) => m.senderUid !== user?.uid && !m.readBy?.[user?.uid]).length
-      + dms.filter((d) => d.senderUid !== user?.uid && !d.readBy?.[user?.uid]).length,
+    () => {
+      // The program admin loads every coach–player DM; only threads they've
+      // written in count as theirs. A coach's own-side messages never count.
+      const mine = user?.role === "orgAdmin" ? new Set(dms.filter((d) => d.senderUid === user.uid).map((d) => d.threadId)) : null;
+      const staff = user?.role === "admin" || user?.role === "orgAdmin";
+      return messages.filter((m) => m.senderUid !== user?.uid && !m.readBy?.[user?.uid]).length
+        + dms.filter((d) => d.senderUid !== user?.uid && !d.readBy?.[user?.uid] && !(staff && d.isCoach) && (!mine || mine.has(d.threadId))).length;
+    },
     [messages, dms, user],
   );
 
@@ -1437,7 +1457,7 @@ export default function TeamHubRolesApp() {
               <Avatar photoURL={effUser.photoURL} initials={effUser.initials} size={36} />
               <span className="min-w-0">
                 <span className="block text-sm font-bold text-slate-900 truncate">{effUser.name}</span>
-                <span className="block text-[11px] text-slate-500 truncate">{effUser.role === "orgAdmin" ? "Org Admin" : effUser.role === "admin" ? "Coach" : "Player"} · {getTeamShortName(activeTeamId)}</span>
+                <span className="block text-[11px] text-slate-500 truncate">{user.role === "orgAdmin" ? "Program Admin" : effUser.role === "admin" ? "Coach" : effUser.role === "statistician" ? "Team manager" : "Player"} · {getTeamShortName(activeTeamId)}</span>
               </span>
             </button>
           </div>
@@ -1474,7 +1494,7 @@ export default function TeamHubRolesApp() {
               ))}
             </div>
           )}
-          {activeTab === "home" && effUser.role === "admin" && <HomePage user={effUser} isOrgAdmin={user.role === "orgAdmin"} practices={practices} announcements={announcements} addAnnouncement={addAnnouncement} updateAnnouncement={updateAnnouncement} togglePinAnnouncement={togglePinAnnouncement} deleteAnnouncement={deleteAnnouncement} events={events} wellness={wellness} wellnessLoading={isLoading(wellnessRaw)} invites={invites} addInvite={addInvite} removeInvite={removeInvite} addInvitesBatch={addInvitesBatch} setInviteRole={setInviteRole} inviteLinks={inviteLinks} addInviteLink={addInviteLink} removeInviteLink={removeInviteLink} mealLogActivityToday={mealLogActivityToday} documents={documents} addDocument={addDocument} deleteDocument={deleteDocument} signDocument={signDocument} allUsers={allUsers} requestProfileUpdate={requestProfileUpdate} pushNotifications={pushNotifications} addPushNotification={addPushNotification} deletePushNotification={deletePushNotification} sendPushNotificationNow={sendPushNotificationNow} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} />}
+          {activeTab === "home" && effUser.role === "admin" && <HomePage groups={groupsList} addGroup={addGroup} updateGroupMembers={updateGroupMembers} deleteGroup={deleteGroup} user={effUser} isOrgAdmin={user.role === "orgAdmin"} practices={practices} announcements={announcements} addAnnouncement={addAnnouncement} updateAnnouncement={updateAnnouncement} togglePinAnnouncement={togglePinAnnouncement} deleteAnnouncement={deleteAnnouncement} events={events} wellness={wellness} wellnessLoading={isLoading(wellnessRaw)} invites={invites} addInvite={addInvite} removeInvite={removeInvite} addInvitesBatch={addInvitesBatch} setInviteRole={setInviteRole} inviteLinks={inviteLinks} addInviteLink={addInviteLink} removeInviteLink={removeInviteLink} mealLogActivityToday={mealLogActivityToday} documents={documents} addDocument={addDocument} deleteDocument={deleteDocument} signDocument={signDocument} allUsers={allUsers} requestProfileUpdate={requestProfileUpdate} pushNotifications={pushNotifications} addPushNotification={addPushNotification} deletePushNotification={deletePushNotification} sendPushNotificationNow={sendPushNotificationNow} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} />}
           {activeTab === "home" && effUser.role !== "admin" && <div className="px-5 pt-4 -mb-1"><PushPrompt user={effUser} /></div>}
           {activeTab === "home" && effUser.role !== "admin" && <LatestGameCard user={effUser} activeTeamId={activeTeamId} allUsers={allUsers} positionsByUid={positionsByUid} isStatKeeper={isStatKeeper} statKeepers={statKeepers} lineups={lineups} />}
           {activeTab === "home" && effUser.role !== "admin" && <PlayerTodayPage user={effUser} events={events} announcements={announcements} checkin={checkin} setCheckin={setCheckin} submitWellness={submitWellness} wellnessLoggedToday={wellnessLoggedToday} myWellness={myWellnessToday} loggedToday={loggedToday} waterCups={waterCups} setWaterCups={setWaterCups} documents={documents} signDocument={signDocument} onOpenTrain={(v) => { setTrainView(v); setTab("train"); }} onOpenSchedule={() => setTab("calendar")} practices={practices} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} nutritionTarget={myNutritionGoal} nutritionTotals={myNutritionTotals} profilePrompt={profilePrompt} onOpenProfile={() => setSettingsOpen(true)} onUploadPhoto={uploadOwnPhoto} />}

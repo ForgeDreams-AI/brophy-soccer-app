@@ -6,8 +6,8 @@ service firebase.storage {
     function myAudienceKeys() {
       return ['*',
               'uid:' + request.auth.uid,
-              'email:' + (request.auth.token.email == null ? '' : request.auth.token.email),
-              'email:' + (request.auth.token.email == null ? '' : request.auth.token.email.lower())];
+              'email:' + ((request.auth.token.email == null || request.auth.token.email_verified != true) ? '' : request.auth.token.email),
+              'email:' + ((request.auth.token.email == null || request.auth.token.email_verified != true) ? '' : request.auth.token.email.lower())];
     }
     function myUserData() {
       return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
@@ -79,9 +79,9 @@ service firebase.storage {
       allow read: if request.auth != null && isMemberOfTeam(teamId) && (
         channel == 'team'
         || (channel == 'coach-dm'
-              ? (request.auth.uid == uid || isPerTeamCoach(teamId))
+              ? (request.auth.uid == uid || isPerTeamCoach(teamId) || isOrgAdminUser())
               : channel.matches('^dm:.+')
-                ? (request.auth.uid == channel.split(':')[1] || isPerTeamCoach(teamId))
+                ? (request.auth.uid == channel.split(':')[1] || isPerTeamCoach(teamId) || isOrgAdminUser())
                 : (isAdminUser()
                    || firestore.get(/databases/(default)/documents/chatGroups/$(channel))
                         .data.get('audienceKeys', ['*']).hasAny(myAudienceKeys())))

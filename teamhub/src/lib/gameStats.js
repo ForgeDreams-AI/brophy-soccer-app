@@ -25,9 +25,12 @@ export const TEAM_ACTIONS = [
   { id: "corner", label: "Our corner" },
   { id: "opp_corner", label: "Their corner" },
 ];
-export const ACTION_LABEL = Object.fromEntries([...PLAYER_ACTIONS, ...TEAM_ACTIONS, { id: "sub", label: "Substitution" }, { id: "pass", label: "Pass" }, { id: "move", label: "Position change" }].map((a) => [a.id, a.label]));
+export const ACTION_LABEL = Object.fromEntries([...PLAYER_ACTIONS, ...TEAM_ACTIONS, { id: "sub", label: "Substitution" }, { id: "pass", label: "Pass" }, { id: "move", label: "Position change" }, { id: "shape", label: "Positions fixed" }].map((a) => [a.id, a.label]));
 
 const SHOT_TYPES = new Set(["goal", "shot_on", "shot_off"]);
+// Events that record who is on the field / where — not plays. Sequence
+// stats (what came before a shot, the last pass…) must skip them.
+export const NON_PLAY = new Set(["sub", "move", "shape"]);
 export const isShot = (type) => SHOT_TYPES.has(type);
 
 // Match clock in ms. clock = { running, startedAt (ms epoch), elapsedMs, half }.
@@ -112,7 +115,7 @@ export function possessionEvents(prev, next) {
 // If the most recent tap was a pass to `uid`, who passed it (for the assist
 // / key pass that goes with a shot).
 export function lastPasserTo(events, uid) {
-  const last = [...events].filter((e) => e.type !== "sub").sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
+  const last = [...events].filter((e) => !NON_PLAY.has(e.type)).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
   return last && last.type === "pass" && last.toUid === uid ? last.uid : null;
 }
 
@@ -311,11 +314,14 @@ export function applyAliases(games = [], events = [], alias = {}) {
   const keep = (src, out) => Object.assign(out, src.loading ? { loading: true } : {});
   const g2 = keep(games, games.map((g) => {
     const roster = g.roster ? Object.fromEntries(Object.entries(g.roster).map(([k, v]) => [a(k), v])) : g.roster;
-    return { ...g, starters: (g.starters || []).map(a), ...(roster ? { roster } : {}) };
+    const slots = Array.isArray(g.slots) ? g.slots.map((sl) => (sl.uid ? { ...sl, uid: a(sl.uid) } : sl)) : g.slots;
+    return { ...g, starters: (g.starters || []).map(a), ...(roster ? { roster } : {}), ...(slots ? { slots } : {}) };
   }));
   const e2 = keep(events, events.map((e) => {
     const x = { ...e };
     for (const f of ["uid", "toUid", "outUid", "inUid"]) if (x[f]) x[f] = a(x[f]);
+    // Position fixes name players too.
+    if (x.assign) x.assign = Object.fromEntries(Object.entries(x.assign).map(([k, v]) => [k, a(v)]));
     return x;
   }));
   return { games: g2, events: e2 };

@@ -406,6 +406,10 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
   const fillFromFood = (m) => {
     setManual({ name: m.name || "", cat: manual.cat || timeOfDayCategory(), cal: m.cal != null ? String(m.cal) : "", p: m.p != null ? String(m.p) : "", c: m.c != null ? String(m.c) : "", f: m.f != null ? String(m.f) : "" });
     setSearchResults([]);
+    // This food has its own numbers: drop the per-100 g base of whatever was
+    // searched before, or changing grams would overwrite it with that food's.
+    setPer100(null);
+    setGrams("100");
     setShowManual(true);
   };
   const isSaved = (name) => (savedFoods || []).some((s) => (s.name || "").toLowerCase() === (name || "").toLowerCase());

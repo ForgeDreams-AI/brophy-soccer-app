@@ -131,3 +131,38 @@ describe('public gamecast', () => {
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'games/g9')))
   })
 })
+
+describe('security review 2026-12-03', () => {
+  test('a team coach cannot mint a coach / admin invite; players and statisticians are fine', async () => {
+    const { doc, setDoc } = await import('firebase/firestore')
+    const db = as(env, 'coachV').firestore()
+    await assertFails(setDoc(doc(db, 'invitedEmails/x@example.com'), { email: 'x@example.com', teamId: 'varsity', role: 'orgAdmin' }))
+    await assertFails(setDoc(doc(db, 'invitedEmails/x@example.com'), { email: 'x@example.com', teamId: 'varsity', role: 'admin' }))
+    await assertSucceeds(setDoc(doc(db, 'invitedEmails/x@example.com'), { email: 'x@example.com', teamId: 'varsity', role: 'player' }))
+    await assertSucceeds(setDoc(doc(as(env, 'org').firestore(), 'invitedEmails/y@example.com'), { email: 'y@example.com', teamId: 'varsity', role: 'admin' }))
+  })
+  test('a coach cannot move their team\'s docs into another team', async () => {
+    const { doc, updateDoc, deleteDoc } = await import('firebase/firestore')
+    await seed(env, 'announcements/a1', { teamId: 'jvb', title: 't' })
+    await seed(env, 'dms/dj', { teamId: 'jvb', threadId: 'px', senderUid: 'coachJ', text: 'hi' })
+    const db = as(env, 'coachJ').firestore()
+    await assertFails(updateDoc(doc(db, 'announcements/a1'), { teamId: 'varsity' }))
+    await assertSucceeds(updateDoc(doc(db, 'announcements/a1'), { title: 'new' }))
+    await assertFails(updateDoc(doc(db, 'dms/dj'), { teamId: 'varsity' }))
+    await assertFails(updateDoc(doc(db, 'dms/dj'), { senderUid: 'p1' }))
+    await assertSucceeds(updateDoc(doc(db, 'dms/dj'), { text: 'edited' }))
+    await assertSucceeds(deleteDoc(doc(db, 'announcements/a1')))
+  })
+  test('a player cannot pin their own message', async () => {
+    const { addDoc } = await import('firebase/firestore')
+    const msg = { teamId: 'varsity', channel: 'team', senderUid: 'p1', sender: 'Player One', text: 'x', audienceKeys: ['*'], isCoach: false }
+    await assertFails(addDoc(collection(as(env, 'p1').firestore(), 'messages'), { ...msg, pinned: true }))
+    await assertSucceeds(addDoc(collection(as(env, 'p1').firestore(), 'messages'), { ...msg, pinned: false }))
+  })
+  test('an account with no profile cannot read the drill library or request test pushes', async () => {
+    const { addDoc, serverTimestamp } = await import('firebase/firestore')
+    const db = env.authenticatedContext('stranger', { email: 's@example.com', email_verified: true }).firestore()
+    await assertFails(getDocs(collection(db, 'drillLibrary')))
+    await assertFails(addDoc(collection(db, 'pushTests'), { uid: 'stranger', createdAt: serverTimestamp() }))
+  })
+})

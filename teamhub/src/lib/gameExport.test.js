@@ -45,3 +45,18 @@ describe("report text", () => {
   });
   it("safe file names", () => expect(fileSafe("Brophy vs St. Mary's!")).toBe("Brophy-vs-St-Marys"));
 });
+
+describe("scorers: assists stay with their own goal", () => {
+  it("an unassisted goal doesn't borrow a later goal's assist", async () => {
+    const { scorers } = await import("./gameExport.js");
+    const pb = { a: { name: "Joey Fritz" }, b: { name: "Sam Lee" }, k: { name: "Kellen Choi" } };
+    const ev = [
+      { type: "goal", uid: "a", ms: 11 * 60000, ts: 1 },
+      { type: "goal", uid: "b", ms: 51 * 60000, ts: 5 },
+      { type: "assist", uid: "k", ms: 51 * 60000 + 2000, ts: 6 },
+    ];
+    const out = scorers(ev, pb);
+    expect(out[0].assist).toBe("");
+    expect(out[1].assist).toBe("Kellen Choi");
+  });
+});
