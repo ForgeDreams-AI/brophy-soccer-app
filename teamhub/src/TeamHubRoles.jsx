@@ -1221,6 +1221,12 @@ export default function TeamHubRolesApp() {
     await addPushNotification({ title, body, audienceKeys, visibleTo, sendAt: serverTimestamp(), recurrence: { type: "none", time: "", days: [] }, tz });
   };
 
+  // Documents: nudge the players who haven't signed one yet.
+  const remindToSign = (d, uids) => {
+    const visibleTo = { groupIds: [], uids };
+    return sendPushNotificationNow({ title: "Document to sign", body: `Please sign "${d.title}" — open the app, it's on your Home screen.`, visibleTo, audienceKeys: audienceKeysFor(visibleTo, groupsList) });
+  };
+
   // One-time, idempotent backfill: stamp `audienceKeys` onto any event/channel/
   // message created before server-side visibility existed. Without it the
   // players' array-contains-any query would skip field-less legacy docs and
@@ -1531,7 +1537,7 @@ export default function TeamHubRolesApp() {
               gameStatsProps={{ user: effUser, startGameId: statsFocus?.gameId || null, activeTeamId, allUsers, lineups, positionsByUid, isCoach, canRecord: isCoach || isStatKeeper, statKeepers, setStatKeepers, onSendReport: postGameReport }}
               rosterProps={{ user: effUser, isOrgAdmin: user.role === "orgAdmin", setUserRoleAndTeams, removeUser, invites, addInvite, removeInvite, addInvitesBatch, setInviteRole, inviteLinks, addInviteLink, removeInviteLink, allUsers, requestProfileUpdate, activeTeamId, positionsByUid, setPlayerPosition }}
               calendarProps={{ user: effUser, events, practices, teamWorkouts, personalEvents, addEvent, updateEvent, addPersonalEvent, updatePersonalEvent, deleteEvent, deletePersonalEvent, importEvents, groups: groupsList, addGroup, updateGroupMembers, deleteGroup, invites, allUsers, chatGroups }}
-              documentsProps={{ user: effUser, documents, rosterCount: teamPeopleOf(invites, allUsers).filter((p) => p.role === "player").length, onUpload: addDocument, onDelete: deleteDocument, onSign: signDocument }}
+              documentsProps={{ user: effUser, documents, rosterCount: teamPeopleOf(invites, allUsers).filter((p) => p.role === "player").length, onUpload: addDocument, onDelete: deleteDocument, onSign: signDocument, roster: allUsers.filter((u) => u.role === "player").map((u) => ({ id: u.id, name: u.name || u.email || "Player" })), onRemind: remindToSign }}
               announcementsProps={{ announcements, addAnnouncement, updateAnnouncement, togglePinAnnouncement, deleteAnnouncement }}
             />
           )}

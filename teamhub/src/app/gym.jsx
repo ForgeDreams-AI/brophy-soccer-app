@@ -11,6 +11,7 @@ import { toast } from "../lib/toast";
 import { SUPERSET_LABELS, WORKOUT_TEMPLATES, buildTemplateWorkout, groupBySuperset, newEntry } from "../lib/lifting";
 import { AREA_ORDER } from "../data/workoutSeed";
 import { LoadingNote, PrescriptionLine, useMaxes } from "./home";
+import { LiftHistorySheet, LogWorkoutSheet } from "./liftlog";
 import { AutoGrowTextarea, COLORS, PhotoCarousel, ReadOnlyHint, downscaleToBlob, reportError } from "./shared";
 
 
@@ -514,6 +515,7 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
   const [picker, setPicker] = useState(false);
   const [tplOpen, setTplOpen] = useState(false);
   const [advanced, setAdvanced] = useState(false); // reveal %/RPE/tempo/superset editors
+  const [logging, setLogging] = useState(false);
 
   useEffect(() => {
     if (!dirty || !canEdit) return;
@@ -585,6 +587,11 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
       ) : (
         <h2 className="text-xl font-bold text-slate-900">{name || "Untitled"}</h2>
       )}
+
+      {exercises.length > 0 && (
+        <button type="button" onClick={() => setLogging(true)} className="w-full h-12 rounded-2xl text-white text-sm font-black flex items-center justify-center gap-2" style={{ backgroundColor: COLORS.primary }}><Dumbbell className="w-4 h-4" /> Log this workout</button>
+      )}
+      {logging && <LogWorkoutSheet workout={{ id: workout.id, name, exercises }} onClose={() => setLogging(false)} />}
 
       {exercises.length === 0 ? (
         <p className="text-sm text-slate-400 italic text-center py-6">No exercises yet.{canEdit ? " Add one below." : ""}</p>
@@ -728,6 +735,7 @@ export const GymPage = ({ user, myWorkouts, addMyWorkout, updateMyWorkout, delet
   const [view, setView] = useState("library");
   const lib = useExerciseLib();
   const { maxes, openMaxes } = useMaxes();
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   // Coach-authored exercises sit at the front of the library, tagged custom so
   // they render their own photos + get edit/delete. They still group by the
@@ -756,6 +764,10 @@ export const GymPage = ({ user, myWorkouts, addMyWorkout, updateMyWorkout, delet
         <button type="button" onClick={() => openMaxes()} className="mt-2 w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-2">
           <Dumbbell className="w-4 h-4" style={{ color: COLORS.primary }} /> My maxes{Object.keys(maxes).length ? ` (${Object.keys(maxes).length})` : ""}
         </button>
+        <button type="button" onClick={() => setHistoryOpen(true)} className="mt-2 w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-2">
+          <ClipboardList className="w-4 h-4" style={{ color: COLORS.primary }} /> My lift log & records
+        </button>
+        {historyOpen && <LiftHistorySheet onClose={() => setHistoryOpen(false)} />}
       </div>
 
       {view === "library" && <ExerciseLibrary items={mergedLib.items} loading={mergedLib.loading} err={mergedLib.err} myWorkouts={myWorkouts} addMyWorkout={addMyWorkout} updateMyWorkout={updateMyWorkout} canEdit={isAdmin} uid={user.uid} addCustomExercise={addCustomExercise} updateCustomExercise={updateCustomExercise} deleteCustomExercise={deleteCustomExercise} seedLifts={seedLifts} />}

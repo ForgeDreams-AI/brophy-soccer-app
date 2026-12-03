@@ -5,6 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Clock
 import { toast } from "../lib/toast";
 import { teamDateKey, zonedDate } from "../lib/dates";
 import { PrescriptionLine } from "./home";
+import { CoachAttendance, RsvpButtons } from "./attendance";
 import { AutoGrowTextarea, COLORS, EVENT_STYLE, formatHourTime, reportError, splitCSVLine } from "./shared";
 
 
@@ -14,6 +15,23 @@ export const EVENT_CSV_TEMPLATE = `date,start,end,title,location,type
 2026-09-01,16:30,18:30,@ Yavapai,Yavapai,Game`;
 
 // Local-date helpers (avoids UTC drift from new Date("2026-06-08") parsing).
+// "2026-12-03" + n days → "2026-12-10" (plain calendar math, no timezones).
+export const addDaysKey = (key, n) => {
+  const [y, m, d] = String(key).split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return t.toISOString().slice(0, 10);
+};
+// Every date from `from` to `until` (inclusive) that falls on one of the
+// chosen weekdays (0 = Sunday). At most 120 events.
+export const repeatDates = (from, days = [], until = "") => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from || "") || !/^\d{4}-\d{2}-\d{2}$/.test(until || "") || until < from || !days.length) return [];
+  const out = [];
+  for (let k = from, i = 0; k <= until && i < 400 && out.length < 120; k = addDaysKey(k, 1), i++) {
+    const [y, m, d] = k.split("-").map(Number);
+    if (days.includes(new Date(Date.UTC(y, m - 1, d)).getUTCDay())) out.push(k);
+  }
+  return out;
+};
 export const parseLocalDate = (yyyyMmDd) => {
   if (!yyyyMmDd) return new Date();
   const [y, m, d] = yyyyMmDd.split("-").map(Number);
@@ -99,8 +117,9 @@ export const EventCard = ({ ev, isAdmin, onEdit, onDelete, onOpen, nameByUid = {
 // Read-only event detail: surfaces the attached practice plan (its drills) and/or
 // team workout (its exercises with prescriptions) plus the coach's notes, so a
 // calendar entry opens into everything it points at.
-export const EventDetailModal = ({ ev, practices = [], teamWorkouts = [], nameByUid = {}, onClose, isAdmin = false }) => {
+export const EventDetailModal = ({ ev, practices = [], teamWorkouts = [], nameByUid = {}, onClose, isAdmin = false, user = null, players = [] }) => {
   if (!ev) return null;
+  const teamEvent = !ev.isPrivate && Boolean(ev.teamId);
   const practice = ev.practiceId ? practices.find((p) => p.id === ev.practiceId) : null;
   const workout = ev.workoutId ? teamWorkouts.find((w) => w.id === ev.workoutId) : null;
   const runByName = ev.runByUid ? nameByUid[ev.runByUid] : "";
@@ -122,6 +141,9 @@ export const EventDetailModal = ({ ev, practices = [], teamWorkouts = [], nameBy
             {ev.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{ev.location}</span>}
             {runByName && <span className="text-indigo-600 font-semibold">Run by {runByName}</span>}
           </div>
+
+          {teamEvent && user && !isAdmin && (ev.date || "") >= teamDateKey() && <RsvpButtons ev={ev} user={user} />}
+          {teamEvent && isAdmin && <CoachAttendance ev={ev} players={players} />}
 
           {ev.coachNotes && isAdmin && (
             <div>
@@ -345,6 +367,10 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
   const [detailEvent, setDetailEvent] = useState(null);
   const [adding, setAdding] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null); // { id, isPrivate } | null
+  // Repeat weekly (new team events only): one event per chosen weekday up to
+  // the end date, tied together by a seriesId so they can be deleted together.
+  const [repeat, setRepeat] = useState({ on: false, days: [], until: "" });
+  const rosterPlayers = useMemo(() => (allUsers || []).filter((u) => u.role === "player").map((u) => ({ id: u.id || u.uid, name: u.name || u.email || "Player" })), [allUsers]);
   const [addMode, setAddMode] = useState("team"); // "team" | "personal"
   const [visibility, setVisibility] = useState({ mode: "everyone", groupIds: [], uids: [] });
   const [importing, setImporting] = useState(false);
@@ -440,7 +466,13 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
           data.visibleTo = null;
         }
         if (editingEvent && !editingEvent.isPrivate) await updateEvent(editingEvent.id, data);
-        else {
+        else if (!editingEvent && repeat.on) {
+          const dates = repeatDates(form.date, repeat.days, repeat.until);
+          if (!dates.length) { toast("Pick the days to repeat on and an end date after the first date."); return; }
+          const seriesId = `s${Date.now().toString(36)}`;
+          for (const d of dates) await addEvent({ ...data, date: d, startAt: zonedDate(d, form.start), seriesId });
+          toast(`Added ${dates.length} events.`, "success");
+        } else {
           await addEvent(data);
           // Switched a personal event to team while editing: move it.
           if (editingEvent && editingEvent.isPrivate) await deletePersonalEvent(editingEvent.id);
@@ -449,6 +481,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
       setForm(blank);
       setVisibility({ mode: "everyone", groupIds: [], uids: [] });
       setEditingEvent(null);
+      setRepeat({ on: false, days: [], until: "" });
       setAdding(false);
     } catch (e) {
       toast("Couldn't save event — " + (e.message || "check Firestore rules."));
@@ -490,7 +523,12 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
   const del = (ev) => {
     if (!confirm(`Delete "${ev.title || "this event"}"?${ev.isPrivate ? "" : " Players will no longer see it."}`)) return;
     if (ev.isPrivate) deletePersonalEvent(ev.id).catch(reportError("Couldn't delete the event"));
-    else deleteEvent(ev.id).catch(reportError("Couldn't delete the event"));
+    else {
+      // Part of a repeating series: offer to remove the later ones too.
+      const later = ev.seriesId ? events.filter((e) => e.seriesId === ev.seriesId && e.id !== ev.id && (e.date || "") > (ev.date || "")) : [];
+      const all = later.length && confirm(`This event repeats. Also delete the ${later.length} later one${later.length === 1 ? "" : "s"} in the series?\n\nOK = delete those too · Cancel = only this one`);
+      [ev, ...(all ? later : [])].forEach((e) => deleteEvent(e.id).catch(reportError("Couldn't delete the event")));
+    }
   };
 
   // ── View navigation ───────────────────────────────────────────────────
@@ -710,6 +748,28 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
             <input type="time" value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} className="border border-slate-200 rounded-lg px-3 py-2 text-sm" />
           </div>
           <input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Location" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+          {isAdmin && addMode === "team" && !editingEvent && (
+            <div className="bg-slate-50 rounded-lg p-2 space-y-2">
+              <label className="flex items-center gap-2 px-1 text-sm font-semibold text-slate-700">
+                <input type="checkbox" checked={repeat.on} onChange={(e) => setRepeat(e.target.checked ? { on: true, days: [parseLocalDate(form.date).getDay()], until: repeat.until || addDaysKey(form.date, 56) } : { ...repeat, on: false })} />
+                Repeat every week
+              </label>
+              {repeat.on && (
+                <>
+                  <div className="flex gap-1">
+                    {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+                      <button key={i} type="button" aria-label={["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][i]} aria-pressed={repeat.days.includes(i)} onClick={() => setRepeat({ ...repeat, days: repeat.days.includes(i) ? repeat.days.filter((x) => x !== i) : [...repeat.days, i] })}
+                        className={`flex-1 h-9 rounded-full text-xs font-bold ${repeat.days.includes(i) ? "text-white" : "bg-white border border-slate-200 text-slate-600"}`} style={repeat.days.includes(i) ? { backgroundColor: COLORS.primary } : undefined}>{d}</button>
+                    ))}
+                  </div>
+                  <label className="flex items-center gap-2 px-1 text-xs text-slate-600">Until
+                    <input type="date" value={repeat.until} min={form.date} onChange={(e) => setRepeat({ ...repeat, until: e.target.value })} className="flex-1 border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-white" />
+                  </label>
+                  <p className="text-[11px] text-slate-500 px-1">{(() => { const n = repeatDates(form.date, repeat.days, repeat.until).length; return n ? `Adds ${n} event${n === 1 ? "" : "s"}, each with its own reminders.` : "Pick at least one day and an end date."; })()}</p>
+                </>
+              )}
+            </div>
+          )}
 
           {isAdmin && addMode === "team" && (
             <div className="bg-slate-50 rounded-lg p-2 space-y-2">
@@ -799,7 +859,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
       {view === "day" && renderDay()}
       {view === "list" && <div className="space-y-5">{renderList()}</div>}
 
-      {detailEvent && <EventDetailModal ev={detailEvent} practices={practices} teamWorkouts={teamWorkouts} nameByUid={nameByUid} isAdmin={isAdmin} onClose={() => setDetailEvent(null)} />}
+      {detailEvent && <EventDetailModal ev={detailEvent} practices={practices} teamWorkouts={teamWorkouts} nameByUid={nameByUid} isAdmin={isAdmin} user={user} players={rosterPlayers} onClose={() => setDetailEvent(null)} />}
     </div>
   );
 };

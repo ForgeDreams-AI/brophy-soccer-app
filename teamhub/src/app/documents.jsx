@@ -212,7 +212,7 @@ export const downloadSignatureLog = (d, sigs) => {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 };
 
-export const DocumentRow = ({ user, d, isAdmin, rosterCount = 0, onDelete, onSign }) => {
+export const DocumentRow = ({ user, d, isAdmin, rosterCount = 0, roster = [], onRemind, onDelete, onSign }) => {
   const [whoOpen, setWhoOpen] = useState(false);
   const [signOpen, setSignOpen] = useState(false);
   // Coach: the signature log (private records). Player: only their own.
@@ -222,6 +222,15 @@ export const DocumentRow = ({ user, d, isAdmin, rosterCount = 0, onDelete, onSig
   // that person has since signed with the new record.
   const legacy = (d.signatures || []).filter((s) => !sigDocs.some((x) => x.id === s.uid));
   const sigs = [...sigDocs, ...legacy];
+  // Players on the team who haven't signed yet (coach view).
+  const signedUids = new Set(sigs.map((s) => s.uid || s.id));
+  const missing = isAdmin ? roster.filter((p) => !signedUids.has(p.id)) : [];
+  const [reminded, setReminded] = useState(false);
+  const remind = async () => {
+    if (!confirm(`Send a reminder to the ${missing.length} player${missing.length === 1 ? "" : "s"} who haven't signed "${d.title}"?`)) return;
+    try { await onRemind(d, missing.map((p) => p.id)); setReminded(true); toast("Reminder sent.", "success"); }
+    catch (e) { toast("Couldn't send — " + (e.message || "")); }
+  };
   const mine = Boolean(mySig) || (d.signatures || []).some((s) => s.uid === user.uid);
   const fmtWhen = (s) => {
     const t = s.signedAt?.toDate ? s.signedAt.toDate() : (s.ts ? new Date(s.ts) : null);
@@ -261,6 +270,17 @@ export const DocumentRow = ({ user, d, isAdmin, rosterCount = 0, onDelete, onSig
               </li>
             ))}</ul>
           )}
+          {roster.length > 0 && (
+            <div className="pt-2 border-t border-slate-100">
+              <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Not signed yet · {missing.length}</div>
+              {missing.length === 0 ? <p className="text-[11px] text-emerald-700 font-semibold">Everyone on the roster has signed.</p> : (
+                <>
+                  <p className="text-[11px] text-slate-700 leading-relaxed">{missing.map((p) => p.name).join(", ")}</p>
+                  {onRemind && <button onClick={remind} disabled={reminded} className="mt-2 px-3 h-9 rounded-full text-[11px] font-bold uppercase tracking-wider text-white disabled:opacity-50" style={{ backgroundColor: COLORS.primary }}>{reminded ? "Reminder sent" : `Remind ${missing.length === 1 ? "them" : `all ${missing.length}`}`}</button>}
+                </>
+              )}
+            </div>
+          )}
           {sigs.length > 0 && <button onClick={() => downloadSignatureLog(d, sigs)} className="text-[11px] font-bold" style={{ color: COLORS.primary }}>Download signature log (CSV)</button>}
         </div>
       )}
@@ -269,7 +289,7 @@ export const DocumentRow = ({ user, d, isAdmin, rosterCount = 0, onDelete, onSig
   );
 };
 
-export const DocumentsSection = ({ user, documents, isAdmin, rosterCount = 0, onUpload, onDelete, onSign, defaultCollapsed = false, groupByType = false, hideHeader = false }) => {
+export const DocumentsSection = ({ user, documents, isAdmin, rosterCount = 0, roster = [], onRemind, onUpload, onDelete, onSign, defaultCollapsed = false, groupByType = false, hideHeader = false }) => {
   const [open, setOpen] = useState(!defaultCollapsed || hideHeader);
   const [closedFolders, setClosedFolders] = useState({});
   // Folder grouping (Coach Tools view): by file type, in a fixed order.
@@ -305,7 +325,7 @@ export const DocumentsSection = ({ user, documents, isAdmin, rosterCount = 0, on
               </button>
               {!closedFolders[k] && (
                 <ul className="space-y-2">
-                  {grouped[k].map((d) => <DocumentRow key={d.id} user={user} d={d} isAdmin={isAdmin} rosterCount={rosterCount} onDelete={onDelete} onSign={onSign} />)}
+                  {grouped[k].map((d) => <DocumentRow key={d.id} user={user} d={d} isAdmin={isAdmin} rosterCount={rosterCount} roster={roster} onRemind={onRemind} onDelete={onDelete} onSign={onSign} />)}
                 </ul>
               )}
             </div>
@@ -313,7 +333,7 @@ export const DocumentsSection = ({ user, documents, isAdmin, rosterCount = 0, on
         </div>
       ) : (
         <ul className="space-y-2">
-          {documents.map((d) => <DocumentRow key={d.id} user={user} d={d} isAdmin={isAdmin} rosterCount={rosterCount} onDelete={onDelete} onSign={onSign} />)}
+          {documents.map((d) => <DocumentRow key={d.id} user={user} d={d} isAdmin={isAdmin} rosterCount={rosterCount} roster={roster} onRemind={onRemind} onDelete={onDelete} onSign={onSign} />)}
         </ul>
       )}
       </>)}

@@ -86,4 +86,56 @@ export const tests = {
     await p2.getByText(text).first().waitFor({ timeout: 15000 })
     await other.close()
   },
+
+  'events: coach adds a repeating event, a player answers, the coach sees it': async ({ page, signIn }) => {
+    await signIn('coach@e2e.test')
+    await tab(page, 'schedule')
+    await page.getByRole('button', { name: /Add/ }).first().click()
+    await page.getByPlaceholder('Event title').fill('E2E Practice')
+    await page.getByLabel('Repeat every week').check()
+    await see(page, /Adds \d+ events?/)
+    await page.getByRole('button', { name: 'Add to Calendar' }).click()
+    await see(page, /Added \d+ events\./)
+
+    // The player sees today's session on Home and answers.
+    const other = await page.context().browser().newContext({ viewport: { width: 390, height: 844 } })
+    const p2 = await other.newPage()
+    p2.on('dialog', (d) => d.accept())
+    await p2.goto('http://127.0.0.1:5199/')
+    await p2.waitForFunction(() => typeof window.__e2eSignIn === 'function')
+    await p2.evaluate(() => window.__e2eSignIn('player1@e2e.test', 'e2e-password'))
+    await p2.getByText('Skip the tour').click({ timeout: 20000 }).catch(() => {})
+    await p2.getByText('Not now').click({ timeout: 20000 }).catch(() => {})
+    await p2.getByText('Are you coming?').first().waitFor({ timeout: 15000 })
+    await p2.getByRole('button', { name: /I'm in/ }).first().click()
+    await p2.getByText(/you're in/).first().waitFor({ timeout: 15000 })
+    await other.close()
+
+    // The coach opens the event: one player is in.
+    await page.getByRole('button', { name: 'Upcoming' }).click()
+    await page.getByText('E2E Practice').first().click()
+    await see(page, "Who's coming")
+    await see(page, 'Take attendance')
+    await page.getByRole('button', { name: 'Take attendance' }).click()
+    await page.getByRole('button', { name: 'Here', exact: true }).first().click()
+    await see(page, /1 here, 0 missing/)
+  },
+
+  'lifting: log a workout and see it in the lift log': async ({ page, signIn }) => {
+    await signIn('coach@e2e.test')
+    await tab(page, 'train')
+    await page.getByText('Workouts', { exact: true }).click()
+    await page.getByRole('button', { name: 'Team Workouts' }).click()
+    await page.getByRole('button', { name: /Starter set/ }).click()
+    await page.locator('button').filter({ hasText: /exercises?/ }).first().click({ timeout: 20000 })
+    await page.getByRole('button', { name: 'Log this workout' }).click()
+    const sheet = page.getByRole('dialog').last()
+    await sheet.getByLabel(/set 1 reps/).first().fill('10')
+    await sheet.getByRole('button', { name: 'Save to my log' }).click()
+    await see(page, 'Saved to your lift log.')
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
+    await page.getByRole('button', { name: /Back/ }).first().click()
+    await page.getByRole('button', { name: /My lift log/ }).click()
+    await see(page, 'History')
+  },
 }

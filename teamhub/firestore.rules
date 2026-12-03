@@ -257,6 +257,41 @@ service cloud.firestore {
       allow update: if coachUpdate();
       allow delete: if coachDelete();
     }
+    // "Are you coming?" — one doc per player per event, id = <eventId>_<uid>:
+    // { teamId, eventId, uid, name, status: 'in' | 'out', note }. A player
+    // writes only their own; only they and their coach can read it (team
+    // mates don't see who said no, or why).
+    match /eventRsvps/{id} {
+      function ownRsvp() {
+        let d = request.resource.data;
+        return d.uid == request.auth.uid && isTeamId(wTeam()) && isMemberOf(wTeam())
+          && d.eventId is string && id == d.eventId + '_' + request.auth.uid
+          && d.status in ['in', 'out']
+          && (!d.keys().hasAny(['note']) || (d.note is string && d.note.size() <= 300));
+      }
+      allow read:   if signedIn() && (resource.data.uid == request.auth.uid || isCoachOf(rTeam()));
+      allow create: if signedIn() && ownRsvp();
+      allow update: if signedIn() && ownRsvp() && teamUnchanged() && resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isCoachOf(rTeam()));
+    }
+    // Who actually showed up: one doc per event (id = eventId),
+    // { teamId, eventId, date, title, present: [uid], absent: [uid] }.
+    // Coach of the team only.
+    match /eventAttendance/{id} {
+      allow read:   if isCoachOf(rTeam());
+      allow create: if coachCreate() && id == request.resource.data.eventId;
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
+    }
+    // A player's lifting log: users/{uid}/liftLogs/{id} = { date, workoutName,
+    // entries: [{ exerciseId, name, sets: [{ weight, reps }] }] }. Theirs to
+    // write; their own team's coach can read it (same as maxes).
+    match /users/{uid}/liftLogs/{logId} {
+      allow read: if isOwner(uid)
+        || (isAdmin() && sharesTeam(get(/databases/$(database)/documents/users/$(uid)).data.get('teamIds', [])));
+      allow create, update: if isOwner(uid) && request.resource.data.entries is list && request.resource.data.entries.size() <= 40;
+      allow delete: if isOwner(uid);
+    }
     // Shared libraries (no teamId — one library for all three Brophy teams).
     // Readable by anyone with a team-app profile (hasTeamRole) — not by a
     // bare signed-in account that never passed the invite gate.

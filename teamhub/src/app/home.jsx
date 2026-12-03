@@ -1,5 +1,6 @@
 // Split out of TeamHubRoles.jsx (F81). Area: home.
 // Every top-level declaration here is exported for the other app modules.
+import { RsvpButtons } from "./attendance";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, Apple, Bell, BellOff, Camera, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Clock, Droplet, Dumbbell, FileText, MapPin, Pin, Video, X } from "lucide-react";
 import { deleteDoc, deleteField, doc, setDoc, updateDoc } from "firebase/firestore";
@@ -398,6 +399,9 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
             <p className="text-sm font-semibold text-slate-700">No session today — rest up.</p>
             {upcoming && <p className="text-xs text-slate-500 mt-1">Next: {upcoming.title} · {new Date(upcoming.date + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</p>}
           </div>
+        )}
+        {hero && hero.teamId && !hero.isPrivate && (
+          <div className="mt-3 bg-white rounded-2xl p-3 border border-slate-100 shadow-sm"><RsvpButtons ev={hero} user={user} /></div>
         )}
         {laterToday.length > 0 && (
           <p className="text-xs text-slate-500 mt-2 px-1">Also today: {laterToday.map((e) => `${e.title}${e.start ? ` ${formatHourTime(e.start)}` : ""}`).join(" · ")}</p>

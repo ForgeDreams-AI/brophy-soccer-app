@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, test } from 'vitest'
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
 import {
-  Timestamp, serverTimestamp, deleteDoc, doc, getDoc, increment, setDoc, updateDoc, writeBatch,
+  Timestamp, serverTimestamp, collection, deleteDoc, doc, getDoc, getDocs, increment, query, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { as, makeEnv, seed, seedUsers } from './helpers.js'
 
@@ -461,5 +461,46 @@ describe('training maxes (F47)', () => {
     await seed(env, 'users/p1/maxes/squat', { value: 225, unit: 'lb' })
     await assertSucceeds(getDoc(doc(as(env, 'coachV').firestore(), 'users/p1/maxes/squat')))
     await assertFails(getDoc(doc(as(env, 'p2').firestore(), 'users/p1/maxes/squat')))
+  })
+})
+
+describe('event RSVPs and attendance', () => {
+  const rsvp = (over = {}) => ({ teamId: 'varsity', eventId: 'ev1', uid: 'p1', name: 'Player One', status: 'in', note: '', ...over })
+  test('a player answers for themselves only, on their own team', async () => {
+    const db = as(env, 'p1').firestore()
+    await assertSucceeds(setDoc(doc(db, 'eventRsvps/ev1_p1'), rsvp()))
+    await assertSucceeds(setDoc(doc(db, 'eventRsvps/ev1_p1'), rsvp({ status: 'out', note: 'dentist' })))
+    await assertFails(setDoc(doc(db, 'eventRsvps/ev1_p2'), rsvp({ uid: 'p2' })))
+    await assertFails(setDoc(doc(db, 'eventRsvps/ev1_p1'), rsvp({ status: 'maybe' })))
+    await assertFails(setDoc(doc(db, 'eventRsvps/ev2_p1'), rsvp({ eventId: 'ev2', teamId: 'jvb' })))
+    await assertFails(setDoc(doc(db, 'eventRsvps/wrongid'), rsvp()))
+  })
+  test('only the player and their coach can read an answer', async () => {
+    await seed(env, 'eventRsvps/ev1_p1', rsvp({ status: 'out', note: 'private reason' }))
+    const mine = (uid) => getDocs(query(collection(as(env, uid).firestore(), 'eventRsvps'), where('eventId', '==', 'ev1'), where('uid', '==', 'p1')))
+    await assertSucceeds(mine('p1'))
+    await assertFails(mine('p2'))
+    await assertSucceeds(getDocs(query(collection(as(env, 'coachV').firestore(), 'eventRsvps'), where('teamId', '==', 'varsity'), where('eventId', '==', 'ev1'))))
+    await assertFails(getDocs(query(collection(as(env, 'coachJ').firestore(), 'eventRsvps'), where('teamId', '==', 'varsity'), where('eventId', '==', 'ev1'))))
+  })
+  test('attendance is the coach of the team only', async () => {
+    const sheet = { teamId: 'varsity', eventId: 'ev1', present: ['p1'], absent: ['p2'] }
+    await assertSucceeds(setDoc(doc(as(env, 'coachV').firestore(), 'eventAttendance/ev1'), sheet))
+    await assertSucceeds(getDocs(query(collection(as(env, 'coachV').firestore(), 'eventAttendance'), where('teamId', '==', 'varsity'))))
+    await assertFails(setDoc(doc(as(env, 'p1').firestore(), 'eventAttendance/ev1'), sheet))
+    await assertFails(getDoc(doc(as(env, 'p1').firestore(), 'eventAttendance/ev1')))
+    await assertFails(setDoc(doc(as(env, 'coachJ').firestore(), 'eventAttendance/ev9'), { ...sheet, eventId: 'ev9' }))
+  })
+})
+
+describe('lift logs', () => {
+  const log = { date: '2026-12-03', workoutName: 'Leg Day', entries: [{ exerciseId: 'squat', name: 'Squat', sets: [{ weight: 185, reps: 5 }] }] }
+  test('a player keeps their own log; their coach can read it; team mates cannot', async () => {
+    await assertSucceeds(setDoc(doc(as(env, 'p1').firestore(), 'users/p1/liftLogs/a'), log))
+    await assertFails(setDoc(doc(as(env, 'p2').firestore(), 'users/p1/liftLogs/b'), log))
+    await assertSucceeds(getDoc(doc(as(env, 'coachV').firestore(), 'users/p1/liftLogs/a')))
+    await assertFails(getDoc(doc(as(env, 'p2').firestore(), 'users/p1/liftLogs/a')))
+    await assertFails(getDoc(doc(as(env, 'coachJ').firestore(), 'users/p1/liftLogs/a')))
+    await assertSucceeds(deleteDoc(doc(as(env, 'p1').firestore(), 'users/p1/liftLogs/a')))
   })
 })

@@ -1150,14 +1150,14 @@ export const AnnouncementsPage = ({ announcements, addAnnouncement, updateAnnoun
 // Option B). Same upload + sign flow as Home, grouped into folders by file
 // type. The org admin sees one team at a time via the team switcher, so
 // folders stay per-team.
-export const DocumentsPage = ({ user, documents, rosterCount = 0, onUpload, onDelete, onSign }) => {
+export const DocumentsPage = ({ user, documents, rosterCount = 0, roster = [], onRemind, onUpload, onDelete, onSign }) => {
   return (
     <div className="pt-4 pb-6 px-5">
       <div className="mb-3">
         <h3 className="text-base font-bold text-slate-900">Documents</h3>
         <p className="text-xs text-slate-500 mt-0.5">Handbooks, itineraries &amp; forms — {documents.length} file{documents.length === 1 ? "" : "s"}</p>
       </div>
-      <DocumentsSection user={user} documents={documents} isAdmin rosterCount={rosterCount} onUpload={onUpload} onDelete={onDelete} onSign={onSign} groupByType hideHeader />
+      <DocumentsSection user={user} documents={documents} isAdmin rosterCount={rosterCount} roster={roster} onRemind={onRemind} onUpload={onUpload} onDelete={onDelete} onSign={onSign} groupByType hideHeader />
     </div>
   );
 };
