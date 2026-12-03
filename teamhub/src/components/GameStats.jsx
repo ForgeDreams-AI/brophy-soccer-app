@@ -56,10 +56,28 @@ const publicPerson = (playerById, teamId) => (uid) => { const p = playerById[uid
 const writePublicGame = (game, events, playerById, shareId = game.shareId) =>
   setDoc(doc(db, "publicGames", shareId), buildPublicGame(game, events, publicPerson(playerById, game.teamId), nowMs()));
 // Keep the public copy current while this screen is open (debounced).
+// Every phone that can record and has this game open does it (tracker or
+// summary), so the gamecast keeps going if the tracking phone is on an old
+// version, asleep, or hands over. Identical content isn't written twice.
 function usePublicGameSync(game, events, playerById, active) {
+  const last = useRef("");
+  const warned = useRef(false);
   useEffect(() => {
     if (!active || !game?.shareId) return undefined;
-    const t = setTimeout(() => { writePublicGame(game, events, playerById).catch((e) => console.warn("gamecast sync failed", e?.code || e)); }, 700);
+    const t = setTimeout(() => {
+      try {
+        const pub = buildPublicGame(game, events, publicPerson(playerById, game.teamId), nowMs());
+        const key = JSON.stringify({ ...pub, updatedAt: 0, ms: 0 });
+        if (key === last.current) return;
+        setDoc(doc(db, "publicGames", game.shareId), pub).then(() => { last.current = key; warned.current = false; }).catch((e) => {
+          console.warn("gamecast sync failed", e?.code || e);
+          if (!warned.current) { warned.current = true; toast("The public gamecast isn't updating from this phone — " + (e?.code || e?.message || "check the connection")); }
+        });
+      } catch (e) {
+        console.warn("gamecast build failed", e);
+        if (!warned.current) { warned.current = true; toast("The public gamecast couldn't update — " + (e?.message || "")); }
+      }
+    }, 700);
     return () => clearTimeout(t);
   }, [game, events, playerById, active]);
 }
@@ -439,7 +457,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
     // Closing the tracker hands the game back.
     if (lockRef.current === "mine") updateDoc(doc(db, "games", game.id), { tracker: null }).catch(() => {});
   }, [game.id]);
-  usePublicGameSync(game, events, playerById, lock === "mine" || game.status === "final");
+  usePublicGameSync(game, events, playerById, true);
   const takeOver = () => {
     if (!confirm(`Take over tracking from ${game.tracker?.name || "the other tracker"}? Their phone will stop recording.`)) return;
     claim(game.tracker?.uid || null);
@@ -794,7 +812,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
             <button onClick={() => { setMoreOpen(false); setPickFor("stat"); }} className="col-span-2 h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Stat for any player (foul, card, save…)</button>
             <button onClick={() => { add("corner"); setMoreOpen(false); }} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Our corner</button>
             <button onClick={() => { add("opp_corner"); setMoreOpen(false); }} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Their corner</button>
-            <button onClick={() => { oppShot(); setMoreOpen(false); }} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Opponent shot</button>
+            <button onClick={() => { oppShot(); setMoreOpen(false); }} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700 leading-tight">Opponent shot<span className="block text-[10px] font-semibold text-slate-400">missed or blocked (a Save counts itself)</span></button>
             <button onClick={() => { setMoreOpen(false); oppGoal(); }} className="h-12 rounded-2xl bg-slate-800 text-sm font-bold text-white">Opponent goal</button>
           </div>
           <EventFeed events={events} playerById={playerById} canDelete people={players} />
@@ -1006,7 +1024,7 @@ function GameReportSheet({ game, events, playerById, highlightUid, isCoach = fal
               <h4 className="text-xs font-black tracking-wider text-slate-500 mb-1">TEAM</h4>
               <table className="w-full text-sm tabular-nums">
                 <tbody>
-                  {[["Possession", t.possession == null ? "–" : `${t.possession}%`, t.possession == null ? "–" : `${100 - t.possession}%`], ["Shots", t.shots, t.oppShots], ["On target", t.shotsOn, t.oppGoals], ["Corners", t.corners, t.oppCorners], ["Fouls", t.fouls, ""], ["Cards", `${t.yellow}Y ${t.red}R`, ""]].map(([k, a, b]) => (
+                  {[["Possession", t.possession == null ? "–" : `${t.possession}%`, t.possession == null ? "–" : `${100 - t.possession}%`], ["Shots", t.shots, t.oppShots], ["On target", t.shotsOn, t.oppShotsOn], ["Corners", t.corners, t.oppCorners], ["Fouls", t.fouls, ""], ["Cards", `${t.yellow}Y ${t.red}R`, ""]].map(([k, a, b]) => (
                     <tr key={k} className="border-b border-slate-100"><td className="py-1 text-slate-600">{k}</td><td className="py-1 text-right font-bold">{a}</td><td className="py-1 text-right text-slate-500 w-14">{b}</td></tr>
                   ))}
                 </tbody>
@@ -1115,7 +1133,7 @@ async function renderReportCard(game, events, playerById) {
     y += 10;
   }
   x.font = font(800, 30); x.fillStyle = "#64748b"; x.fillText("TEAM", 70, y); y += 30;
-  const rows = [["Possession", t.possession, t.possession == null ? null : 100 - t.possession, true], ["Shots", t.shots, t.oppShots], ["On target", t.shotsOn, t.oppGoals], ["Corners", t.corners, t.oppCorners]];
+  const rows = [["Possession", t.possession, t.possession == null ? null : 100 - t.possession, true], ["Shots", t.shots, t.oppShots], ["On target", t.shotsOn, t.oppShotsOn], ["Corners", t.corners, t.oppCorners]];
   for (const [label, a, b, pct] of rows) {
     if (a == null) continue;
     y += 58;
@@ -1223,7 +1241,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
   const [sending, setSending] = useState(false);
   // After the game, fixes made here flow to the public copy too. (During a
   // live game the tracking phone keeps it current.)
-  usePublicGameSync(game, events, playerById, canRecord && game.status === "final");
+  usePublicGameSync(game, events, playerById, canRecord);
   const exportCsv = () => shareOrDownload(`${fileSafe(`${gameTitle(game)} ${game.date}`)}.csv`, gameCsv(game, events, playerById), "text/csv")
     .catch((e) => toast("Couldn't export — " + (e?.message || "")));
   const send = async () => {
@@ -1288,7 +1306,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
         {t.possession != null && <Bar label="Possession" us={t.possession} pct />}
         <Bar label="Shots" us={t.shots} them={t.oppShots} />
-        <Bar label="On target" us={t.shotsOn} them={t.oppGoals} />
+        <Bar label="On target" us={t.shotsOn} them={t.oppShotsOn} />
         <Bar label="Corners" us={t.corners} them={t.oppCorners} />
       </div>
       <FormationCard game={game} events={events} playerById={playerById} onEdit={canRecord && people.length > 0 ? () => setFormationOpen(true) : null} />

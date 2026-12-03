@@ -174,12 +174,15 @@ export function playerLines(game, events, now = Date.now()) {
 
 // Team totals for one game.
 export function teamTotals(game, events, now = Date.now()) {
-  const t = { goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, passes: 0, turnovers: 0 };
+  // A save IS an opponent shot on target, so opponent shots = their goals +
+  // our saves + "Opponent shot" taps (missed / blocked ones).
+  const t = { goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, oppShotsOn: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, passes: 0, turnovers: 0 };
   for (const e of events) {
     if (e.type === "goal") { t.goals += 1; t.shots += 1; t.shotsOn += 1; }
     else if (e.type === "shot_on") { t.shots += 1; t.shotsOn += 1; }
     else if (e.type === "shot_off") t.shots += 1;
-    else if (e.type === "opp_goal") { t.oppGoals += 1; t.oppShots += 1; }
+    else if (e.type === "opp_goal") { t.oppGoals += 1; t.oppShots += 1; t.oppShotsOn += 1; }
+    else if (e.type === "save") { t.oppShots += 1; t.oppShotsOn += 1; }
     else if (e.type === "opp_shot") t.oppShots += 1;
     else if (e.type === "corner") t.corners += 1;
     else if (e.type === "opp_corner") t.oppCorners += 1;

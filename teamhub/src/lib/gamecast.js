@@ -59,7 +59,7 @@ export function buildPublicGame(game, events = [], person = () => ({}), now = Da
     clock: { running: Boolean(game.clock?.running), startedAt: game.clock?.startedAt || null, elapsedMs: Math.round(Number(game.clock?.elapsedMs) || 0), half: game.clock?.half === 2 ? 2 : 1 },
     ms: Math.round(ms),
     score: sc,
-    stats: { possession: poss.usPct, shots: t.shots, shotsOn: t.shotsOn, oppShots: t.oppShots, corners: t.corners, oppCorners: t.oppCorners, fouls: t.fouls, yellow: t.yellow, red: t.red },
+    stats: { possession: poss.usPct, shots: t.shots, shotsOn: t.shotsOn, oppShots: t.oppShots, oppShotsOn: t.oppShotsOn, corners: t.corners, oppCorners: t.oppCorners, fouls: t.fouls, yellow: t.yellow, red: t.red },
     formation: hasSlots ? game.formation || "" : "",
     slots,
     ball: { side: owner.side || "", slot: ballSlot, name: carrier?.name || "", num: carrier?.num || "" },

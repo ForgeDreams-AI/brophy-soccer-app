@@ -215,7 +215,7 @@ export function scoreStates(games, eventsByGame, now = Date.now()) {
     for (const e of ev) {
       const s = state(us, them);
       if (["goal", "shot_on", "shot_off"].includes(e.type)) st[s].shots += 1;
-      if (e.type === "opp_shot" || e.type === "opp_goal") st[s].oppShots += 1;
+      if (e.type === "opp_shot" || e.type === "opp_goal" || e.type === "save") st[s].oppShots += 1;
       if (e.type === "goal" || e.type === "opp_goal") {
         st[s].min += Math.max(0, (e.ms || 0) - last) / MIN; last = e.ms || 0;
         if (e.type === "goal") us += 1; else them += 1;

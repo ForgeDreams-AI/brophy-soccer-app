@@ -6,7 +6,7 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { initializeApp } from "firebase/app";
-import { getFirestore, doc, onSnapshot } from "firebase/firestore";
+import { getFirestore, doc, onSnapshot, getDocFromServer } from "firebase/firestore";
 import "../index.css";
 import { feedText } from "../lib/gamecast.js";
 
@@ -32,9 +32,21 @@ function useGame(shareId) {
   const [state, setState] = useState({ loading: Boolean(shareId), game: null });
   useEffect(() => {
     if (!shareId) return undefined;
-    return onSnapshot(doc(db, "publicGames", shareId),
-      (snap) => setState({ loading: false, game: snap.exists() ? snap.data() : null }),
-      () => setState({ loading: false, game: null }));
+    const ref = doc(db, "publicGames", shareId);
+    const apply = (snap) => setState((cur) => {
+      const g = snap.exists() ? snap.data() : null;
+      // Never go backwards (a slow re-check can arrive after a live update).
+      if (g && cur.game && (g.updatedAt || 0) < (cur.game.updatedAt || 0)) return cur;
+      return { loading: false, game: g };
+    });
+    let unsub = onSnapshot(ref, apply, () => setState((cur) => (cur.game ? cur : { loading: false, game: null })));
+    // Phones pause pages in the background and the live connection can stall:
+    // re-connect when the page is shown again, and re-check every 15 seconds.
+    const reconnect = () => { if (document.hidden) return; unsub(); unsub = onSnapshot(ref, apply, () => {}); };
+    document.addEventListener("visibilitychange", reconnect);
+    window.addEventListener("online", reconnect);
+    const poll = setInterval(() => { if (!document.hidden) getDocFromServer(ref).then(apply).catch(() => {}); }, 15000);
+    return () => { unsub(); clearInterval(poll); document.removeEventListener("visibilitychange", reconnect); window.removeEventListener("online", reconnect); };
   }, [shareId]);
   return state;
 }
@@ -174,7 +186,7 @@ function Gamecast() {
           <div className="flex justify-between text-[11px] font-black tracking-wider text-slate-400 mb-1"><span style={{ color: "#ff8a8a" }}>BROPHY</span><span>TEAM STATS</span><span>{String(game.opponent).toUpperCase().slice(0, 14)}</span></div>
           <StatRow label="Possession" us={s.possession} them={s.possession == null ? null : 100 - s.possession} pct />
           <StatRow label="Shots" us={s.shots} them={s.oppShots} />
-          <StatRow label="On target" us={s.shotsOn} them={null} />
+          <StatRow label="On target" us={s.shotsOn} them={s.oppShotsOn ?? null} />
           <StatRow label="Corners" us={s.corners} them={s.oppCorners} />
           {(s.fouls > 0 || s.yellow > 0 || s.red > 0) && <p className="text-[11px] text-slate-400 mt-1">Brophy: {s.fouls} fouls · {s.yellow} 🟨 · {s.red} 🟥</p>}
         </div>
