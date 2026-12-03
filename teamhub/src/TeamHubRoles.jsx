@@ -21,7 +21,7 @@ import { MessagesPage } from "./app/chat";
 import { SIGN_CONSENT_VERSION, sha256Hex } from "./app/documents";
 import { HomePage, MaxesContext, MaxesSheet, PlayerTodayPage, PushApprovalSheet, PushPrompt, TrainHub } from "./app/home";
 import { NameGate, SettingsModal } from "./app/settings";
-import { Avatar, COLORS, EMAIL_FOR_SIGNIN_KEY, EMPTY_OBJ, Header, LIBRARY_MIME_BY_EXT, LoginScreen, NoAccessScreen, TOUR_SEEN_KEY, TRAIN_VIEWS, TeamSwitcher, Toaster, audienceKeysFor, teamPeopleOf, commitInChunks, deleteStorageFile, formatAgo, formatDayKey, isStaffRole, normalizeWellness, readinessFor, signOutUser, uploadFacePhoto, uploadStamp } from "./app/shared";
+import { Avatar, COLORS, EMAIL_FOR_SIGNIN_KEY, EMPTY_OBJ, Header, LIBRARY_MIME_BY_EXT, LoginScreen, NoAccessScreen, TOUR_SEEN_KEY, TRAIN_VIEWS, TeamSwitcher, Toaster, audienceKeysFor, planPublished, teamPeopleOf, commitInChunks, deleteStorageFile, formatAgo, formatDayKey, isStaffRole, normalizeWellness, readinessFor, signOutUser, uploadFacePhoto, uploadStamp } from "./app/shared";
 
 // Big screens load on demand (F81 code-splitting): the first screen opens
 // faster, and each of these arrives the first time it's opened.
@@ -445,7 +445,7 @@ export default function TeamHubRolesApp() {
       createdBy: user.name,
       createdAt: serverTimestamp(),
     });
-  const updateGroupMembers = async (id, memberUids) => {
+  const updateGroupMembers = async (id, memberUids, { skipEvents = false } = {}) => {
     await updateDoc(doc(db, "groups", id), { memberUids });
     // Re-resolve audienceKeys on every event/channel addressed to this group
     // so server-side visibility tracks the new membership.
@@ -453,7 +453,7 @@ export default function TeamHubRolesApp() {
     const batch = writeBatch(db);
     let n = 0;
     eventsRaw.forEach((e) => {
-      if ((e.visibleTo?.groupIds || []).includes(id)) {
+      if (!skipEvents && (e.visibleTo?.groupIds || []).includes(id)) {
         batch.update(doc(db, "events", e.id), { audienceKeys: audienceKeysFor(e.visibleTo, nextGroups) });
         n++;
       }
@@ -478,11 +478,21 @@ export default function TeamHubRolesApp() {
     await commitInChunks(snap.docs, (b, d) => b.update(d.ref, { audienceKeys }));
     await updateDoc(doc(db, "chatGroups", channelId), { audienceKeys });
   };
-  // Deleting a roster group: first re-resolve everything addressed to it (as
-  // if it had no members), so its old members don't keep access through
-  // stale audience keys; then delete it.
+  // Deleting a roster group. Events sent ONLY to that group would end up
+  // visible to no player, so they open up to the whole team; events that
+  // also name other groups/people just lose this group. Chat channels are
+  // different: they keep their audience minus this group (as if it had no
+  // members), so private history is never opened up.
   const deleteGroup = async (id) => {
-    await updateGroupMembers(id, []);
+    const nextGroups = groupsList.filter((g) => g.id !== id);
+    const mine = eventsRaw.filter((e) => (e.visibleTo?.groupIds || []).includes(id));
+    await commitInChunks(mine, (b, e) => {
+      const groupIds = (e.visibleTo.groupIds || []).filter((g) => g !== id);
+      const left = groupIds.length + (e.visibleTo.uids || []).length + (e.visibleTo.emails || []).length;
+      const visibleTo = left ? { ...e.visibleTo, groupIds } : null;
+      b.update(doc(db, "events", e.id), { visibleTo, audienceKeys: audienceKeysFor(visibleTo, nextGroups) });
+    });
+    await updateGroupMembers(id, [], { skipEvents: true });
     await deleteDoc(doc(db, "groups", id));
   };
   // Org admin: remove a player's profile (e.g. someone who joined by link).
@@ -575,14 +585,18 @@ export default function TeamHubRolesApp() {
   const addPractice = (input) => {
     const base = typeof input === "string" ? { name: input } : (input || {});
     return addDoc(collection(db, "practices"), {
-      desc: "", cat: "", blocks: [], published: false,
+      desc: "", cat: "", blocks: [], published: false, publishSet: true,
       createdByName: user.name, createdByUid: user.uid, createdAt: serverTimestamp(),
       ...base,
       teamId: activeTeamId,
       name: (base.name || "").trim(),
     });
   };
-  const updatePractice = (id, data) => updateDoc(doc(db, "practices", id), data);
+  const updatePractice = (id, data) => {
+    const before = practices.find((p) => p.id === id);
+    const flipped = before && "published" in data && !!data.published !== planPublished(before);
+    return updateDoc(doc(db, "practices", id), flipped ? { ...data, publishSet: true } : data);
+  };
   const deletePractice = (id) => deleteDoc(doc(db, "practices", id));
 
   // Programs — ordered sequences of practices (dates assigned at assign-time).
@@ -596,7 +610,40 @@ export default function TeamHubRolesApp() {
       createdByUid: user.uid, createdByName: user.name, createdAt: serverTimestamp(),
     });
   };
-  const updateProgram = (id, data) => updateDoc(doc(db, "programs", id), data);
+  // "Published to players" on a program publishes (or hides) the practice
+  // plans inside it — players never see the program itself, only its plans
+  // on the calendar.
+  const updateProgram = async (id, data) => {
+    const before = programs.find((p) => p.id === id);
+    await updateDoc(doc(db, "programs", id), data);
+    if (before && "published" in data && !!data.published !== !!before.published) {
+      const ids = [...new Set((data.days || before.days || []).map((d) => d.practiceId).filter(Boolean))]
+        .filter((pid) => practices.some((p) => p.id === pid && planPublished(p) !== !!data.published));
+      await Promise.all(ids.map((pid) => updateDoc(doc(db, "practices", pid), { published: !!data.published, publishSet: true })));
+    }
+  };
+  // Shared curriculum: programs another team's coach marked "shared". Read
+  // only here — a coach copies one to their own team to use it.
+  const sharedRaw = useCollection(noData || !isCoach ? null : ("programs"), where("shared", "==", true));
+  const sharedPrograms = sharedRaw.filter((p) => p.teamId !== activeTeamId);
+  // Copy a program (your own, or another team's shared one). Its practice
+  // plans come along as new drafts on this team, so the copy is complete.
+  const copyProgram = async (program) => {
+    const foreign = program.teamId !== activeTeamId;
+    let days = program.days || [];
+    if (foreign) {
+      const map = {};
+      for (const pid of [...new Set(days.map((d) => d.practiceId).filter(Boolean))]) {
+        const snap = await getDoc(doc(db, "practices", pid)).catch(() => null);
+        if (!snap?.exists()) continue;
+        const src = snap.data();
+        const ref = await addPractice({ name: src.name || "Practice", desc: src.desc || "", cat: src.cat || "", blocks: src.blocks || [], ...(src.targetMin ? { targetMin: src.targetMin } : {}) });
+        map[pid] = ref.id;
+      }
+      days = days.map((d) => ({ ...d, practiceId: map[d.practiceId] || "" }));
+    }
+    return addProgram({ name: foreign ? program.name : `${program.name} (copy)`, desc: program.desc || "", days, published: false, shared: false });
+  };
   const deleteProgram = (id) => deleteDoc(doc(db, "programs", id));
 
   // Game-day starting line-ups — coach assembles players onto a pitch and
@@ -1347,6 +1394,10 @@ export default function TeamHubRolesApp() {
       ? { ...user, role: "admin" }
       : user;
 
+  // "Published to players": players (and a coach previewing as a player)
+  // only get the practice plans a coach has published.
+  const shownPractices = effUser.role === "admin" || isLoading(practices) ? practices : practices.filter(planPublished);
+
   // Both roles get a slim 5-tab nav. Workouts/Nutrition/Videos live under a
   // single "Train" hub so coaches aren't juggling three training-content tabs
   // (they keep every create/manage ability inside each Train sub-page).
@@ -1500,10 +1551,10 @@ export default function TeamHubRolesApp() {
               ))}
             </div>
           )}
-          {activeTab === "home" && effUser.role === "admin" && <HomePage groups={groupsList} addGroup={addGroup} updateGroupMembers={updateGroupMembers} deleteGroup={deleteGroup} user={effUser} isOrgAdmin={user.role === "orgAdmin"} practices={practices} announcements={announcements} addAnnouncement={addAnnouncement} updateAnnouncement={updateAnnouncement} togglePinAnnouncement={togglePinAnnouncement} deleteAnnouncement={deleteAnnouncement} events={events} wellness={wellness} wellnessLoading={isLoading(wellnessRaw)} invites={invites} addInvite={addInvite} removeInvite={removeInvite} addInvitesBatch={addInvitesBatch} setInviteRole={setInviteRole} inviteLinks={inviteLinks} addInviteLink={addInviteLink} removeInviteLink={removeInviteLink} documents={documents} addDocument={addDocument} deleteDocument={deleteDocument} signDocument={signDocument} allUsers={allUsers} requestProfileUpdate={requestProfileUpdate} pushNotifications={pushNotifications} addPushNotification={addPushNotification} deletePushNotification={deletePushNotification} sendPushNotificationNow={sendPushNotificationNow} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} />}
+          {activeTab === "home" && effUser.role === "admin" && <HomePage groups={groupsList} addGroup={addGroup} updateGroupMembers={updateGroupMembers} deleteGroup={deleteGroup} user={effUser} isOrgAdmin={user.role === "orgAdmin"} practices={shownPractices} announcements={announcements} addAnnouncement={addAnnouncement} updateAnnouncement={updateAnnouncement} togglePinAnnouncement={togglePinAnnouncement} deleteAnnouncement={deleteAnnouncement} events={events} wellness={wellness} wellnessLoading={isLoading(wellnessRaw)} invites={invites} addInvite={addInvite} removeInvite={removeInvite} addInvitesBatch={addInvitesBatch} setInviteRole={setInviteRole} inviteLinks={inviteLinks} addInviteLink={addInviteLink} removeInviteLink={removeInviteLink} documents={documents} addDocument={addDocument} deleteDocument={deleteDocument} signDocument={signDocument} allUsers={allUsers} requestProfileUpdate={requestProfileUpdate} pushNotifications={pushNotifications} addPushNotification={addPushNotification} deletePushNotification={deletePushNotification} sendPushNotificationNow={sendPushNotificationNow} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} />}
           {activeTab === "home" && effUser.role !== "admin" && <div className="px-5 pt-4 -mb-1"><PushPrompt user={effUser} /></div>}
           {activeTab === "home" && effUser.role !== "admin" && <LatestGameCard user={effUser} activeTeamId={activeTeamId} allUsers={allUsers} positionsByUid={positionsByUid} isStatKeeper={isStatKeeper} statKeepers={statKeepers} lineups={lineups} />}
-          {activeTab === "home" && effUser.role !== "admin" && <PlayerTodayPage user={effUser} events={events} announcements={announcements} checkin={checkin} setCheckin={setCheckin} submitWellness={submitWellness} wellnessLoggedToday={wellnessLoggedToday} myWellness={myWellnessToday} loggedToday={loggedToday} waterCups={waterCups} setWaterCups={setWaterCups} documents={documents} signDocument={signDocument} onOpenTrain={(v) => { setTrainView(v); setTab("train"); }} onOpenSchedule={() => setTab("calendar")} practices={practices} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} nutritionTarget={myNutritionGoal} nutritionTotals={myNutritionTotals} profilePrompt={profilePrompt} onOpenProfile={() => setSettingsOpen(true)} onUploadPhoto={uploadOwnPhoto} />}
+          {activeTab === "home" && effUser.role !== "admin" && <PlayerTodayPage user={effUser} events={events} announcements={announcements} checkin={checkin} setCheckin={setCheckin} submitWellness={submitWellness} wellnessLoggedToday={wellnessLoggedToday} myWellness={myWellnessToday} loggedToday={loggedToday} waterCups={waterCups} setWaterCups={setWaterCups} documents={documents} signDocument={signDocument} onOpenTrain={(v) => { setTrainView(v); setTab("train"); }} onOpenSchedule={() => setTab("calendar")} practices={shownPractices} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} nutritionTarget={myNutritionGoal} nutritionTotals={myNutritionTotals} profilePrompt={profilePrompt} onOpenProfile={() => setSettingsOpen(true)} onUploadPhoto={uploadOwnPhoto} />}
           {activeTab === "train" && (
             trainView ? (
               <div>
@@ -1525,16 +1576,16 @@ export default function TeamHubRolesApp() {
               key={statsFocus?.at || 0}
               initialView={statsFocus ? "stats" : null}
               liveGameCount={liveGames.length}
-              practiceProps={{ user: { ...effUser, isOrgAdmin: user.role === "orgAdmin" }, drills, addDrill, updateDrill, deleteDrill, practices, addPractice, updatePractice, deletePractice, programs, addProgram, updateProgram, deleteProgram, importEvents, events }}
+              practiceProps={{ user: { ...effUser, isOrgAdmin: user.role === "orgAdmin" }, drills, addDrill, updateDrill, deleteDrill, practices, addPractice, updatePractice, deletePractice, programs, sharedPrograms, copyProgram, addProgram, updateProgram, deleteProgram, importEvents, events }}
               gameDayProps={{ user: effUser, lineups, addLineup, updateLineup, deleteLineup, allUsers, invites, chatGroups, postLineupImage, lineupLogo: lineupLogo?.url || "", setLineupLogo, teamShortName: getTeamShortName(activeTeamId), activeTeamId, positionsByUid }}
               gameStatsProps={{ user: effUser, startGameId: statsFocus?.gameId || null, activeTeamId, allUsers, lineups, positionsByUid, isCoach, canRecord: isCoach || isStatKeeper, statKeepers, setStatKeepers, onSendReport: postGameReport }}
               rosterProps={{ user: effUser, isOrgAdmin: user.role === "orgAdmin", setUserRoleAndTeams, removeUser, invites, addInvite, removeInvite, addInvitesBatch, setInviteRole, inviteLinks, addInviteLink, removeInviteLink, allUsers, requestProfileUpdate, activeTeamId, positionsByUid, setPlayerPosition }}
-              calendarProps={{ user: effUser, events, practices, teamWorkouts, personalEvents, addEvent, updateEvent, addPersonalEvent, updatePersonalEvent, deleteEvent, deletePersonalEvent, importEvents, groups: groupsList, addGroup, updateGroupMembers, deleteGroup, invites, allUsers, chatGroups }}
+              calendarProps={{ user: effUser, events, practices: shownPractices, teamWorkouts, personalEvents, addEvent, updateEvent, addPersonalEvent, updatePersonalEvent, deleteEvent, deletePersonalEvent, importEvents, groups: groupsList, addGroup, updateGroupMembers, deleteGroup, invites, allUsers, chatGroups }}
               documentsProps={{ user: effUser, documents, rosterCount: teamPeopleOf(invites, allUsers).filter((p) => p.role === "player").length, onUpload: addDocument, onDelete: deleteDocument, onSign: signDocument, roster: allUsers.filter((u) => u.role === "player").map((u) => ({ id: u.id, name: u.name || u.email || "Player" })), onRemind: remindToSign }}
               announcementsProps={{ announcements, addAnnouncement, updateAnnouncement, togglePinAnnouncement, deleteAnnouncement }}
             />
           )}
-          {activeTab === "calendar" && <CalendarPage user={effUser} events={events} practices={practices} teamWorkouts={teamWorkouts} personalEvents={personalEvents} addEvent={addEvent} updateEvent={updateEvent} addPersonalEvent={addPersonalEvent} updatePersonalEvent={updatePersonalEvent} deleteEvent={deleteEvent} deletePersonalEvent={deletePersonalEvent} importEvents={importEvents} groups={groupsList} addGroup={addGroup} updateGroupMembers={updateGroupMembers} deleteGroup={deleteGroup} invites={invites} allUsers={allUsers} chatGroups={chatGroups} />}
+          {activeTab === "calendar" && <CalendarPage user={effUser} events={events} practices={shownPractices} teamWorkouts={teamWorkouts} personalEvents={personalEvents} addEvent={addEvent} updateEvent={updateEvent} addPersonalEvent={addPersonalEvent} updatePersonalEvent={updatePersonalEvent} deleteEvent={deleteEvent} deletePersonalEvent={deletePersonalEvent} importEvents={importEvents} groups={groupsList} addGroup={addGroup} updateGroupMembers={updateGroupMembers} deleteGroup={deleteGroup} invites={invites} allUsers={allUsers} chatGroups={chatGroups} />}
           {activeTab === "messages" && <MessagesPage onOpenDocument={openFromChat} renameChatGroup={renameChatGroup} user={effUser} activeTeamId={activeTeamId} hasOlderMessages={hasOlderMessages} onLoadOlder={loadOlderMessages} isOrgAdmin={user.role === "orgAdmin"} allUsers={allUsers} messages={messages} addMessage={addMessage} togglePinMessage={togglePinMessage} deleteMessage={deleteMessage} markMessagesRead={markMessagesRead} voteOnPoll={voteOnPoll} reactToMessage={reactToMessage} rosterCount={teamPeopleOf(invites, allUsers).length} chatGroups={chatGroups} addChatGroup={addChatGroup} deleteChatGroup={deleteChatGroup} updateChatGroup={updateChatGroup} onPinChannel={pinChatGroup} groups={groupsList} invites={invites} announcements={announcements} addAnnouncement={addAnnouncement} deleteAnnouncement={deleteAnnouncement} dms={dms} addDM={addDM} markDMsRead={markDMsRead} scheduled={scheduled} addScheduled={addScheduled} deleteScheduled={deleteScheduled} />}
           </div>
           </Suspense>

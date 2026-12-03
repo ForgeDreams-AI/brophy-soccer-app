@@ -52,6 +52,11 @@ export const inAudienceKeys = (keys, u) => {
   if (!Array.isArray(keys) || !keys.length || keys.includes("*")) return true;
   return keys.includes("uid:" + u.id) || (!!u.email && keys.includes("email:" + u.email.toLowerCase()));
 };
+// "Published to players" on a practice plan. Plans made before the switch
+// did anything (no publishSet) stay visible, as they always were; once a
+// coach sets the switch, or creates a new plan, the switch decides.
+export const planPublished = (p) => !!p && (!!p.published || !p.publishSet);
+
 export const audienceKeysFor = (visibleTo, groupsList = []) => {
   const v = visibleTo || {};
   const direct = [...(v.uids || []), ...(v.emails || [])];

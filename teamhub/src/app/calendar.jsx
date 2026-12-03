@@ -6,7 +6,7 @@ import { toast } from "../lib/toast";
 import { teamDateKey, zonedDate } from "../lib/dates";
 import { PrescriptionLine } from "./home";
 import { CoachAttendance, RsvpButtons } from "./attendance";
-import { AutoGrowTextarea, COLORS, EVENT_STYLE, formatHourTime, reportError, splitCSVLine } from "./shared";
+import { AutoGrowTextarea, COLORS, EVENT_STYLE, formatHourTime, planPublished, reportError, splitCSVLine } from "./shared";
 
 
 /* ─── CALENDAR ─── */
@@ -166,7 +166,8 @@ export const EventDetailModal = ({ ev, practices = [], teamWorkouts = [], nameBy
               </ul>
             </div>
           )}
-          {ev.practiceId && !practice && <p className="text-xs text-slate-400 italic">Practice plan unavailable.</p>}
+          {isAdmin && practice && !planPublished(practice) && <p className="text-xs font-semibold text-amber-700 bg-amber-50 rounded-lg p-2.5">Players can't see this plan yet. Open the practice and turn on "Published to players".</p>}
+          {isAdmin && ev.practiceId && !practice && <p className="text-xs text-slate-400 italic">Practice plan unavailable.</p>}
 
           {workout && (
             <div>
@@ -832,7 +833,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
               </select>
               <select value={form.practiceId} onChange={(e) => setForm({ ...form, practiceId: e.target.value })} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white">
                 <option value="">No practice plan attached</option>
-                {practices.map((pl) => <option key={pl.id} value={pl.id}>{pl.name || "Untitled practice"}</option>)}
+                {practices.map((pl) => <option key={pl.id} value={pl.id}>{pl.name || "Untitled practice"}{planPublished(pl) ? "" : " (not published — players can't see it)"}</option>)}
               </select>
               <select value={form.workoutId} onChange={(e) => setForm({ ...form, workoutId: e.target.value })} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white">
                 <option value="">No workout attached</option>

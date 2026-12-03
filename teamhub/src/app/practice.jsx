@@ -15,7 +15,7 @@ import PracticesPrintSheet from "../components/PracticesPrintSheet";
 import { stripUndefined } from "../lib/drillDoc";
 import { ARROW_LEGEND, wavyPath } from "../components/boardData";
 import { LoadingNote } from "./home";
-import { AutoGrowTextarea, COLORS, DRILL_CATS, DRILL_CAT_ICON, DRILL_PHASES, EMBED_SANDBOX, PhotoCarousel, ReadOnlyHint, deleteStorageFile, downscaleToBlob, formatHourTime, reportError, toEmbedUrl } from "./shared";
+import { AutoGrowTextarea, COLORS, DRILL_CATS, DRILL_CAT_ICON, DRILL_PHASES, EMBED_SANDBOX, PhotoCarousel, ReadOnlyHint, planPublished, deleteStorageFile, downscaleToBlob, formatHourTime, reportError, toEmbedUrl } from "./shared";
 
 
 // Uniform drill diagram: Brophy logo watermark at exactly 20% opacity behind the
@@ -626,7 +626,7 @@ export const PracticeCard = ({ practice, onOpen }) => (
       <div className="text-[11px] text-slate-500 mt-0.5 truncate">{practice.blocks?.length || 0} drill{(practice.blocks?.length || 0) === 1 ? "" : "s"}{(practice.blocks || []).reduce((s, b) => s + parseBlockMin(b.dur), 0) > 0 ? ` · ${(practice.blocks || []).reduce((s, b) => s + parseBlockMin(b.dur), 0)} min` : ""}{practice.desc ? ` · ${practice.desc}` : ""}</div>
     </div>
     <div className="flex items-center gap-2 flex-shrink-0">
-      {practice.published && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>Published</span>}
+      {planPublished(practice) && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>Published</span>}
       <ChevronRight className="w-4 h-4 text-slate-300" />
     </div>
   </button>
@@ -639,7 +639,7 @@ export const PracticeDetail = ({ practice, drills, canEdit, onSave, onDelete, on
   const [desc, setDesc] = useState(practice.desc || "");
   const [cat, setCat] = useState(practice.cat || "");
   const [blocks, setBlocks] = useState(practice.blocks || []);
-  const [published, setPublished] = useState(!!practice.published);
+  const [published, setPublished] = useState(planPublished(practice));
   const [targetMin, setTargetMin] = useState(practice.targetMin || 90);
   const [dirty, setDirty] = useState(false);
   const [saveErr, setSaveErr] = useState("");
@@ -777,7 +777,7 @@ export const PracticeDetail = ({ practice, drills, canEdit, onSave, onDelete, on
         <>
           <button onClick={() => setPicker(true)} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-slate-200 text-slate-700 bg-white"><Plus className="w-3.5 h-3.5" /> Add drill</button>
           <label className="flex items-center justify-between bg-white rounded-2xl px-4 py-3 shadow-sm border border-slate-100">
-            <span className="text-sm font-semibold text-slate-700">Published to players</span>
+            <span className="text-sm font-semibold text-slate-700">Published to players <span className="block text-[11px] font-normal text-slate-500">Off = only coaches see this plan</span></span>
             <button onClick={() => { setPublished(!published); setDirty(true); }} aria-label="Toggle published" className="w-11 h-6 rounded-full transition-colors relative bg-slate-200" style={published ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${published ? "left-[22px]" : "left-0.5"}`} /></button>
           </label>
           <button onClick={confirmDelete} className="w-full py-2 text-[11px] font-semibold text-red-500 hover:text-red-600">Delete practice</button>
@@ -876,7 +876,7 @@ export const ProgramCard = ({ program, onOpen, onCopy }) => (
     <button onClick={onOpen} className="flex-1 min-w-0 p-4 flex items-center justify-between gap-3 text-left">
       <div className="min-w-0">
         <div className="font-bold text-sm text-slate-900 leading-tight truncate">{program.name || "Untitled program"}</div>
-        <div className="text-[11px] text-slate-500 mt-0.5 truncate">{program.days?.length || 0} day{(program.days?.length || 0) === 1 ? "" : "s"}{program.desc ? ` · ${program.desc}` : ""}{program.createdByName ? ` · ${program.createdByName}` : ""}</div>
+        <div className="text-[11px] text-slate-500 mt-0.5 truncate">{program.days?.length || 0} day{(program.days?.length || 0) === 1 ? "" : "s"}{program.desc ? ` · ${program.desc}` : ""}{program.createdByName ? ` · ${program.createdByName}` : ""}{program.fromTeam ? ` · ${program.fromTeam}` : ""}</div>
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
         {program.shared && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Shared</span>}
@@ -884,7 +884,7 @@ export const ProgramCard = ({ program, onOpen, onCopy }) => (
         <ChevronRight className="w-4 h-4 text-slate-300" />
       </div>
     </button>
-    {onCopy && <button onClick={onCopy} title="Copy this program" aria-label="Copy program" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><Copy className="w-4 h-4 text-slate-500" /></button>}
+    {onCopy && <button onClick={onCopy} title={program.fromTeam ? "Copy to my team" : "Copy this program"} aria-label={program.fromTeam ? "Copy program to my team" : "Copy program"} className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><Copy className="w-4 h-4 text-slate-500" /></button>}
   </div>
 );
 
@@ -982,12 +982,12 @@ export const ProgramDetail = ({ program, practices, canEdit, onSave, onDelete, o
           <button onClick={() => onAssign({ ...program, name, days })} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 text-white" style={{ backgroundColor: COLORS.accent, color: "#fff" }}><CalendarIcon className="w-3.5 h-3.5" /> Assign to calendar</button>
           {user?.isOrgAdmin && (
             <label className="flex items-center justify-between bg-white rounded-2xl px-4 py-3 shadow-sm border border-slate-100">
-              <span className="text-sm font-semibold text-slate-700">Shared curriculum <span className="block text-[11px] font-normal text-slate-500">All coaches can follow this program</span></span>
+              <span className="text-sm font-semibold text-slate-700">Shared curriculum <span className="block text-[11px] font-normal text-slate-500">Coaches of every team see it and can copy it to their team</span></span>
               <button onClick={() => { setShared(!shared); setDirty(true); }} aria-label="Toggle shared curriculum" className="w-11 h-6 rounded-full transition-colors relative bg-slate-200" style={shared ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${shared ? "left-[22px]" : "left-0.5"}`} /></button>
             </label>
           )}
           <label className="flex items-center justify-between bg-white rounded-2xl px-4 py-3 shadow-sm border border-slate-100">
-            <span className="text-sm font-semibold text-slate-700">Published to players</span>
+            <span className="text-sm font-semibold text-slate-700">Published to players <span className="block text-[11px] font-normal text-slate-500">Turns every practice plan in this program on or off for players</span></span>
             <button onClick={() => { setPublished(!published); setDirty(true); }} aria-label="Toggle published" className="w-11 h-6 rounded-full transition-colors relative bg-slate-200" style={published ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${published ? "left-[22px]" : "left-0.5"}`} /></button>
           </label>
           <button onClick={confirmDelete} className="w-full py-2 text-[11px] font-semibold text-red-500 hover:text-red-600">Delete program</button>
@@ -1000,12 +1000,15 @@ export const ProgramDetail = ({ program, practices, canEdit, onSave, onDelete, o
   );
 };
 
-export const ProgramsView = ({ programs, practices, canEdit, add, update, del, onAssign, onCopy, user, startCreating = false }) => {
+export const ProgramsView = ({ programs, otherTeams = [], practices, canEdit, add, update, del, onAssign, onCopy, user, startCreating = false }) => {
   const [openId, setOpenId] = useState(null);
   const [creating, setCreating] = useState(startCreating);
   const [newName, setNewName] = useState("");
   const open = programs.find((p) => p.id === openId);
-  const sharedPrograms = programs.filter((p) => p.shared);
+  // Shared curriculum = this team's shared programs + the ones other teams'
+  // coaches shared (those are copy-only: "Copy to my team").
+  const foreign = canEdit ? otherTeams.map((p) => ({ ...p, fromTeam: getTeam(p.teamId).shortName })) : [];
+  const sharedPrograms = [...programs.filter((p) => p.shared), ...foreign];
   const myPrograms = programs.filter((p) => !p.shared);
   if (open) return <ProgramDetail key={open.id} program={open} practices={practices} canEdit={canEdit} onSave={(d) => update(open.id, d)} onDelete={async () => { await del(open.id); setOpenId(null); }} onBack={() => setOpenId(null)} onAssign={onAssign} user={user} />;
   const create = async () => {
@@ -1029,7 +1032,7 @@ export const ProgramsView = ({ programs, practices, canEdit, add, update, del, o
         )
       ) : (programs.length === 0 && <ReadOnlyHint label="Your coach hasn't published a program yet" />)}
 
-      {isLoading(programs) ? <LoadingNote /> : programs.length === 0 ? (
+      {isLoading(programs) ? <LoadingNote /> : programs.length + foreign.length === 0 ? (
         canEdit ? (
           <div className="text-center py-8">
             <div className="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center mb-3" style={{ backgroundColor: COLORS.accentSoft }}><Goal className="w-6 h-6" style={{ color: COLORS.accent }} /></div>
@@ -1041,7 +1044,7 @@ export const ProgramsView = ({ programs, practices, canEdit, add, update, del, o
           {sharedPrograms.length > 0 && (
             <div>
               <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">Shared curriculum</h4>
-              <ul className="space-y-2">{sharedPrograms.map((p) => <li key={p.id}><ProgramCard program={p} onOpen={() => setOpenId(p.id)} onCopy={canEdit ? () => onCopy?.(p) : undefined} /></li>)}</ul>
+              <ul className="space-y-2">{sharedPrograms.map((p) => <li key={p.id}><ProgramCard program={p} onOpen={() => (p.fromTeam ? onCopy?.(p) : setOpenId(p.id))} onCopy={canEdit ? () => onCopy?.(p) : undefined} /></li>)}</ul>
             </div>
           )}
           {myPrograms.length > 0 && (
@@ -1184,7 +1187,7 @@ export const AssignProgramModal = ({ program, practices, importEvents, onClose }
   );
 };
 
-export const PracticePage = ({ user, drills, addDrill, updateDrill, deleteDrill, practices, addPractice, updatePractice, deletePractice, programs, addProgram, updateProgram, deleteProgram, importEvents, events = [] }) => {
+export const PracticePage = ({ user, drills, addDrill, updateDrill, deleteDrill, practices, addPractice, updatePractice, deletePractice, programs, sharedPrograms = [], copyProgram: copyProgramTo, addProgram, updateProgram, deleteProgram, importEvents, events = [] }) => {
   const isAdmin = user.role === "admin";
   const [nav, setNav] = useState({ section: "home", mode: null, openId: null });
   const [assignTarget, setAssignTarget] = useState(null);
@@ -1203,9 +1206,10 @@ export const PracticePage = ({ user, drills, addDrill, updateDrill, deleteDrill,
   };
   // Copy a shared program to make it your own.
   const copyProgram = async (program) => {
+    if (program.fromTeam && !confirm(`Copy "${program.name}" from ${program.fromTeam} to your team? Its practice plans come with it.`)) return;
     try {
-      await addProgram({ name: `${program.name} (copy)`, desc: program.desc || "", days: program.days || [], published: false, shared: false });
-      toast("Copied — open it to make it yours.");
+      await copyProgramTo(program);
+      toast(program.fromTeam ? "Copied to your team — it's under My programs." : "Copied — open it to make it yours.");
     } catch (e) { toast("Couldn't copy — " + (e.message || "check rules.")); }
   };
 
@@ -1254,7 +1258,7 @@ export const PracticePage = ({ user, drills, addDrill, updateDrill, deleteDrill,
       {nav.section === "drills" && <DrillsPage user={user} drills={drills} addDrill={addDrill} updateDrill={updateDrill} deleteDrill={deleteDrill} startCreating={nav.mode === "create"} />}
       {nav.section === "practices" && nav.mode === "create" && <NewPracticeChooser practices={practices} onCreate={createPracticeFrom} />}
       {nav.section === "practices" && nav.mode === "library" && <PracticesView practices={practices} drills={drills} canEdit={isAdmin} add={addPractice} update={updatePractice} del={deletePractice} initialOpenId={nav.openId} />}
-      {nav.section === "programs" && <ProgramsView user={user} programs={programs} practices={practices} canEdit={isAdmin} add={addProgram} update={updateProgram} del={deleteProgram} onAssign={openAssign} onCopy={copyProgram} startCreating={nav.mode === "create"} />}
+      {nav.section === "programs" && <ProgramsView user={user} programs={programs} otherTeams={sharedPrograms} practices={practices} canEdit={isAdmin} add={addProgram} update={updateProgram} del={deleteProgram} onAssign={openAssign} onCopy={copyProgram} startCreating={nav.mode === "create"} />}
       {assignTarget && <AssignProgramModal program={assignTarget} practices={practices} importEvents={importEvents} onClose={() => setAssignTarget(null)} />}
     </div>
   );

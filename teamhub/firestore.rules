@@ -345,7 +345,9 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
     match /practices/{id} {
-      allow read:   if isMemberOf(rTeam());
+      // Coaches of any Brophy team can read a plan, so a shared program can
+      // be copied to their own team with its practice plans.
+      allow read:   if isMemberOf(rTeam()) || isAdmin();
       allow create: if coachCreate();
       // Separate rules: an update must keep the doc on its team (coachUpdate
       // checks teamUnchanged), so a coach can't move it into another team.
@@ -353,7 +355,9 @@ service cloud.firestore {
       allow delete: if coachDelete();
     }
     match /programs/{id} {
-      allow read:   if isMemberOf(rTeam());
+      // "Shared curriculum": a program marked shared is readable by every
+      // coach, whichever team it lives on. Writing stays with its own team.
+      allow read:   if isMemberOf(rTeam()) || (isAdmin() && resource.data.get('shared', false) == true);
       allow create: if coachCreate();
       // Separate rules: an update must keep the doc on its team (coachUpdate
       // checks teamUnchanged), so a coach can't move it into another team.

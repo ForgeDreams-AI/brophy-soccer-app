@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDaysKey, repeatDates } from "./calendar";
 import { cleanEntries, personalRecords } from "./liftlog";
+import { planPublished } from "./shared";
 
 describe("repeating events", () => {
   it("lists every chosen weekday up to the end date", () => {
@@ -23,5 +24,14 @@ describe("lift log", () => {
     ]);
     expect(prs).toHaveLength(1);
     expect(prs[0]).toMatchObject({ name: "Squat", weight: 205, reps: 3, date: "2026-11-08" });
+  });
+});
+
+describe("published to players", () => {
+  it("older plans stay visible; the switch decides once it has been set", () => {
+    expect(planPublished({ published: false })).toBe(true);
+    expect(planPublished({ published: false, publishSet: true })).toBe(false);
+    expect(planPublished({ published: true, publishSet: true })).toBe(true);
+    expect(planPublished(null)).toBe(false);
   });
 });
