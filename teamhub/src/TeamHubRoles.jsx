@@ -11,11 +11,12 @@ import { toast } from "./lib/toast";
 import { teamDateKey, zonedDate } from "./lib/dates";
 import WelcomeTour from "./WelcomeTour";
 import { DEFAULT_TEAM_ID, TEAMS, TEAM_IDS, getTeam, getTeamShortName, isValidTeamId, teamDocFields } from "./data/teams";
+import { useCoachPlans } from "./data/useCoachPlans";
+import { useRecipes } from "./data/useRecipes";
 import { useAppUpdate } from "./hooks/useAppUpdate";
 import { useFirestoreResync, useFirestoreStale } from "./hooks/useFirestoreResync";
 import { UpdateBanner } from "./components/UpdateUI";
 import { LatestGameCard } from "./components/GameStats";
-import { normalizeDrillDoc } from "./lib/drillDoc";
 import { isLockedOutRole } from "./lib/teamRoles";
 import { MessagesPage } from "./app/chat";
 import { SIGN_CONSENT_VERSION, sha256Hex } from "./app/documents";
@@ -562,101 +563,8 @@ export default function TeamHubRolesApp() {
   const updateLibraryItem = (id, data) => updateDoc(doc(db, "libraryItems", id), data);
   const deleteLibraryItem = (id) => deleteDoc(doc(db, "libraryItems", id));
 
-  // Drill library — building blocks for the Practice page (same CRUD as videos).
-  // ONE shared library: the `drillLibrary` collection is read and written by
-  // this app AND the standalone Drill Library site — a drill made in either
-  // shows up in both. The shared document shape lives in src/lib/drillDoc.js.
-  // `createdByUid` is stamped on create: the drillLibrary rules require it.
-  const drillsRaw = useCollection(noData ? null : ("drillLibrary"), orderBy("createdAt", "desc"));
-  const drills = useMemo(() => drillsRaw.map(normalizeDrillDoc), [drillsRaw]);
-  const addDrill = (data) =>
-    addDoc(collection(db, "drillLibrary"), {
-      ...data,
-      createdAt: serverTimestamp(),
-      createdByUid: user.uid,
-      createdByName: user.name,
-    });
-  const updateDrill = (id, data) => updateDoc(doc(db, "drillLibrary", id), { ...data, updatedAt: serverTimestamp() });
-  const deleteDrill = (id) => deleteDoc(doc(db, "drillLibrary", id));
-
-  // Practices — saved sessions assembled from drills (mirrors teamWorkouts).
-  const practices = useCollection(noData ? null : ("practices"), where("teamId", "==", activeTeamId), orderBy("createdAt", "desc"));
-  // Accepts a plain name (string) or a full template object (blank / starter / copy).
-  const addPractice = (input) => {
-    const base = typeof input === "string" ? { name: input } : (input || {});
-    return addDoc(collection(db, "practices"), {
-      desc: "", cat: "", blocks: [], published: false, publishSet: true,
-      createdByName: user.name, createdByUid: user.uid, createdAt: serverTimestamp(),
-      ...base,
-      teamId: activeTeamId,
-      name: (base.name || "").trim(),
-    });
-  };
-  const updatePractice = (id, data) => {
-    const before = practices.find((p) => p.id === id);
-    const flipped = before && "published" in data && !!data.published !== planPublished(before);
-    return updateDoc(doc(db, "practices", id), flipped ? { ...data, publishSet: true } : data);
-  };
-  const deletePractice = (id) => deleteDoc(doc(db, "practices", id));
-
-  // Programs — ordered sequences of practices (dates assigned at assign-time).
-  const programs = useCollection(noData ? null : ("programs"), where("teamId", "==", activeTeamId), orderBy("createdAt", "desc"));
-  // Accepts a plain name (string) or a full object (copy / shared curriculum).
-  const addProgram = (input) => {
-    const base = typeof input === "string" ? { name: input } : (input || {});
-    return addDoc(collection(db, "programs"), {
-      teamId: activeTeamId, name: (base.name || "").trim(), desc: base.desc || "", days: base.days || [],
-      published: !!base.published, shared: !!base.shared,
-      createdByUid: user.uid, createdByName: user.name, createdAt: serverTimestamp(),
-    });
-  };
-  // "Published to players" on a program publishes (or hides) the practice
-  // plans inside it — players never see the program itself, only its plans
-  // on the calendar.
-  const updateProgram = async (id, data) => {
-    const before = programs.find((p) => p.id === id);
-    await updateDoc(doc(db, "programs", id), data);
-    if (before && "published" in data && !!data.published !== !!before.published) {
-      const ids = [...new Set((data.days || before.days || []).map((d) => d.practiceId).filter(Boolean))]
-        .filter((pid) => practices.some((p) => p.id === pid && planPublished(p) !== !!data.published));
-      await Promise.all(ids.map((pid) => updateDoc(doc(db, "practices", pid), { published: !!data.published, publishSet: true })));
-    }
-  };
-  // Shared curriculum: programs another team's coach marked "shared". Read
-  // only here — a coach copies one to their own team to use it.
-  const sharedRaw = useCollection(noData || !isCoach ? null : ("programs"), where("shared", "==", true));
-  const sharedPrograms = sharedRaw.filter((p) => p.teamId !== activeTeamId);
-  // Copy a program (your own, or another team's shared one). Its practice
-  // plans come along as new drafts on this team, so the copy is complete.
-  const copyProgram = async (program) => {
-    const foreign = program.teamId !== activeTeamId;
-    let days = program.days || [];
-    if (foreign) {
-      const map = {};
-      for (const pid of [...new Set(days.map((d) => d.practiceId).filter(Boolean))]) {
-        const snap = await getDoc(doc(db, "practices", pid)).catch(() => null);
-        if (!snap?.exists()) continue;
-        const src = snap.data();
-        const ref = await addPractice({ name: src.name || "Practice", desc: src.desc || "", cat: src.cat || "", blocks: src.blocks || [], ...(src.targetMin ? { targetMin: src.targetMin } : {}) });
-        map[pid] = ref.id;
-      }
-      days = days.map((d) => ({ ...d, practiceId: map[d.practiceId] || "" }));
-    }
-    return addProgram({ name: foreign ? program.name : `${program.name} (copy)`, desc: program.desc || "", days, published: false, shared: false });
-  };
-  const deleteProgram = (id) => deleteDoc(doc(db, "programs", id));
-
-  // Game-day starting line-ups — coach assembles players onto a pitch and
-  // saves the "field" under a custom name (mirrors practices CRUD).
-  const lineups = useCollection(noData ? null : ("lineups"), where("teamId", "==", activeTeamId), orderBy("createdAt", "desc"));
-  const addLineup = (data) =>
-    addDoc(collection(db, "lineups"), {
-      teamId: activeTeamId,
-      name: (data?.name || "").trim(), formation: data?.formation || "", slots: data?.slots || [],
-      createdByName: user.name, createdAt: serverTimestamp(),
-    });
-  const updateLineup = (id, data) => updateDoc(doc(db, "lineups", id), data);
-  const deleteLineup = (id) => deleteDoc(doc(db, "lineups", id));
+  // Drills, practice plans, programs and line-ups: see data/useCoachPlans.js.
+  const { drills, addDrill, updateDrill, deleteDrill, practices, addPractice, updatePractice, deletePractice, programs, addProgram, updateProgram, sharedPrograms, loadPlans, copyProgram, deleteProgram, lineups, addLineup, updateLineup, deleteLineup } = useCoachPlans({ user, activeTeamId, noData, isCoach });
 
   // Coach-authored exercises — mixed into the public Exercise Library, same
   // shape so they slot under the same equipment/muscle tags.
@@ -678,38 +586,8 @@ export default function TeamHubRolesApp() {
     return { added: fresh.length, skipped: liftSeedDocs().length - fresh.length };
   };
 
-  const recipeDocs = useCollection(noData ? null : ("recipes"), orderBy("createdAt", "desc"));
-  const recipes = recipeDocs; // already shaped {id, name, cat, cal, p, c, f, prep, createdAt}
-  const addRecipe = (data) =>
-    addDoc(collection(db, "recipes"), { ...data, createdAt: serverTimestamp() });
-  const updateRecipe = (id, data) => updateDoc(doc(db, "recipes", id), data);
-  const deleteRecipe = (id) => deleteDoc(doc(db, "recipes", id));
-  const importRecipes = async (rows) => {
-    const batch = writeBatch(db);
-    rows.forEach((r) => batch.set(doc(collection(db, "recipes")), { ...r, createdAt: serverTimestamp() }));
-    await batch.commit();
-  };
-
-  const categoryDocs = useCollection(noData ? null : ("categories"), orderBy("name"));
-  const categories = useMemo(() => categoryDocs.map((c) => c.name).filter(Boolean), [categoryDocs]);
-  const addCategory = (name) =>
-    addDoc(collection(db, "categories"), { name: name.trim() });
-  // One-tap starter recipes — 20 whole-food recipes per meal category, filed by
-  // food-type sub-category. De-dupes by name+category so it's safe to re-run and
-  // never overwrites recipes you've already added.
-  const seedRecipes = async () => {
-    const { recipeSeedDocs } = await import("./data/recipeSeed");
-    const key = (r) => `${(r.name || "").toLowerCase().trim()}|${(r.cat || "").toLowerCase().trim()}`;
-    const have = new Set(recipes.map(key));
-    const all = recipeSeedDocs();
-    const fresh = all.filter((r) => !have.has(key(r)));
-    if (fresh.length) {
-      const batch = writeBatch(db);
-      fresh.forEach((r) => batch.set(doc(collection(db, "recipes")), { ...r, createdAt: serverTimestamp() }));
-      await batch.commit();
-    }
-    return { added: fresh.length, skipped: all.length - fresh.length };
-  };
+  // Recipes and categories: see data/useRecipes.js.
+  const { recipes, addRecipe, updateRecipe, deleteRecipe, importRecipes, categories, addCategory, seedRecipes } = useRecipes({ noData });
 
   // Wellness — guide §4 + §8 (one doc per player per day, ID = `${uid}_${date}`).
   // The three numbers share ONE direction: 1 = worst, 5 = ready to go
@@ -1559,7 +1437,7 @@ export default function TeamHubRolesApp() {
             trainView ? (
               <div>
                 <div className="px-5 pt-4 pb-1"><button onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); }} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Train</button></div>
-                {trainView === "gym" && <GymPage user={effUser} myWorkouts={myWorkouts} addMyWorkout={addMyWorkout} updateMyWorkout={updateMyWorkout} deleteMyWorkout={deleteMyWorkout} teamWorkouts={teamWorkouts} addTeamWorkout={addTeamWorkout} updateTeamWorkout={updateTeamWorkout} deleteTeamWorkout={deleteTeamWorkout} customExercises={customExercises} addCustomExercise={addCustomExercise} updateCustomExercise={updateCustomExercise} deleteCustomExercise={deleteCustomExercise} seedLifts={seedLifts} seedTeamWorkouts={seedTeamWorkouts} />}
+                {trainView === "gym" && <GymPage user={effUser} players={allUsers.filter((u) => u.role === "player").map((u) => ({ id: u.id || u.uid, name: u.name || u.email || "Player" }))} myWorkouts={myWorkouts} addMyWorkout={addMyWorkout} updateMyWorkout={updateMyWorkout} deleteMyWorkout={deleteMyWorkout} teamWorkouts={teamWorkouts} addTeamWorkout={addTeamWorkout} updateTeamWorkout={updateTeamWorkout} deleteTeamWorkout={deleteTeamWorkout} customExercises={customExercises} addCustomExercise={addCustomExercise} updateCustomExercise={updateCustomExercise} deleteCustomExercise={deleteCustomExercise} seedLifts={seedLifts} seedTeamWorkouts={seedTeamWorkouts} />}
                 {trainView === "nutrition" && <NutritionPage user={effUser} recipes={recipes} addRecipe={addRecipe} updateRecipe={updateRecipe} deleteRecipe={deleteRecipe} importRecipes={importRecipes} seedRecipes={seedRecipes} categories={categories} addCategory={addCategory} logged={logged} addLog={addLog} updateLog={updateLog} deleteLog={deleteLog} waterCups={waterCups} setWaterCups={setWaterCups} myNutritionGoal={myNutritionGoal} myNutritionTotals={myNutritionTotals} saveMyNutritionGoal={saveMyNutritionGoal} clearMyNutritionGoal={clearMyNutritionGoal} savedFoods={savedFoods} addSavedFood={addSavedFood} deleteSavedFood={deleteSavedFood} />}
                 {trainView === "library" && <LibraryPage key={libraryFocus?.at || 0} focus={libraryFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} items={libraryItems} activeTeamId={activeTeamId} addItem={addLibraryItem} updateItem={updateLibraryItem} deleteItem={deleteLibraryItem} />}
                 {trainView === "videos" && <VideosPage key={videoFocus?.at || 0} focus={videoFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} videos={videos} addVideo={addVideo} updateVideo={updateVideo} deleteVideo={deleteVideo} importVideos={importVideos} videoFolders={videoFolderDocs} addVideoFolder={addVideoFolder} renameVideoFolder={renameVideoFolder} deleteVideoFolder={deleteVideoFolder} />}
@@ -1576,7 +1454,7 @@ export default function TeamHubRolesApp() {
               key={statsFocus?.at || 0}
               initialView={statsFocus ? "stats" : null}
               liveGameCount={liveGames.length}
-              practiceProps={{ user: { ...effUser, isOrgAdmin: user.role === "orgAdmin" }, drills, addDrill, updateDrill, deleteDrill, practices, addPractice, updatePractice, deletePractice, programs, sharedPrograms, copyProgram, addProgram, updateProgram, deleteProgram, importEvents, events }}
+              practiceProps={{ user: { ...effUser, isOrgAdmin: user.role === "orgAdmin" }, drills, addDrill, updateDrill, deleteDrill, practices, addPractice, updatePractice, deletePractice, programs, sharedPrograms, copyProgram, loadPlans, addProgram, updateProgram, deleteProgram, importEvents, events }}
               gameDayProps={{ user: effUser, lineups, addLineup, updateLineup, deleteLineup, allUsers, invites, chatGroups, postLineupImage, lineupLogo: lineupLogo?.url || "", setLineupLogo, teamShortName: getTeamShortName(activeTeamId), activeTeamId, positionsByUid }}
               gameStatsProps={{ user: effUser, startGameId: statsFocus?.gameId || null, activeTeamId, allUsers, lineups, positionsByUid, isCoach, canRecord: isCoach || isStatKeeper, statKeepers, setStatKeepers, onSendReport: postGameReport }}
               rosterProps={{ user: effUser, isOrgAdmin: user.role === "orgAdmin", setUserRoleAndTeams, removeUser, invites, addInvite, removeInvite, addInvitesBatch, setInviteRole, inviteLinks, addInviteLink, removeInviteLink, allUsers, requestProfileUpdate, activeTeamId, positionsByUid, setPlayerPosition }}

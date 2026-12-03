@@ -4,7 +4,7 @@
 // no LLM, no backend. A section is left out when there is no data for it —
 // nothing is ever guessed. Team-first: players are only ever named for
 // something they did well; what to improve is framed for the team.
-import { score, playerLines, teamTotals, minuteOf, possessionTotals } from "./gameStats.js";
+import { score, playerLines, teamTotals, minuteOf, possessionTotals, gameResult, pensText } from "./gameStats.js";
 import { passTactics } from "./formations.js";
 import { shotZones, shotSources, passCompletion, passNetwork, turnoverDamage, regainValue, possessionByHalf, subImpact, chains, scoreStates, PERIODS, byClock } from "./gameAnalytics.js";
 
@@ -28,7 +28,8 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
   const opp = game.opponent || "the opponent";
 
   // 1. Result
-  const res = sc.us > sc.them ? "Win" : sc.us < sc.them ? "Loss" : "Draw";
+  const rl = gameResult(sc, game);
+  const res = rl === "D" ? "Draw" : `${rl === "W" ? "Win" : "Loss"}${sc.us === sc.them ? ` on penalties (${pensText(game)})` : ""}`;
   add("Result", [`${game.homeAway === "away" ? `${opp} ${sc.them}–${sc.us} Brophy` : `Brophy ${sc.us}–${sc.them} ${opp}`} · ${res}${game.date ? ` (${game.date})` : ""}.`]);
   const ordered = byClock(ev);
   const states = scoreStates([game], { [game.id]: ev }, now);

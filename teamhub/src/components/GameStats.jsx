@@ -892,7 +892,7 @@ function GameReportSheet({ game, events, playerById, highlightUid, isCoach = fal
             </div>
             <div className="text-right">
               <div className="text-4xl font-black tabular-nums">{sc.us}–{sc.them}</div>
-              <div className="text-xs font-black tracking-wider" style={{ color: RED }}>{game.status === "final" ? ({ W: "WIN", L: "LOSS", D: "DRAW" })[resultLetter(sc)] : "IN PROGRESS"}</div>
+              <div className="text-xs font-black tracking-wider" style={{ color: RED }}>{game.status === "final" ? ({ W: "WIN", L: "LOSS", D: "DRAW" })[resultLetter(sc, game)] : "IN PROGRESS"}</div>
             </div>
           </div>
 
@@ -1002,7 +1002,7 @@ async function renderReportCard(game, events, playerById) {
   x.font = font(800, 40); x.fillText("BROPHY", W / 2 - 240, 250); x.fillText(abbr(game.opponent) === "OPP" ? "OPPONENT" : String(game.opponent).toUpperCase().slice(0, 14), W / 2 + 240, 250);
   x.font = font(900, 170); x.fillText(String(sc.us), W / 2 - 240, 410); x.fillText(String(sc.them), W / 2 + 240, 410);
   x.font = font(800, 60); x.fillText("–", W / 2, 380);
-  const res = game.status === "final" ? ({ W: "WIN", L: "LOSS", D: "DRAW" })[resultLetter(sc)] : "IN PROGRESS";
+  const res = game.status === "final" ? ({ W: "WIN", L: "LOSS", D: "DRAW" })[resultLetter(sc, game)] : "IN PROGRESS";
   x.font = font(900, 34); const rw = x.measureText(res).width + 60;
   x.fillStyle = "#fff"; x.beginPath(); x.roundRect?.(W / 2 - rw / 2, 418, rw, 52, 26); x.fill();
   x.fillStyle = RED; x.fillText(res, W / 2, 456);
@@ -1717,7 +1717,7 @@ function PlayerProfile({ uid, games, eventsByGame, playerById, onOpenGame, isMe 
         <h4 className="font-bold text-sm text-slate-900 mb-1">Game by game</h4>
         <ul className="divide-y divide-slate-100">
           {pr.log.map(({ game: g, line: l, pm, score: sc, started }) => {
-            const res = g.status !== "final" ? "LIVE" : resultLetter(sc);
+            const res = g.status !== "final" ? "LIVE" : resultLetter(sc, g);
             return (
               <li key={g.id}>
                 <button onClick={onOpenGame ? () => onOpenGame(g.id) : undefined} className="w-full flex items-center gap-2 py-2 text-left">
@@ -1920,7 +1920,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
             <ul className="space-y-2">
               {games.map((g) => {
                 const s = score(eventsByGame[g.id] || []);
-                const result = g.status !== "final" ? "LIVE" : s.us > s.them ? "W" : s.us < s.them ? "L" : "D";
+                const result = g.status !== "final" ? "LIVE" : resultLetter(s, g);
                 return (
                   <li key={g.id}>
                     <button onClick={() => (g.status === "live" && canRecord && trackerStatus(g.tracker, user.uid, nowMs()) !== "other" ? (setOpenId(g.id), setTracking(g.id)) : setOpenId(g.id))} className="w-full bg-white rounded-2xl border border-slate-100 shadow-sm px-4 py-3 flex items-center gap-3 text-left">
@@ -2043,7 +2043,7 @@ export function LatestGameCard({ user, activeTeamId, allUsers = [], positionsByU
   const sc = score(events);
   const me = playerLines(game, events)[user.uid];
   const mine = me ? [me.goal && `${me.goal} goal${me.goal > 1 ? "s" : ""}`, me.assist && `${me.assist} assist${me.assist > 1 ? "s" : ""}`, me.shots && `${me.shots} shot${me.shots > 1 ? "s" : ""}`, me.save && `${me.save} save${me.save > 1 ? "s" : ""}`, me.minutes && `${me.minutes} min`].filter(Boolean).join(" · ") : "";
-  const res = resultLetter(sc);
+  const res = resultLetter(sc, game);
   return (
     <div className="px-5 pt-4 -mb-1">
       {keeperButton}

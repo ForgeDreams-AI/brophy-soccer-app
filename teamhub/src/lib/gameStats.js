@@ -41,6 +41,13 @@ export function shootoutScore(game) {
   if (!Array.isArray(kicks) || !kicks.length) return null;
   return { us: kicks.filter((k) => k.s === "us" && k.ok).length, them: kicks.filter((k) => k.s === "them" && k.ok).length, kicks: kicks.length };
 }
+// W / L / D for a game. Level after overtime with a shootout played: the
+// shootout decides it (the score itself stays level, e.g. 1–1, PK 4–3).
+export function gameResult(s, game) {
+  if (s.us !== s.them) return s.us > s.them ? "W" : "L";
+  const p = shootoutScore(game);
+  return p && p.us !== p.them ? (p.us > p.them ? "W" : "L") : "D";
+}
 export const pensText = (game) => { const p = shootoutScore(game); return p ? `PK ${p.us}–${p.them}` : ""; };
 // Opponent shots that have a spot, in the shot-map shape (goal / on / off).
 export const oppShotMarks = (events) => events
@@ -254,7 +261,7 @@ export function record(games, eventsByGame) {
   for (const g of games) {
     if (g.status !== "final") continue;
     const s = score(eventsByGame[g.id] || []);
-    if (s.us > s.them) r.w += 1; else if (s.us < s.them) r.l += 1; else r.d += 1;
+    r[gameResult(s, g).toLowerCase()] += 1;
   }
   return r;
 }

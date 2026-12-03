@@ -274,3 +274,16 @@ describe("goal types, own goals, shootouts, opponent shot spots", () => {
     expect(texts[2]).toBe("Goal for Opp (from a corner)");
   });
 });
+
+describe("shootout decides a level game", () => {
+  it("W / L / D with and without a shootout", async () => {
+    const { gameResult, record: rec } = await import("./gameStats");
+    const won = { id: "a", status: "final", shootout: { kicks: [{ s: "us", ok: true }, { s: "them", ok: false }] } };
+    const lost = { id: "b", status: "final", shootout: { kicks: [{ s: "us", ok: false }, { s: "them", ok: true }] } };
+    expect(gameResult({ us: 1, them: 1 }, won)).toBe("W");
+    expect(gameResult({ us: 1, them: 1 }, lost)).toBe("L");
+    expect(gameResult({ us: 1, them: 1 }, { id: "c" })).toBe("D");
+    expect(gameResult({ us: 2, them: 1 }, lost)).toBe("W");
+    expect(rec([won, lost, { id: "c", status: "final" }], {})).toEqual({ w: 1, d: 1, l: 1 });
+  });
+});

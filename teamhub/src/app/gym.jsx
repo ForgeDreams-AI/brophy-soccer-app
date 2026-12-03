@@ -1,7 +1,7 @@
 // Split out of TeamHubRoles.jsx (F81). Area: gym.
 // Every top-level declaration here is exported for the other app modules.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Copy, Download, Dumbbell, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Copy, Download, Dumbbell, ImagePlus, Pencil, Plus, Trash2, Users, X } from "lucide-react";
 import { storage } from "../firebase";
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { isLoading } from "../hooks/useCollection";
@@ -11,7 +11,7 @@ import { toast } from "../lib/toast";
 import { SUPERSET_LABELS, WORKOUT_TEMPLATES, buildTemplateWorkout, groupBySuperset, newEntry } from "../lib/lifting";
 import { AREA_ORDER } from "../data/workoutSeed";
 import { LoadingNote, PrescriptionLine, useMaxes } from "./home";
-import { LiftHistorySheet, LogWorkoutSheet } from "./liftlog";
+import { LiftHistorySheet, LogWorkoutSheet, TeamLiftLogsSheet } from "./liftlog";
 import { AutoGrowTextarea, COLORS, PhotoCarousel, ReadOnlyHint, downscaleToBlob, reportError } from "./shared";
 
 
@@ -730,12 +730,13 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
   );
 };
 
-export const GymPage = ({ user, myWorkouts, addMyWorkout, updateMyWorkout, deleteMyWorkout, teamWorkouts, addTeamWorkout, updateTeamWorkout, deleteTeamWorkout, customExercises = [], addCustomExercise, updateCustomExercise, deleteCustomExercise, seedLifts, seedTeamWorkouts }) => {
+export const GymPage = ({ user, myWorkouts, addMyWorkout, updateMyWorkout, deleteMyWorkout, teamWorkouts, addTeamWorkout, updateTeamWorkout, deleteTeamWorkout, customExercises = [], addCustomExercise, updateCustomExercise, deleteCustomExercise, seedLifts, seedTeamWorkouts, players = [] }) => {
   const isAdmin = user.role === "admin";
   const [view, setView] = useState("library");
   const lib = useExerciseLib();
   const { maxes, openMaxes } = useMaxes();
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [teamLogsOpen, setTeamLogsOpen] = useState(false);
 
   // Coach-authored exercises sit at the front of the library, tagged custom so
   // they render their own photos + get edit/delete. They still group by the
@@ -767,7 +768,13 @@ export const GymPage = ({ user, myWorkouts, addMyWorkout, updateMyWorkout, delet
         <button type="button" onClick={() => setHistoryOpen(true)} className="mt-2 w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-2">
           <ClipboardList className="w-4 h-4" style={{ color: COLORS.primary }} /> My lift log & records
         </button>
+        {user.role === "admin" && (
+          <button type="button" onClick={() => setTeamLogsOpen(true)} className="mt-2 w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-2">
+            <Users className="w-4 h-4" style={{ color: COLORS.primary }} /> Players' lift logs
+          </button>
+        )}
         {historyOpen && <LiftHistorySheet onClose={() => setHistoryOpen(false)} />}
+        {teamLogsOpen && <TeamLiftLogsSheet players={players} onClose={() => setTeamLogsOpen(false)} />}
       </div>
 
       {view === "library" && <ExerciseLibrary items={mergedLib.items} loading={mergedLib.loading} err={mergedLib.err} myWorkouts={myWorkouts} addMyWorkout={addMyWorkout} updateMyWorkout={updateMyWorkout} canEdit={isAdmin} uid={user.uid} addCustomExercise={addCustomExercise} updateCustomExercise={updateCustomExercise} deleteCustomExercise={deleteCustomExercise} seedLifts={seedLifts} />}

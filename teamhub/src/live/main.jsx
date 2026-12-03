@@ -150,7 +150,8 @@ const shareResult = async (text) => {
 // Final whistle: the result, who scored, and a share button.
 function Recap({ game }) {
   const us = game.score?.us ?? 0; const them = game.score?.them ?? 0;
-  const word = us > them ? "Brophy win" : us < them ? "Final" : "Draw";
+  const pk = game.pens && us === them && game.pens.us !== game.pens.them ? (game.pens.us > game.pens.them ? 1 : -1) : 0;
+  const word = us > them ? "Brophy win" : us < them ? "Final" : pk > 0 ? "Brophy win on penalties" : pk < 0 ? "Final" : "Draw";
   const goals = recapGoals(game.feed, game.opponent);
   const line = `Final: Brophy ${us}–${them} ${game.opponent}${game.pens ? ` (${game.pens.us}–${game.pens.them} on penalties)` : ""}`;
   return (
@@ -197,7 +198,8 @@ function Season() {
         {list.length === 0 ? <p className="text-sm text-slate-400">Results show up here after the first game.</p> : (
           <ul className="space-y-2">
             {list.map((g) => {
-              const r = g.status === "live" ? "LIVE" : g.us > g.them ? "W" : g.us < g.them ? "L" : "D";
+              const pk = g.pens && g.us === g.them ? g.pens.us - g.pens.them : 0;
+              const r = g.status === "live" ? "LIVE" : g.us > g.them || pk > 0 ? "W" : g.us < g.them || pk < 0 ? "L" : "D";
               return (
                 <li key={g.shareId}>
                   <button onClick={() => setPick(g.shareId)} className="w-full bg-slate-800 rounded-2xl p-3 flex items-center gap-3 text-left active:bg-slate-700">

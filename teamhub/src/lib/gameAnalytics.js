@@ -1,7 +1,7 @@
 // ─── Game analytics (derived only) ─────────────────────────────────────────
 // Deeper numbers worked out from the same game + event docs the tracker
 // already records. Nothing here needs a new tap.
-import { score, onFieldSpells, clockMs, minutesPlayed, NON_PLAY, teamTotals, playerLines, plusMinus } from "./gameStats";
+import { score, onFieldSpells, clockMs, minutesPlayed, NON_PLAY, teamTotals, playerLines, plusMinus, gameResult } from "./gameStats";
 import { passTactics } from "./formations";
 
 const MIN = 60000;
@@ -14,7 +14,7 @@ const byGame = (events) => {
   for (const e of events) { const k = e.gameId || "_"; if (!m.has(k)) m.set(k, []); m.get(k).push(e); }
   return [...m.values()];
 };
-const resultOf = (s) => (s.us > s.them ? "W" : s.us < s.them ? "L" : "D");
+const resultOf = gameResult;
 
 // ── Shots ──────────────────────────────────────────────────────────────────
 // Shot spots are 0..1 inside the attacking half (goal at the top, see
@@ -198,7 +198,7 @@ export function firstGoalImpact(games, eventsByGame) {
   for (const g of finals(games)) {
     const ev = byClock(eventsByGame[g.id] || []);
     const first = ev.find((e) => e.type === "goal" || e.type === "opp_goal");
-    const r = resultOf(score(ev)).toLowerCase();
+    const r = resultOf(score(ev), g).toLowerCase();
     if (!first) { out.goalless += 1; continue; }
     out[first.type === "goal" ? "scoredFirst" : "concededFirst"][r] += 1;
   }
@@ -263,7 +263,7 @@ export function pairPlusMinus(games, eventsByGame, playerIds, minMinutes = 30, n
 export function startRecords(games, eventsByGame, playerIds) {
   const out = Object.fromEntries(playerIds.map((u) => [u, { starts: { w: 0, d: 0, l: 0 }, without: { w: 0, d: 0, l: 0 } }]));
   for (const g of finals(games)) {
-    const r = resultOf(score(eventsByGame[g.id] || [])).toLowerCase();
+    const r = resultOf(score(eventsByGame[g.id] || []), g).toLowerCase();
     for (const u of playerIds) out[u][(g.starters || []).includes(u) ? "starts" : "without"][r] += 1;
   }
   for (const v of Object.values(out)) {
@@ -323,7 +323,7 @@ export function teamSeason(games, eventsByGame, keeperIds = []) {
   const discipline = {};
   for (const g of fin) {
     const ev = eventsByGame[g.id] || [];
-    const s = score(ev); const r = resultOf(s).toLowerCase();
+    const s = score(ev); const r = resultOf(s, g).toLowerCase();
     for (const b of [all, g.homeAway === "away" ? away : home]) { b[r] += 1; b.gf += s.us; b.ga += s.them; b.games += 1; }
     const key = String(g.opponent || "Opponent").trim();
     const o = (opponents[key] = opponents[key] || split()); o[r] += 1; o.gf += s.us; o.ga += s.them; o.games += 1;
@@ -346,7 +346,7 @@ export function teamSeason(games, eventsByGame, keeperIds = []) {
   for (const k of Object.values(keepers)) k.savePct = pct(k.saves, k.saves + k.conceded);
   const per = (n) => (all.games ? Math.round((n / all.games) * 10) / 10 : null);
   return {
-    form: fin.slice(-5).map((g) => ({ id: g.id, opponent: g.opponent, r: resultOf(score(eventsByGame[g.id] || [])) })),
+    form: fin.slice(-5).map((g) => ({ id: g.id, opponent: g.opponent, r: resultOf(score(eventsByGame[g.id] || []), g) })),
     all, home, away,
     gfPerGame: per(all.gf), gaPerGame: per(all.ga), cleanSheets,
     opponents: Object.entries(opponents).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.games - a.games || a.name.localeCompare(b.name)),
@@ -398,7 +398,7 @@ export function gameTrends(games, eventsByGame, now = Date.now()) {
     const s = score(ev);
     const tac = passTactics(g, ev);
     return {
-      id: g.id, opponent: g.opponent || "Opponent", date: g.date, r: resultOf(s), gf: s.us, ga: s.them,
+      id: g.id, opponent: g.opponent || "Opponent", date: g.date, r: resultOf(s, g), gf: s.us, ga: s.them,
       shots: t.shots, oppShots: t.oppShots, onTargetPct: pct(t.shotsOn, t.shots), possession: t.possession ?? null,
       passPct: passCompletion(ev).all, forwardPct: tac && tac.total >= 5 ? tac.forwardPct : null,
     };

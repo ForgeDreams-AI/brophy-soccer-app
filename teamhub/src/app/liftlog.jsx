@@ -115,15 +115,34 @@ export function LogWorkoutSheet({ workout, onClose }) {
   );
 }
 
-export function LiftHistorySheet({ onClose }) {
-  const uid = auth.currentUser?.uid;
+// Coach: pick a player, then see their lift log and records (read only).
+export function TeamLiftLogsSheet({ players = [], onClose }) {
+  const [who, setWho] = useState(null);
+  if (who) return <LiftHistorySheet uid={who.id} name={who.name || "Player"} onClose={() => setWho(null)} />;
+  const list = [...players].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  return (
+    <Shell title="Players' lift logs" onClose={onClose}>
+      {list.length === 0 ? <p className="text-sm text-slate-500 py-6 text-center">No players have joined this team yet.</p> : (
+        <ul className="divide-y divide-slate-100">
+          {list.map((p) => <li key={p.id}><button onClick={() => setWho(p)} className="w-full text-left py-3 text-sm font-semibold text-slate-900">{p.name || p.email || "Player"}</button></li>)}
+        </ul>
+      )}
+    </Shell>
+  );
+}
+
+// With no uid: the signed-in player's own log. With a uid: a coach reading
+// that player's log (no deleting).
+export function LiftHistorySheet({ onClose, uid: forUid = "", name = "" }) {
+  const uid = forUid || auth.currentUser?.uid;
+  const own = !forUid;
   const logs = useCollection(uid ? `users/${uid}/liftLogs` : null, orderBy("createdAt", "desc"), limit(60));
   const prs = useMemo(() => personalRecords(logs.filter((l) => (l.entries || []).some((e) => e.sets.some((s) => s.weight > 0)))), [logs]);
   const del = (l) => { if (confirm("Delete this log?")) deleteDoc(doc(db, "users", uid, "liftLogs", l.id)).catch((e) => toast("Couldn't delete — " + (e?.message || ""))); };
   return (
-    <Shell title="My lift log" onClose={onClose}>
+    <Shell title={own ? "My lift log" : `${name} · lift log`} onClose={onClose}>
       {logs.length === 0 ? (
-        <p className="text-sm text-slate-500 py-6 text-center">Nothing logged yet. Open a workout and tap “Log this workout”.</p>
+        <p className="text-sm text-slate-500 py-6 text-center">{own ? "Nothing logged yet. Open a workout and tap “Log this workout”." : "Nothing logged yet."}</p>
       ) : (
         <>
           {prs.length > 0 && (
@@ -136,7 +155,7 @@ export function LiftHistorySheet({ onClose }) {
           <ul className="space-y-2">
             {logs.map((l) => (
               <li key={l.id} className="rounded-2xl border border-slate-100 p-3">
-                <div className="flex items-center gap-2 mb-1"><span className="flex-1 font-semibold text-sm text-slate-900 truncate">{l.workoutName}</span><span className="text-[11px] text-slate-500">{l.date}</span><button onClick={() => del(l)} aria-label="Delete log" className="text-slate-300"><Trash2 className="w-4 h-4" /></button></div>
+                <div className="flex items-center gap-2 mb-1"><span className="flex-1 font-semibold text-sm text-slate-900 truncate">{l.workoutName}</span><span className="text-[11px] text-slate-500">{l.date}</span>{own && <button onClick={() => del(l)} aria-label="Delete log" className="text-slate-300"><Trash2 className="w-4 h-4" /></button>}</div>
                 <ul className="space-y-0.5">{(l.entries || []).map((e, i) => <li key={i} className="text-[12px] text-slate-600"><b className="text-slate-800">{e.name}</b> — {e.sets.map((s) => (s.weight ? `${s.weight}×${s.reps}` : `${s.reps}`)).join(", ")}</li>)}</ul>
               </li>
             ))}

@@ -1000,7 +1000,51 @@ export const ProgramDetail = ({ program, practices, canEdit, onSave, onDelete, o
   );
 };
 
-export const ProgramsView = ({ programs, otherTeams = [], practices, canEdit, add, update, del, onAssign, onCopy, user, startCreating = false }) => {
+// Read-only look at another team's shared program before copying it: each
+// day, its practice plan and the drills in it.
+const SharedProgramPreview = ({ program, loadPlans, onCopy, onBack }) => {
+  const [plans, setPlans] = useState(null);
+  useEffect(() => {
+    let live = true;
+    Promise.resolve(loadPlans?.((program.days || []).map((d) => d.practiceId)) || []).then((p) => live && setPlans(p), () => live && setPlans([]));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [program.id]);
+  const days = program.days || [];
+  return (
+    <div className="px-5 pb-4 space-y-4">
+      <button onClick={onBack} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Back</button>
+      <div>
+        <h2 className="text-xl font-bold text-slate-900">{program.name || "Untitled program"}</h2>
+        <p className="text-[11px] text-slate-500 mt-0.5">Shared by {program.createdByName || "a coach"} · {program.fromTeam}</p>
+        {program.desc && <p className="text-sm text-slate-600 mt-1">{program.desc}</p>}
+      </div>
+      <button onClick={onCopy} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: COLORS.primary }}><Copy className="w-3.5 h-3.5" /> Copy to my team</button>
+      {days.length === 0 ? <p className="text-sm text-slate-400 italic text-center py-6">No days in this program yet.</p> : (
+        <ul className="space-y-2">
+          {days.map((day, i) => {
+            const p = (plans || []).find((x) => x.id === day.practiceId);
+            return (
+              <li key={i} className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex-shrink-0 w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center text-white" style={{ backgroundColor: COLORS.primary }}>{i + 1}</span>
+                  <span className="flex-1 min-w-0 text-sm font-semibold text-slate-900 truncate">{day.label || `Day ${i + 1}`}</span>
+                </div>
+                <div className="mt-2 pl-[34px]">
+                  <div className="text-[11px] text-slate-600 flex items-center gap-1.5"><Layers className="w-3 h-3" style={{ color: COLORS.accent }} /> {p ? p.name || "Practice" : plans === null && day.practiceId ? "Loading…" : "Rest / unassigned"}</div>
+                  {p && (p.blocks || []).length > 0 && <ul className="mt-1 space-y-0.5">{p.blocks.map((b, j) => <li key={j} className="text-[11px] text-slate-500">{j + 1}. {b.name}{b.dur ? ` · ${b.dur}` : ""}</li>)}</ul>}
+                  {day.note && <div className="text-[11px] text-slate-500 mt-1">{day.note}</div>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+};
+
+export const ProgramsView = ({ programs, otherTeams = [], loadPlans, practices, canEdit, add, update, del, onAssign, onCopy, user, startCreating = false }) => {
   const [openId, setOpenId] = useState(null);
   const [creating, setCreating] = useState(startCreating);
   const [newName, setNewName] = useState("");
@@ -1009,6 +1053,9 @@ export const ProgramsView = ({ programs, otherTeams = [], practices, canEdit, ad
   // coaches shared (those are copy-only: "Copy to my team").
   const foreign = canEdit ? otherTeams.map((p) => ({ ...p, fromTeam: getTeam(p.teamId).shortName })) : [];
   const sharedPrograms = [...programs.filter((p) => p.shared), ...foreign];
+  const [previewId, setPreviewId] = useState(null);
+  const preview = foreign.find((p) => p.id === previewId);
+  if (preview) return <SharedProgramPreview key={preview.id} program={preview} loadPlans={loadPlans} onCopy={() => onCopy?.(preview)} onBack={() => setPreviewId(null)} />;
   const myPrograms = programs.filter((p) => !p.shared);
   if (open) return <ProgramDetail key={open.id} program={open} practices={practices} canEdit={canEdit} onSave={(d) => update(open.id, d)} onDelete={async () => { await del(open.id); setOpenId(null); }} onBack={() => setOpenId(null)} onAssign={onAssign} user={user} />;
   const create = async () => {
@@ -1044,7 +1091,7 @@ export const ProgramsView = ({ programs, otherTeams = [], practices, canEdit, ad
           {sharedPrograms.length > 0 && (
             <div>
               <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">Shared curriculum</h4>
-              <ul className="space-y-2">{sharedPrograms.map((p) => <li key={p.id}><ProgramCard program={p} onOpen={() => (p.fromTeam ? onCopy?.(p) : setOpenId(p.id))} onCopy={canEdit ? () => onCopy?.(p) : undefined} /></li>)}</ul>
+              <ul className="space-y-2">{sharedPrograms.map((p) => <li key={p.id}><ProgramCard program={p} onOpen={() => (p.fromTeam ? setPreviewId(p.id) : setOpenId(p.id))} onCopy={canEdit ? () => onCopy?.(p) : undefined} /></li>)}</ul>
             </div>
           )}
           {myPrograms.length > 0 && (
@@ -1187,7 +1234,7 @@ export const AssignProgramModal = ({ program, practices, importEvents, onClose }
   );
 };
 
-export const PracticePage = ({ user, drills, addDrill, updateDrill, deleteDrill, practices, addPractice, updatePractice, deletePractice, programs, sharedPrograms = [], copyProgram: copyProgramTo, addProgram, updateProgram, deleteProgram, importEvents, events = [] }) => {
+export const PracticePage = ({ user, drills, addDrill, updateDrill, deleteDrill, practices, addPractice, updatePractice, deletePractice, programs, sharedPrograms = [], copyProgram: copyProgramTo, loadPlans, addProgram, updateProgram, deleteProgram, importEvents, events = [] }) => {
   const isAdmin = user.role === "admin";
   const [nav, setNav] = useState({ section: "home", mode: null, openId: null });
   const [assignTarget, setAssignTarget] = useState(null);
@@ -1258,7 +1305,7 @@ export const PracticePage = ({ user, drills, addDrill, updateDrill, deleteDrill,
       {nav.section === "drills" && <DrillsPage user={user} drills={drills} addDrill={addDrill} updateDrill={updateDrill} deleteDrill={deleteDrill} startCreating={nav.mode === "create"} />}
       {nav.section === "practices" && nav.mode === "create" && <NewPracticeChooser practices={practices} onCreate={createPracticeFrom} />}
       {nav.section === "practices" && nav.mode === "library" && <PracticesView practices={practices} drills={drills} canEdit={isAdmin} add={addPractice} update={updatePractice} del={deletePractice} initialOpenId={nav.openId} />}
-      {nav.section === "programs" && <ProgramsView user={user} programs={programs} otherTeams={sharedPrograms} practices={practices} canEdit={isAdmin} add={addProgram} update={updateProgram} del={deleteProgram} onAssign={openAssign} onCopy={copyProgram} startCreating={nav.mode === "create"} />}
+      {nav.section === "programs" && <ProgramsView user={user} programs={programs} otherTeams={sharedPrograms} loadPlans={loadPlans} practices={practices} canEdit={isAdmin} add={addProgram} update={updateProgram} del={deleteProgram} onAssign={openAssign} onCopy={copyProgram} startCreating={nav.mode === "create"} />}
       {assignTarget && <AssignProgramModal program={assignTarget} practices={practices} importEvents={importEvents} onClose={() => setAssignTarget(null)} />}
     </div>
   );

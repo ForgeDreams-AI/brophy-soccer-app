@@ -466,7 +466,16 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
           // Clear visibility when editing back to "Everyone"
           data.visibleTo = null;
         }
-        if (editingEvent && !editingEvent.isPrivate) await updateEvent(editingEvent.id, data);
+        if (editingEvent && !editingEvent.isPrivate) {
+          await updateEvent(editingEvent.id, data);
+          // Part of a repeating series: offer the same change for the later
+          // ones. Each keeps its own date; everything else follows this edit.
+          const later = editingEvent.seriesId ? events.filter((e) => e.seriesId === editingEvent.seriesId && e.id !== editingEvent.id && (e.date || "") > (editingEvent.date || "")) : [];
+          if (later.length && confirm(`This event repeats. Make the same change to the ${later.length} later one${later.length === 1 ? "" : "s"} in the series?\n\nOK = change those too (each keeps its own date) · Cancel = only this one`)) {
+            for (const e of later) await updateEvent(e.id, { ...data, date: e.date, startAt: zonedDate(e.date, form.start) });
+            toast(`Changed ${later.length + 1} events.`, "success");
+          }
+        }
         else if (!editingEvent && repeat.on) {
           const dates = repeatDates(form.date, repeat.days, repeat.until);
           if (!dates.length) { toast("Pick the days to repeat on and an end date after the first date."); return; }

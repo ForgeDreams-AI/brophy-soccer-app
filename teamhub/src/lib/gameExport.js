@@ -2,7 +2,7 @@
 // CSV files (open in Excel / Google Sheets / Numbers) for one game or the
 // whole season, plus the plain-text summary used for the team-chat post.
 import { seasonTotals } from "./gameAnalytics";
-import { pensText } from "./gameStats";
+import { pensText, gameResult } from "./gameStats";
 import { score, teamTotals, playerLines, seasonLines, record, minuteOf, ACTION_LABEL } from "./gameStats";
 
 const cell = (v) => {
@@ -21,7 +21,7 @@ const nameOf = (playerById, uid) => playerById[uid]?.name || "Former player";
 const sortRows = (lines, playerById) => Object.entries(lines)
   .sort(([a, la], [b, lb]) => (lb.goal - la.goal) || (lb.minutes - la.minutes) || nameOf(playerById, a).localeCompare(nameOf(playerById, b)));
 
-export const resultLetter = (s) => (s.us > s.them ? "W" : s.us < s.them ? "L" : "D");
+export const resultLetter = gameResult;
 export const gameTitle = (game) => `Brophy ${game.homeAway === "away" ? "@" : "vs"} ${game.opponent || "Opponent"}`;
 export const fileSafe = (s) => String(s || "").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "game";
 
@@ -31,7 +31,7 @@ export function gameCsv(game, events, playerById) {
   const t = teamTotals(game, events);
   const lines = playerLines(game, events);
   const rows = [
-    ["Game", gameTitle(game)], ["Date", game.date || ""], ["Result", `${resultLetter(s)} ${s.us}-${s.them}`],
+    ["Game", gameTitle(game)], ["Date", game.date || ""], ["Result", `${resultLetter(s, game)} ${s.us}-${s.them}${pensText(game) ? ` (${pensText(game)})` : ""}`],
     ["Possession %", t.possession ?? ""], ["Shots", t.shots], ["Shots on target", t.shotsOn], ["Opponent shots", t.oppShots],
     ["Passes", t.passes], ["Turnovers", t.turnovers], ["Corners", t.corners], ["Opponent corners", t.oppCorners], [],
     ["Player", ...STAT_COLUMNS.map(([, label]) => label)],
@@ -64,7 +64,7 @@ export function seasonCsv(games, eventsByGame, playerById) {
     [], ["Date", "Opponent", "Home/Away", "Result", "Score", "Status"],
     ...[...games].sort((a, b) => String(a.date).localeCompare(String(b.date))).map((g) => {
       const s = score(eventsByGame[g.id] || []);
-      return [g.date, g.opponent, g.homeAway === "away" ? "Away" : "Home", g.status === "final" ? resultLetter(s) : "Live", `${s.us}-${s.them}`, g.status === "final" ? "Final" : "Live"];
+      return [g.date, g.opponent, g.homeAway === "away" ? "Away" : "Home", g.status === "final" ? resultLetter(s, g) : "Live", `${s.us}-${s.them}${pensText(g) ? ` (${pensText(g)})` : ""}`, g.status === "final" ? "Final" : "Live"];
     }),
   ];
   return toCsv(rows);
@@ -92,7 +92,7 @@ export function scorers(events, playerById) {
 export function reportText(game, events, playerById) {
   const s = score(events);
   const goals = scorers(events, playerById);
-  const lines = [`📊 Game report: ${gameTitle(game)} — ${resultLetter(s) === "W" ? "Win" : resultLetter(s) === "L" ? "Loss" : "Draw"} ${s.us}–${s.them}${pensText(game) ? ` (${pensText(game)})` : ""}`];
+  const lines = [`📊 Game report: ${gameTitle(game)} — ${resultLetter(s, game) === "W" ? "Win" : resultLetter(s, game) === "L" ? "Loss" : "Draw"} ${s.us}–${s.them}${pensText(game) ? ` (${pensText(game)})` : ""}`];
   if (goals.length) lines.push(`⚽ ${goals.map((g) => `${g.name} ${g.minute}′${g.assist ? ` (${g.assist})` : ""}`).join(", ")}`);
   lines.push("Your own stats are on your Home screen → Game report.");
   return lines.join("\n");

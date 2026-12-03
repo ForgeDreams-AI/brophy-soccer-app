@@ -32,7 +32,7 @@ export async function renderStoryCard(game, events, playerById, photoFile) {
 
   const sc = score(events);
   const final = game.status === "final";
-  const label = final ? ({ W: "WIN", L: "FINAL", D: "DRAW" })[resultLetter(sc)] : "LIVE";
+  const label = final ? ({ W: "WIN", L: "FINAL", D: "DRAW" })[resultLetter(sc, game)] : "LIVE";
   let y = H - 640;
   x.textAlign = "left";
   x.font = font(900, 34); const lw = x.measureText(label).width + 56;
