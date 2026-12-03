@@ -1,6 +1,6 @@
 // Split out of TeamHubRoles.jsx (F81). Area: gym.
 // Every top-level declaration here is exported for the other app modules.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Copy, Download, Dumbbell, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { storage } from "../firebase";
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
@@ -526,6 +526,12 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, exercises, dirty]);
+
+  // Leaving the screen any other way (a tab, the team switcher) inside the
+  // autosave delay must not drop the last edit: save it on the way out.
+  const pending = useRef(null);
+  useEffect(() => { pending.current = dirty && canEdit ? () => onSave({ name, exercises }) : null; });
+  useEffect(() => () => { if (pending.current) Promise.resolve(pending.current()).catch(() => {}); }, []);
 
   const handleBack = () => {
     if (dirty && canEdit) Promise.resolve(onSave({ name, exercises })).catch(reportError("Couldn't save the workout"));

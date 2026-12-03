@@ -264,6 +264,8 @@ export const computeStreak = (entries) => {
   entries.forEach((e) => { if (e.createdAt) days.add(formatDayKey(e.createdAt)); });
   let streak = 0;
   const cursor = new Date();
+  // Nothing logged yet today: the streak still stands until the day is over.
+  if (!days.has(formatDayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
   for (let i = 0; i < 365; i++) {
     if (days.has(formatDayKey(cursor))) {
       streak++;

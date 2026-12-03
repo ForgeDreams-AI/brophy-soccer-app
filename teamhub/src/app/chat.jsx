@@ -1312,7 +1312,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
 
   const sendPoll = async () => {
     const opts = pollDraft.options.map((o) => o.trim()).filter(Boolean);
-    if (!pollDraft.question.trim() || opts.length < 2) return;
+    if (!pollDraft.question.trim() || opts.length < 2 || String(effectiveChannel).startsWith("dm:")) return;
     try {
       await addMessage("", { poll: { question: pollDraft.question.trim(), options: opts }, channel: effectiveChannel });
       setPollDraft({ question: "", options: ["", ""] });
@@ -1447,7 +1447,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
     return (
       <div className="flex flex-col flex-1 min-h-0">
         <div className="px-5 py-3 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
-          <div><h3 className="font-bold text-slate-900 text-sm">Messages</h3><p className="text-[10px] text-slate-500">{getTeam(activeTeamId).shortName} · {rosterCount} on roster</p></div>
+          <div><h3 className="font-bold text-slate-900 text-sm">Messages</h3><p className="text-[10px] text-slate-500">{getTeam(activeTeamId).shortName}{rosterCount > 0 ? ` · ${rosterCount} on roster` : ""}</p></div>
           {isAdmin && (
             <div className="flex items-center gap-2">
               <button onClick={() => setScheduledModal(true)} title="Scheduled reminders & polls" className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full flex items-center gap-1" style={{ backgroundColor: COLORS.bg, color: COLORS.primary }}>
@@ -1509,7 +1509,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
       <div className="px-5 py-3 border-b border-slate-200 bg-white flex items-center justify-between gap-2 shrink-0">
         <button onClick={() => { setActiveChannel(null); setShared(false); }} className="flex items-center gap-2 min-w-0">
           <ChevronLeft className="w-5 h-5 text-slate-400 flex-shrink-0" />
-          <div className="min-w-0 text-left"><h3 className="font-bold text-slate-900 text-sm truncate">{activeName}</h3><p className="text-[10px] text-slate-500">{rosterCount} on roster</p></div>
+          <div className="min-w-0 text-left"><h3 className="font-bold text-slate-900 text-sm truncate">{activeName}</h3>{rosterCount > 0 && <p className="text-[10px] text-slate-500">{rosterCount} on roster</p>}</div>
         </button>
         {(isAdmin || isOrgAdmin) && activeGroup && (
           <button onClick={() => setGroupSettings(activeGroup.id)} aria-label="Group settings" title="Group settings — members, rename, delete" className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ml-auto bg-slate-100">
@@ -1812,7 +1812,8 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
               { key: "photo", label: "Photo", icon: Camera, disabled: uploading, onClick: () => photoInputRef.current?.click() },
               { key: "video", label: "Video", icon: Video, disabled: uploading, onClick: () => videoInputRef.current?.click() },
               { key: "file", label: "File", icon: Paperclip, disabled: uploading, onClick: () => fileInputRef.current?.click() },
-              { key: "poll", label: "Poll", icon: BarChart3, active: pollOpen, onClick: () => setPollOpen(!pollOpen) },
+              // No polls in a private chat: a poll goes to the whole audience of a channel.
+              ...(String(effectiveChannel).startsWith("dm:") ? [] : [{ key: "poll", label: "Poll", icon: BarChart3, active: pollOpen, onClick: () => setPollOpen(!pollOpen) }]),
               ...(isAdmin ? [{ key: "pin", label: "Pin next", icon: Pin, active: pinOnSend, onClick: () => setPinOnSend(!pinOnSend) }] : []),
               ...(isAdmin && effectiveChannel === "team" ? [{ key: "announce", label: "Announce", icon: Bell, active: announceMode, onClick: () => setAnnounceMode(!announceMode) }] : []),
             ]}

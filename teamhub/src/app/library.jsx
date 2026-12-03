@@ -472,7 +472,7 @@ export const VideosPage = ({ user, videos, addVideo, updateVideo, deleteVideo, i
         {isAdmin ? (
           <div className="flex gap-2">
             <button onClick={() => { setImporting(!importing); setImportMsg(""); }} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full border-2 bg-white" style={{ borderColor: COLORS.primary, color: COLORS.primary }}>Import</button>
-            <button onClick={() => setAdding(!adding)} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full text-white flex items-center gap-1" style={{ backgroundColor: COLORS.primary }}><Plus className="w-3 h-3" /> Upload</button>
+            <button onClick={() => { setAdding(!adding); setEditingVideoId(null); setForm(blank); }} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full text-white flex items-center gap-1" style={{ backgroundColor: COLORS.primary }}><Plus className="w-3 h-3" /> Upload</button>
           </div>
         ) : <ReadOnlyHint label="Coach uploads film & drills" />}
       </div>

@@ -72,6 +72,7 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
   const saveName = async () => {
     const name = nameInput.trim();
     if (!name || name === user.name) { setEditingName(false); return; }
+    if (name.split(/\s+/).length < 2) { setErr("Please enter your first and last name."); return; }
     setSavingName(true);
     setErr("");
     try {
@@ -505,7 +506,7 @@ export const NameGate = ({ user, onDone }) => {
     const name = `${first.trim()} ${last.trim()}`.replace(/\s+/g, " ").trim();
     if (!first.trim() || !last.trim()) { setErr("Please enter your first and last name."); return; }
     setBusy(true); setErr("");
-    try { await updateDoc(doc(db, "users", user.uid), { name, initials: initialsOf(name) }); onDone(); }
+    try { await updateDoc(doc(db, "users", user.uid), { name, initials: initialsOf(name) }); onDone?.(); }
     catch (e) { setErr(e.message || "Couldn't save — try again."); setBusy(false); }
   };
   return (

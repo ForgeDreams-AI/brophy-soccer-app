@@ -665,6 +665,12 @@ export const PracticeDetail = ({ practice, drills, canEdit, onSave, onDelete, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, desc, cat, blocks, published, targetMin, dirty]);
 
+  // Leaving the screen any other way (a tab, the team switcher) inside the
+  // autosave delay must not drop the last edit: save it on the way out.
+  const pending = useRef(null);
+  useEffect(() => { pending.current = dirty && canEdit ? () => onSave({ name, desc, cat, blocks, published, targetMin }) : null; });
+  useEffect(() => () => { if (pending.current) Promise.resolve(pending.current()).catch(() => {}); }, []);
+
   const handleBack = () => { if (dirty && canEdit) Promise.resolve(onSave({ name, desc, cat, blocks, published, targetMin })).catch(reportError("Couldn't save the practice")); onBack(); };
   const setBlock = (i, field, value) => { setBlocks(blocks.map((b, j) => (j === i ? { ...b, [field]: value } : b))); setDirty(true); };
   const removeBlock = (i) => { setBlocks(blocks.filter((_, j) => j !== i)); setDirty(true); };
@@ -904,6 +910,12 @@ export const ProgramDetail = ({ program, practices, canEdit, onSave, onDelete, o
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, desc, days, published, shared, dirty]);
+
+  // Leaving the screen any other way (a tab, the team switcher) inside the
+  // autosave delay must not drop the last edit: save it on the way out.
+  const pending = useRef(null);
+  useEffect(() => { pending.current = dirty && canEdit ? () => onSave({ name, desc, days, published, shared }) : null; });
+  useEffect(() => () => { if (pending.current) Promise.resolve(pending.current()).catch(() => {}); }, []);
 
   const handleBack = () => { if (dirty && canEdit) Promise.resolve(onSave({ name, desc, days, published, shared })).catch(reportError("Couldn't save the program")); onBack(); };
   const addDay = () => { setDays([...days, { label: `Day ${days.length + 1}`, practiceId: "", note: "" }]); setDirty(true); };

@@ -296,9 +296,13 @@ export const PushPrompt = ({ user }) => {
 
 export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin, setCheckin, submitWellness, wellnessLoggedToday, myWellness = null, loggedToday, waterCups = 0, setWaterCups, documents = [], signDocument, onOpenTrain, onOpenSchedule, practices = [], activeTeamId, todayQuote, addQuote, nutritionTarget, nutritionTotals = { cal: 0, protein: 0 }, profilePrompt, onOpenProfile, onUploadPhoto }) => {
   const promptTs = profilePrompt?.requestedAt;
-  const [profileDismissed, setProfileDismissed] = useState(() => { try { return localStorage.getItem("profilePromptSeen") === promptTs; } catch { return false; } });
-  const showProfilePrompt = promptTs && !profileDismissed;
-  const dismissProfile = () => { try { localStorage.setItem("profilePromptSeen", promptTs); } catch { /* ignore */ } setProfileDismissed(true); };
+  // Compared on every render: the prompt's timestamp arrives after the first
+  // paint, so a value read once at mount would never match.
+  const [profileDismissed, setProfileDismissed] = useState("");
+  let seenTs = profileDismissed;
+  if (!seenTs) { try { seenTs = localStorage.getItem("profilePromptSeen") || ""; } catch { seenTs = ""; } }
+  const showProfilePrompt = promptTs && seenTs !== String(promptTs);
+  const dismissProfile = () => { try { localStorage.setItem("profilePromptSeen", promptTs); } catch { /* ignore */ } setProfileDismissed(String(promptTs)); };
   // Face-photo nudge: players only, until a photo exists. Dismiss hides it
   // for this visit only (plain state, no localStorage), so it comes back on
   // the next visit until the player adds a photo.
@@ -320,7 +324,10 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
   const [saved, setSaved] = useState(false);
   const todayStr = teamDateKey();
   const todays = events.filter((e) => e.date === todayStr).sort((a, b) => (a.start || "").localeCompare(b.start || ""));
-  const hero = todays[0];
+  // The next thing today that hasn't ended yet (else the last one).
+  const nowHM = new Date().toLocaleTimeString("en-GB", { timeZone: "America/Phoenix", hour: "2-digit", minute: "2-digit" });
+  const hero = todays.find((e) => (e.end || e.start || "24:00") > nowHM) || todays[todays.length - 1];
+  const laterToday = todays.filter((e) => e !== hero);
   const upcoming = !hero ? [...events].filter((e) => e.date > todayStr).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))[0] : null;
   const sortedAnnouncements = [...announcements].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
   const WATER_GOAL = WATER_CUPS_GOAL;
@@ -391,6 +398,9 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
             <p className="text-sm font-semibold text-slate-700">No session today — rest up.</p>
             {upcoming && <p className="text-xs text-slate-500 mt-1">Next: {upcoming.title} · {new Date(upcoming.date + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</p>}
           </div>
+        )}
+        {laterToday.length > 0 && (
+          <p className="text-xs text-slate-500 mt-2 px-1">Also today: {laterToday.map((e) => `${e.title}${e.start ? ` ${formatHourTime(e.start)}` : ""}`).join(" · ")}</p>
         )}
       </div>
 

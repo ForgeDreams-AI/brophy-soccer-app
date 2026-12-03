@@ -68,7 +68,7 @@ export const DocumentUploadCard = ({ onUpload }) => {
   return (
     <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2 mb-3">
       <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Document title (e.g. Code of Conduct)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-      <input ref={fileRef} type="file" accept={DOC_ACCEPT} className="hidden" onChange={(e) => setPendingFile(e.target.files?.[0] || null)} />
+      <input ref={fileRef} type="file" accept={DOC_ACCEPT} className="hidden" onChange={(e) => { setPendingFile(e.target.files?.[0] || null); e.target.value = ""; }} />
       <div className="flex gap-2">
         <button onClick={() => fileRef.current?.click()} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600 truncate px-2">{pendingFile ? pendingFile.name : "Choose file (PDF, Word, PowerPoint, Excel, image…)"}</button>
         <button onClick={doUpload} disabled={!pendingFile || busy} className="flex-1 py-2 rounded-full text-xs font-bold uppercase tracking-wider text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Uploading…" : "Upload"}</button>

@@ -277,10 +277,13 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
     }
   };
 
+  const pickedName = useRef("");
   const searchQuery = showManual ? manual.name.trim() : "";
   const searchActive = searchQuery.length >= 2;
   useEffect(() => {
     if (!searchActive) return;
+    // Picking a result fills in the name: don't search again for it.
+    if (searchQuery === pickedName.current) return;
     const q = searchQuery;
     const ctl = new AbortController();
     const timer = setTimeout(async () => {
@@ -335,6 +338,7 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
     if (per100) setManual((m) => ({ ...m, ...scaled(per100, g) }));
   };
   const pickFood = (r) => {
+    pickedName.current = String(r.name || "").trim();
     applyPer100(r.name, r);
     setSearchResults([]);
   };
@@ -395,7 +399,7 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
   }, [todayByCat, effectiveCategories]);
 
   const nowTime = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const log = (m) => addLog({ name: m.name, cat: m.cat || timeOfDayCategory(), cal: m.cal || 0, p: m.p || 0, c: m.c || 0, f: m.f || 0, time: nowTime(), feeling: null }).catch((e) => toast("Couldn't log — " + e.message));
+  const log = (m) => addLog({ name: m.name, cat: m.cat || timeOfDayCategory(), cal: m.cal || 0, p: m.p || 0, c: m.c || 0, f: m.f || 0, time: nowTime(), feeling: null }).then(() => toast(`Logged: ${m.name}`, "success"), (e) => toast("Couldn't log — " + e.message));
 
   // Quick-add: one-tap re-log a saved or recent food.
   const quickLog = async (m) => {

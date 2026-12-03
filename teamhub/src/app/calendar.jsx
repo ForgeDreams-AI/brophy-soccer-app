@@ -37,6 +37,7 @@ export const parseScheduleCSV = (text) => {
   const first = lines[0].toLowerCase();
   const hasHeader = first.includes("date") && first.includes("title");
   const rows = hasHeader ? lines.slice(1) : lines;
+  const padTime = (t) => (/^\d:\d{2}$/.test(t) ? `0${t}` : t); // "9:00" → "09:00"
   const validType = (t) => ["Practice", "Game", "Strength", "Recovery", "Meeting"].includes(t) ? t : "Practice";
   const parsed = rows.map((line) => {
     const c = splitCSVLine(line);
@@ -48,7 +49,7 @@ export const parseScheduleCSV = (text) => {
       location: (c[4] || "").trim(),
       type: validType((c[5] || "").trim()),
     };
-  });
+  }).map((r) => ({ ...r, start: padTime(r.start), end: padTime(r.end) }));
   const kept = parsed.filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.title
     && /^\d{1,2}:\d{2}$/.test(r.start) && /^\d{1,2}:\d{2}$/.test(r.end) && r.end > r.start);
   // Rows that were dropped (bad date/time, no title, end before start) are
@@ -98,7 +99,7 @@ export const EventCard = ({ ev, isAdmin, onEdit, onDelete, onOpen, nameByUid = {
 // Read-only event detail: surfaces the attached practice plan (its drills) and/or
 // team workout (its exercises with prescriptions) plus the coach's notes, so a
 // calendar entry opens into everything it points at.
-export const EventDetailModal = ({ ev, practices = [], teamWorkouts = [], nameByUid = {}, onClose }) => {
+export const EventDetailModal = ({ ev, practices = [], teamWorkouts = [], nameByUid = {}, onClose, isAdmin = false }) => {
   if (!ev) return null;
   const practice = ev.practiceId ? practices.find((p) => p.id === ev.practiceId) : null;
   const workout = ev.workoutId ? teamWorkouts.find((w) => w.id === ev.workoutId) : null;
@@ -122,7 +123,7 @@ export const EventDetailModal = ({ ev, practices = [], teamWorkouts = [], nameBy
             {runByName && <span className="text-indigo-600 font-semibold">Run by {runByName}</span>}
           </div>
 
-          {ev.coachNotes && (
+          {ev.coachNotes && isAdmin && (
             <div>
               <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Coach notes</div>
               <p className="text-sm text-slate-700 bg-slate-50 rounded-lg p-3 whitespace-pre-wrap">{ev.coachNotes}</p>
@@ -394,6 +395,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
   };
   const add = async () => {
     if (!form.title.trim()) { toast("Give the event a title."); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.date || "")) { toast("Pick a date for the event."); return; }
     if (form.start && form.end && form.end <= form.start) {
       toast("End time must be after the start time."); return;
     }
@@ -578,7 +580,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
                   {evs.map((ev) => (
                     <button key={ev.id} onClick={() => setDetailEvent(ev)} className="w-full flex items-center gap-2 text-[11px] text-left hover:bg-slate-50 rounded px-1 -mx-1 py-0.5">
                       <span className="font-semibold text-slate-700 w-12 flex-shrink-0">{formatHourTime(ev.start)}</span>
-                      <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${EVENT_STYLE[ev.type] || "bg-slate-100 text-slate-700"} flex-shrink-0`}>{ev.type[0]}</span>
+                      <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${EVENT_STYLE[ev.type] || "bg-slate-100 text-slate-700"} flex-shrink-0`}>{(ev.type || "E")[0]}</span>
                       <span className="font-semibold text-slate-900 truncate flex-1">{ev.isPrivate && "🔒 "}{ev.title}</span>
                       {(ev.practiceId || ev.workoutId) && <ChevronRight className="w-3 h-3 text-slate-300 flex-shrink-0" />}
                     </button>
@@ -642,7 +644,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
           )}
         </div>
         <div className="flex gap-2">
-          <button onClick={() => { setAdding(!adding); setAddMode(isAdmin ? "team" : "personal"); }} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full text-white flex items-center gap-1" style={{ backgroundColor: COLORS.primary }}>
+          <button onClick={() => { setAdding(!adding); setEditingEvent(null); setForm(blank); setAddMode(isAdmin ? "team" : "personal"); }} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full text-white flex items-center gap-1" style={{ backgroundColor: COLORS.primary }}>
             <Plus className="w-3 h-3" /> Add
           </button>
         </div>
@@ -797,7 +799,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
       {view === "day" && renderDay()}
       {view === "list" && <div className="space-y-5">{renderList()}</div>}
 
-      {detailEvent && <EventDetailModal ev={detailEvent} practices={practices} teamWorkouts={teamWorkouts} nameByUid={nameByUid} onClose={() => setDetailEvent(null)} />}
+      {detailEvent && <EventDetailModal ev={detailEvent} practices={practices} teamWorkouts={teamWorkouts} nameByUid={nameByUid} isAdmin={isAdmin} onClose={() => setDetailEvent(null)} />}
     </div>
   );
 };
