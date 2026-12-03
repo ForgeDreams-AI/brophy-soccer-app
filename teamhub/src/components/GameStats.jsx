@@ -1522,8 +1522,8 @@ const Meter = ({ label, value, hint }) => value == null ? null : (
 
 // A player's season from the data already recorded: totals, per-80 rates,
 // percentages, plus/minus, passing partners, their shot map and a game log.
-function PlayerProfile({ uid, games, eventsByGame, playerById, onOpenGame, isMe = false }) {
-  const pr = useMemo(() => playerProfile(uid, games, eventsByGame), [uid, games, eventsByGame]);
+function PlayerProfile({ uid, games, eventsByGame, playerById, onOpenGame, isMe = false, isKeeper = false }) {
+  const pr = useMemo(() => playerProfile(uid, games, eventsByGame, undefined, { isKeeper }), [uid, games, eventsByGame, isKeeper]);
   const p = playerById[uid] || { name: "Player", initials: "?" };
   const t = pr.totals; const r = pr.rates;
   if (!t.games) {
@@ -1743,7 +1743,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
     return (
       <div>
         {!startProfileUid && <div className="px-5 pt-3"><button onClick={() => setProfileUid(null)} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Season</button></div>}
-        <PlayerProfile uid={profileUid} games={games} eventsByGame={eventsByGame} playerById={playerById} onOpenGame={setOpenId} isMe={profileUid === user?.uid} />
+        <PlayerProfile uid={profileUid} games={games} eventsByGame={eventsByGame} playerById={playerById} onOpenGame={setOpenId} isMe={profileUid === user?.uid} isKeeper={(players.gkIds || []).includes(profileUid)} />
       </div>
     );
   }

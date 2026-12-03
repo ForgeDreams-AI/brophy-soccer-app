@@ -1,7 +1,7 @@
 // ─── Game analytics (derived only) ─────────────────────────────────────────
 // Deeper numbers worked out from the same game + event docs the tracker
 // already records. Nothing here needs a new tap.
-import { score, onFieldSpells, clockMs, minutesPlayed, NON_PLAY, teamTotals, playerLines } from "./gameStats";
+import { score, onFieldSpells, clockMs, minutesPlayed, NON_PLAY, teamTotals, playerLines, plusMinus } from "./gameStats";
 import { passTactics } from "./formations";
 
 const MIN = 60000;
@@ -328,10 +328,14 @@ export function teamSeason(games, eventsByGame, keeperIds = []) {
     const key = String(g.opponent || "Opponent").trim();
     const o = (opponents[key] = opponents[key] || split()); o[r] += 1; o.gf += s.us; o.ga += s.them; o.games += 1;
     if (s.them === 0) cleanSheets += 1;
-    const gk = (g.starters || []).find((u) => keeperIds.includes(u));
-    if (gk) {
+    // Every keeper who played: goals conceded only while they were on.
+    const mins = minutesPlayed(g.starters || [], ev, clockMs(g.clock));
+    for (const gk of keeperIds) {
+      if (!(g.starters || []).includes(gk) && !mins[gk]) continue;
       const k = (keepers[gk] = keepers[gk] || { games: 0, saves: 0, conceded: 0, cleanSheets: 0 });
-      k.games += 1; k.conceded += s.them; if (s.them === 0) k.cleanSheets += 1;
+      const ga = plusMinus(g, ev, gk).ga;
+      k.games += 1; k.conceded += ga;
+      if (s.them === 0 && (g.starters || []).includes(gk)) k.cleanSheets += 1;
       k.saves += ev.filter((e) => e.type === "save" && e.uid === gk).length;
     }
     for (const e of ev) {
@@ -349,6 +353,29 @@ export function teamSeason(games, eventsByGame, keeperIds = []) {
     keepers,
     discipline: Object.entries(discipline).map(([uid, v]) => ({ uid, ...v, points: v.foul + v.yellow * 3 + v.red * 6 })).sort((a, b) => b.points - a.points),
     foulsPerGame: per(Object.values(discipline).reduce((n, d) => n + d.foul, 0)),
+  };
+}
+
+// Season totals for the team, us next to the opponent where we record both.
+export function seasonTotals(games, eventsByGame) {
+  const fin = finals(games);
+  const t = { games: fin.length, goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, oppShotsOn: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, passes: 0, turnovers: 0, won: 0, assists: 0, saves: 0 };
+  const poss = [];
+  for (const g of fin) {
+    const ev = eventsByGame[g.id] || [];
+    const x = teamTotals(g, ev);
+    for (const k of ["goals", "oppGoals", "shots", "shotsOn", "oppShots", "oppShotsOn", "corners", "oppCorners", "fouls", "yellow", "red", "passes", "turnovers"]) t[k] += x[k] || 0;
+    for (const e of ev) { if (e.type === "won") t.won += 1; else if (e.type === "assist") t.assists += 1; else if (e.type === "save") t.saves += 1; }
+    if (x.possession != null) poss.push(x.possession);
+  }
+  const per = (n) => (t.games ? Math.round((n / t.games) * 10) / 10 : null);
+  return {
+    ...t,
+    possession: poss.length ? Math.round(poss.reduce((a, b) => a + b, 0) / poss.length) : null,
+    onTargetPct: pct(t.shotsOn, t.shots), conversionPct: pct(t.goals, t.shots),
+    oppOnTargetPct: pct(t.oppShotsOn, t.oppShots), savePct: pct(t.saves, t.oppShotsOn),
+    passPct: pct(t.passes, t.passes + t.turnovers),
+    shotsPerGame: per(t.shots), oppShotsPerGame: per(t.oppShots), passesPerGame: per(t.passes),
   };
 }
 

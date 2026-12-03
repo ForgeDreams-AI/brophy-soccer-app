@@ -2,11 +2,11 @@
 // Season (Team / Attack / Passing / Line-ups), per-game insights, and the
 // extra player numbers. All derived (lib/gameAnalytics.js) — nothing new to
 // tap while tracking.
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import {
   shotZones, ZONE_LABEL, shotSources, chains, passCompletion, passNetwork, turnoverDamage, regainValue,
   possessionByHalf, goalsByPeriod, firstGoalImpact, scoreStates, pairPlusMinus, startRecords, subImpact,
-  minutesLoad, teamSeason, bestXI, gameTrends, playerTrends, trendDirection,
+  minutesLoad, teamSeason, seasonTotals, bestXI, gameTrends, playerTrends, trendDirection,
 } from "../lib/gameAnalytics";
 import { passTactics } from "../lib/formations";
 
@@ -207,6 +207,17 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
 
   if (view === "team") {
     const t = teamSeason(games, eventsByGame, keeperIds);
+    const tot = seasonTotals(games, eventsByGame);
+    const v = (x, unit = "") => (x == null ? "–" : `${x}${unit}`);
+    const totalRows = [
+      ["Goals", tot.goals, tot.oppGoals],
+      ["Shots", tot.shots, tot.oppShots],
+      ["Shots on target", tot.shotsOn, tot.oppShotsOn],
+      ["On target %", v(tot.onTargetPct, "%"), v(tot.oppOnTargetPct, "%")],
+      ["Shots per game", v(tot.shotsPerGame), v(tot.oppShotsPerGame)],
+      ["Possession (avg)", v(tot.possession, "%"), v(tot.possession == null ? null : 100 - tot.possession, "%")],
+      ["Corners", tot.corners, tot.oppCorners],
+    ];
     const fg = firstGoalImpact(games, eventsByGame);
     const trends = gameTrends(games, eventsByGame).slice(-10);
     const gp = goalsByPeriod(games, eventsByGame);
@@ -221,6 +232,30 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
             <div><div className="text-lg font-black">{t.cleanSheets}</div><div className="text-[10px] font-bold text-slate-500 uppercase">Clean sheets</div></div>
           </div>
         </Card>
+        {tot.games > 0 && (
+          <Card title="Season totals" hint={`${tot.games} finished game${tot.games === 1 ? "" : "s"} · record ${rec(t.all)}`}>
+            <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1.5 text-sm items-center">
+              <span />
+              <span className="text-[10px] font-black uppercase text-slate-500 text-right">Brophy</span>
+              <span className="text-[10px] font-black uppercase text-slate-500 text-right">Opp</span>
+              {totalRows.map(([label, a, b]) => (
+                <Fragment key={label}>
+                  <span className="text-slate-600">{label}</span>
+                  <span className="font-black tabular-nums text-right">{a}</span>
+                  <span className="font-bold tabular-nums text-right text-slate-500">{b}</span>
+                </Fragment>
+              ))}
+            </div>
+            <div className="mt-3 pt-2 border-t border-slate-100">
+              <Row label="Goals per shot" value={v(tot.conversionPct, "%")} sub="How many of our shots go in" />
+              <Row label="Passes" value={tot.passes} sub={`${v(tot.passesPerGame)} per game · ${v(tot.passPct, "%")} kept (passes vs balls lost)`} />
+              <Row label="Assists" value={tot.assists} />
+              <Row label="Won the ball / lost it" value={`${tot.won} / ${tot.turnovers}`} />
+              <Row label="Saves" value={tot.saves} sub={tot.savePct != null ? `${tot.savePct}% of their shots on target saved` : ""} />
+              <Row label="Fouls · cards" value={`${tot.fouls} · ${tot.yellow}Y ${tot.red}R`} />
+            </div>
+          </Card>
+        )}
         <TrendCard title="Trends" hint="Game by game, oldest to newest · arrow = last 3 games vs the ones before" rows={trends}>
           <TrendRow label="Shots" rows={trends} field="shots" minDelta={1.5} />
           <TrendRow label="Shots on target" rows={trends} field="onTargetPct" unit="%" minDelta={5} />

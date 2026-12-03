@@ -131,14 +131,20 @@ export function score(events) {
 
 const emptyLine = () => ({ goal: 0, assist: 0, shots: 0, shot_on: 0, shot_off: 0, pass: 0, key_pass: 0, won: 0, lost: 0, save: 0, foul: 0, yellow: 0, red: 0, minutes: 0, games: 0 });
 
+// Everything that takes a player off or puts one on, in clock order: subs,
+// plus a red card (sent off: off the field, nobody comes on).
+const offOn = (events) => events
+  .filter((e) => e.type === "sub" || (e.type === "red" && e.uid))
+  .map((e) => (e.type === "red" ? { ms: e.ms, outUid: e.uid, inUid: null, sentOff: true } : e))
+  .sort((a, b) => (a.ms || 0) - (b.ms || 0));
+
 // Minutes each player was on the field: starters from 0, subs move people
 // on/off at the event's clock time; open spells end at endMs.
 export function minutesPlayed(starters = [], events = [], endMs = 0) {
   const onSince = new Map(starters.filter(Boolean).map((u) => [u, 0]));
   const total = new Map();
   const add = (u, ms) => total.set(u, (total.get(u) || 0) + Math.max(0, ms));
-  const subs = events.filter((e) => e.type === "sub").sort((a, b) => (a.ms || 0) - (b.ms || 0));
-  for (const s of subs) {
+  for (const s of offOn(events)) {
     if (s.outUid && onSince.has(s.outUid)) { add(s.outUid, (s.ms || 0) - onSince.get(s.outUid)); onSince.delete(s.outUid); }
     if (s.inUid && !onSince.has(s.inUid)) onSince.set(s.inUid, s.ms || 0);
   }
@@ -151,10 +157,9 @@ export function minutesPlayed(starters = [], events = [], endMs = 0) {
 // Who is on the field right now (starters + subs applied in order).
 export function onFieldNow(starters = [], events = []) {
   const on = [...starters.filter(Boolean)];
-  const subs = events.filter((e) => e.type === "sub").sort((a, b) => (a.ms || 0) - (b.ms || 0));
-  for (const s of subs) {
+  for (const s of offOn(events)) {
     const i = on.indexOf(s.outUid);
-    if (i >= 0) on.splice(i, 1, s.inUid); else if (s.inUid && !on.includes(s.inUid)) on.push(s.inUid);
+    if (i >= 0) { if (s.inUid) on.splice(i, 1, s.inUid); else on.splice(i, 1); } else if (s.inUid && !on.includes(s.inUid)) on.push(s.inUid);
   }
   return on;
 }
@@ -231,8 +236,7 @@ export function record(games, eventsByGame) {
 export function onFieldSpells(starters = [], events = [], endMs = 0, uid) {
   const spells = [];
   let since = starters.includes(uid) ? 0 : null;
-  const subs = events.filter((e) => e.type === "sub").sort((a, b) => (a.ms || 0) - (b.ms || 0));
-  for (const s of subs) {
+  for (const s of offOn(events)) {
     if (s.outUid === uid && since != null) { spells.push([since, s.ms || 0]); since = null; }
     if (s.inUid === uid && since == null) since = s.ms || 0;
   }
@@ -255,7 +259,7 @@ export function plusMinus(game, events, uid, now = Date.now()) {
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
 
 // Season profile for one player across games (newest first in `log`).
-export function playerProfile(uid, games, eventsByGame, now = Date.now()) {
+export function playerProfile(uid, games, eventsByGame, now = Date.now(), { isKeeper = false } = {}) {
   const totals = { games: 0, starts: 0, minutes: 0, goal: 0, assist: 0, shots: 0, shot_on: 0, shot_off: 0, pass: 0, key_pass: 0, won: 0, lost: 0, save: 0, foul: 0, yellow: 0, red: 0, gf: 0, ga: 0, received: 0, oppGoalsWhileKeeping: 0 };
   const log = [];
   const shots = [];
@@ -274,7 +278,7 @@ export function playerProfile(uid, games, eventsByGame, now = Date.now()) {
     if ((g.starters || []).includes(uid)) totals.starts += 1;
     for (const k of ["minutes", "goal", "assist", "shots", "shot_on", "shot_off", "pass", "key_pass", "won", "lost", "save", "foul", "yellow", "red"]) totals[k] += l[k] || 0;
     totals.gf += pm.gf; totals.ga += pm.ga;
-    if ((l.save || 0) > 0) totals.oppGoalsWhileKeeping += pm.ga; // keeper: goals conceded in games they made saves
+    if (isKeeper || (l.save || 0) > 0) totals.oppGoalsWhileKeeping += pm.ga; // keeper: goals conceded while they were on the field
     for (const e of ev) {
       if (e.type === "pass" && e.uid === uid && e.toUid) passTo[e.toUid] = (passTo[e.toUid] || 0) + 1;
       if (e.type === "pass" && e.toUid === uid) { totals.received += 1; passFrom[e.uid] = (passFrom[e.uid] || 0) + 1; }

@@ -100,7 +100,7 @@ describe("flow", () => {
     expect(t.home.w).toBe(1); expect(t.away.d).toBe(1);
     expect(t.form.map((f) => f.r)).toEqual(["W", "D"]);
     expect(t.opponents.map((o) => o.name).sort()).toEqual(["Jesuit", "Xavier"]);
-    expect(t.keepers.a).toMatchObject({ games: 2, conceded: 2 });
+    expect(t.keepers.a).toMatchObject({ games: 2, conceded: 1 }); // the other goal came after "a" was subbed off
     expect(t.discipline[0]).toMatchObject({ uid: "b", foul: 1, yellow: 1 });
   });
   it("best XI by points per start", () => {
@@ -120,5 +120,25 @@ describe("season numbers never mix games", () => {
     expect(c.longest).toBe(1); // not 2: the passes are in different games
     expect(turnoverDamage(two).total.toShot).toBe(0); // the opp shot was in the other game
     expect(shotSources(two).afterPass.goals).toBe(1);
+  });
+});
+
+import { seasonTotals } from "./gameAnalytics";
+import { minutesPlayed as mp, onFieldNow as ofn } from "./gameStats";
+describe("season totals and red cards", () => {
+  it("adds finished games up, us next to the opponent", () => {
+    const g = (id) => ({ id, status: "final", starters: ["a"], clock: { elapsedMs: 80 * 60000 }, possession: null });
+    const ev = [{ type: "goal", uid: "a" }, { type: "shot_off", uid: "a" }, { type: "save", uid: "a" }, { type: "opp_goal" }, { type: "pass", uid: "a", toUid: "b" }, { type: "lost", uid: "a" }];
+    const t = seasonTotals([g("1"), g("2"), { id: "3", status: "live" }], { 1: ev, 2: ev, 3: ev });
+    expect(t.games).toBe(2);
+    expect([t.goals, t.oppGoals, t.shots, t.oppShots, t.saves]).toEqual([2, 2, 4, 4, 2]);
+    expect(t.conversionPct).toBe(50);
+    expect(t.passPct).toBe(50);
+    expect(t.savePct).toBe(50);
+  });
+  it("a red card ends the player's minutes and takes them off the field", () => {
+    const ev = [{ type: "red", uid: "a", ms: 20 * 60000 }];
+    expect(mp(["a", "b"], ev, 80 * 60000)).toEqual({ a: 20, b: 80 });
+    expect(ofn(["a", "b"], ev)).toEqual(["b"]);
   });
 });

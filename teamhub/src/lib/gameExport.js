@@ -1,6 +1,7 @@
 // ─── Game stats exports ────────────────────────────────────────────────────
 // CSV files (open in Excel / Google Sheets / Numbers) for one game or the
 // whole season, plus the plain-text summary used for the team-chat post.
+import { seasonTotals } from "./gameAnalytics";
 import { score, teamTotals, playerLines, seasonLines, record, minuteOf, ACTION_LABEL } from "./gameStats";
 
 const cell = (v) => {
@@ -49,8 +50,14 @@ export function gameCsv(game, events, playerById) {
 export function seasonCsv(games, eventsByGame, playerById) {
   const lines = seasonLines(games, eventsByGame);
   const r = record(games, eventsByGame);
+  const t = seasonTotals(games, eventsByGame);
   const rows = [
     ["Record (W-D-L)", `${r.w}-${r.d}-${r.l}`], [],
+    ["Team totals", "Brophy", "Opponents"],
+    ["Goals", t.goals, t.oppGoals], ["Shots", t.shots, t.oppShots], ["Shots on target", t.shotsOn, t.oppShotsOn],
+    ["Possession % (average)", t.possession ?? "", t.possession == null ? "" : 100 - t.possession], ["Corners", t.corners, t.oppCorners],
+    ["Passes", t.passes], ["Balls lost", t.turnovers], ["Balls won", t.won], ["Assists", t.assists], ["Saves", t.saves],
+    ["Fouls", t.fouls], ["Yellow cards", t.yellow], ["Red cards", t.red], [],
     ["Player", "Games", ...STAT_COLUMNS.map(([, label]) => label)],
     ...sortRows(lines, playerById).map(([uid, l]) => [nameOf(playerById, uid), l.games, ...STAT_COLUMNS.map(([k]) => l[k])]),
     [], ["Date", "Opponent", "Home/Away", "Result", "Score", "Status"],
