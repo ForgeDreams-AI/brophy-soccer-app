@@ -10,6 +10,7 @@ const { setGlobalOptions } = require("firebase-functions/v2");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
+const { buildWeeklySummary, lastDays } = require("./lib/weekly");
 const { TEAM_TZ, partsInTz, zonedTime, nextRecurring, dateKeyInTz, humanLead } = require("./lib/time");
 
 initializeApp();
@@ -646,7 +647,51 @@ exports.runScheduled = onSchedule("every 1 minutes", async () => {
   await processScheduledItems(now);
   await processPushNotifications(now);
   await processWellnessNudges();
+  await processWeeklySummary().catch((e) => console.error("weekly summary failed:", e));
 });
+
+// ── Weekly coach summary ────────────────────────────────────────────────
+// Sunday evening (6 PM Arizona), once: each team's coaches get one push —
+// check-in rate, who never checked in, who was sore/tired at their last
+// check-in, and documents still missing signatures. Players get nothing.
+const WEEKLY_SUMMARY_HOUR = 18;
+async function processWeeklySummary() {
+  const now = new Date();
+  const local = partsInTz(now, TEAM_TZ);
+  if (local.weekday !== "Sun" || +local.hour % 24 < WEEKLY_SUMMARY_HOUR) return;
+  const today = dateKeyInTz(now, TEAM_TZ);
+  const runRef = db.doc(`weeklySummaryRuns/${today}`);
+  // Claim the run first so two overlapping sweeps can't both send.
+  try { await runRef.create({ startedAt: Timestamp.now() }); } catch { return; }
+  const days = lastDays(today, 7);
+  const usersSnap = await db.collection("users").get();
+  const byTeam = new Map();
+  usersSnap.forEach((d) => {
+    const u = d.data();
+    if (u.role && u.role !== "player") return;
+    (Array.isArray(u.teamIds) ? u.teamIds : []).forEach((t) => { const a = byTeam.get(t) || []; a.push({ uid: d.id, name: u.name || "" }); byTeam.set(t, a); });
+  });
+  for (const [teamId, players] of byTeam) {
+    try {
+      // One query per day — the same (teamId, date) query the app uses.
+      const checkins = [];
+      for (const day of days) {
+        const snap = await db.collection("wellnessCheckins").where("teamId", "==", teamId).where("date", "==", day).get();
+        snap.forEach((d) => checkins.push(d.data()));
+      }
+      const docSnap = await db.collection("documents").where("teamId", "==", teamId).get();
+      const docs = [];
+      for (const d of docSnap.docs) {
+        const sigs = await d.ref.collection("signatures").get();
+        docs.push({ title: d.data().title, signedUids: sigs.docs.map((x) => x.id) });
+      }
+      const summary = buildWeeklySummary({ teamName: TEAM_NAMES[teamId] || "Team", players, checkins, docs });
+      if (!summary) continue;
+      const bundle = await tokensForUids(await coachUidsForTeam(teamId));
+      await sendToTokens(bundle, { ...summary, line: summary.body, group: summary.title, link: "/?tab=home", tag: `weekly-${teamId}-${today}` });
+    } catch (e) { console.error("weekly summary failed for", teamId, e); }
+  }
+}
 
 async function processScheduledItems(now) {
   // Only unsent items (composite index scheduled(sent, sendAt)) — the sweep
