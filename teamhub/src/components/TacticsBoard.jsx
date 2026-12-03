@@ -1270,14 +1270,25 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
     img.onerror = () => reject(new Error("render failed"));
     img.src = src;
   });
+  // Closing with changes that were never saved asks first.
+  const savedSig = useRef(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { savedSig.current = JSON.stringify(state()); }, []);
+  const close = () => {
+    const changed = savedSig.current != null && JSON.stringify(state()) !== savedSig.current;
+    if (changed && !confirm("Close without saving? Your changes to this board will be lost.")) return;
+    onClose?.();
+  };
   const save = async () => {
     setBusy(true);
     setSel([]); setAim(null); setArmed(null);
     try {
       const blob = await exportPng();
       await onSave?.(blob, state());
+      savedSig.current = JSON.stringify(state());
     } catch {
       await onSave?.(null, state());
+      savedSig.current = JSON.stringify(state());
     } finally {
       setBusy(false);
     }
@@ -1769,7 +1780,7 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
         <button onClick={() => { if (animMode) setAnimTokenId(null); setAnimMode(!animMode); }} aria-pressed={animMode} title="Animate — record player & ball movement, then press play" className={iconBtn(animMode)}><Clapperboard className="w-4 h-4" /></button>
         <div className="ml-auto flex items-center gap-2 shrink-0 pl-2">
           <button onClick={save} disabled={busy} className="flex items-center gap-1.5 text-xs font-bold px-4 py-2.5 rounded-full text-white min-h-11 disabled:opacity-50" style={{ backgroundColor: TEAM_COLORS.focus }}><Save className="w-3.5 h-3.5" /> {busy ? "Saving…" : "Save"}</button>
-          <button onClick={onClose} aria-label="Close board" className={iconBtn(false)}><X className="w-4 h-4" /></button>
+          <button onClick={close} aria-label="Close board" className={iconBtn(false)}><X className="w-4 h-4" /></button>
         </div>
       </div>
 

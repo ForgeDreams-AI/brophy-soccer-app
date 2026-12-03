@@ -464,6 +464,25 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
   };
   const rate = (logId, feeling) => updateLog(logId, { feeling }).catch(reportError("Couldn't save the rating"));
   const removeLog = (logId) => deleteLog(logId).catch(reportError("Couldn't remove the entry"));
+  // Fix a logged entry (name / calories / macros).
+  const [editLog, setEditLog] = useState(null);
+  const saveEditLog = () => {
+    const n = (v) => Math.max(0, Math.round(Number(v) || 0));
+    updateLog(editLog.id, { name: String(editLog.name || "").trim() || "Food", cal: n(editLog.cal), p: n(editLog.p), c: n(editLog.c), f: n(editLog.f) })
+      .then(() => { toast("Entry updated.", "success"); setEditLog(null); }, reportError("Couldn't save the entry"));
+  };
+  // Earlier days (from the recent entries already loaded), newest first.
+  const [openDay, setOpenDay] = useState("");
+  const pastDays = useMemo(() => {
+    const by = new Map();
+    for (const l of logged || []) {
+      const k = formatDayKey(l.createdAt);
+      if (!k || k === todayKey) continue;
+      if (!by.has(k)) by.set(k, { key: k, when: l.createdAt?.toDate ? l.createdAt.toDate() : null, items: [], cal: 0, p: 0, c: 0, f: 0 });
+      const d = by.get(k); d.items.push(l); d.cal += l.cal || 0; d.p += l.p || 0; d.c += l.c || 0; d.f += l.f || 0;
+    }
+    return [...by.values()].sort((a, b) => (b.when?.getTime() || 0) - (a.when?.getTime() || 0)).slice(0, 30);
+  }, [logged, todayKey]);
 
   const addSingle = async () => {
     if (!single.name.trim()) return;
@@ -754,6 +773,7 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
                             <div className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">{l.name}{l.custom && <span className="text-[8px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Custom</span>}</div>
                             <div className="text-[10px] text-slate-500">{l.time || formatTime(l.createdAt)} · {l.cal} kcal · P{l.p}</div>
                           </div>
+                          <button onClick={() => setEditLog({ id: l.id, name: l.name || "", cal: l.cal || 0, p: l.p || 0, c: l.c || 0, f: l.f || 0 })} aria-label={`Edit ${l.name}`} className="text-slate-300 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
                           <button onClick={() => removeLog(l.id)} aria-label={`Remove ${l.name}`} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                         </div>
                         <div className="mt-2 pl-12">
@@ -772,6 +792,55 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
             </div>
           )}
         </div>
+        {pastDays.length > 0 && (
+          <div>
+            <h3 className="font-bold text-sm text-slate-900 mb-2 px-1">Earlier days</h3>
+            <ul className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+              {pastDays.map((d, i) => (
+                <li key={d.key} className={i < pastDays.length - 1 ? "border-b border-slate-100" : ""}>
+                  <button onClick={() => setOpenDay(openDay === d.key ? "" : d.key)} className="w-full px-4 py-3 flex items-center gap-3 text-left">
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-semibold text-slate-900">{d.when ? d.when.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : d.key}</span>
+                      <span className="block text-[10px] text-slate-500">{d.items.length} item{d.items.length === 1 ? "" : "s"} · P{Math.round(d.p)} C{Math.round(d.c)} F{Math.round(d.f)}</span>
+                    </span>
+                    <span className="text-sm font-bold tabular-nums text-slate-800">{Math.round(d.cal)} kcal</span>
+                    {openDay === d.key ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+                  </button>
+                  {openDay === d.key && (
+                    <ul className="px-4 pb-3 space-y-1.5">
+                      {d.items.map((l) => (
+                        <li key={l.id} className="flex items-center gap-2 text-[12px] text-slate-700">
+                          <span className="flex-1 min-w-0 truncate"><b className="text-slate-900">{l.name}</b> · {l.cal} kcal{l.feeling ? <span style={{ color: FEELING_COLOR[l.feeling] }}> · {l.feeling}</span> : null}</span>
+                          <button onClick={() => setEditLog({ id: l.id, name: l.name || "", cal: l.cal || 0, p: l.p || 0, c: l.c || 0, f: l.f || 0 })} aria-label={`Edit ${l.name}`} className="text-slate-300"><Pencil className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => removeLog(l.id)} aria-label={`Remove ${l.name}`} className="text-slate-300"><Trash2 className="w-3.5 h-3.5" /></button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {editLog && (
+          <div className="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center" onClick={() => setEditLog(null)} role="dialog" aria-label="Edit entry">
+            <div className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-4 pb-[calc(16px+env(safe-area-inset-bottom))] space-y-2" onClick={(e) => e.stopPropagation()}>
+              <h3 className="font-bold text-base text-slate-900">Edit entry</h3>
+              <input value={editLog.name} onChange={(e) => setEditLog({ ...editLog, name: e.target.value })} aria-label="Food name" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+              <div className="grid grid-cols-4 gap-2">
+                {[["cal", "kcal"], ["p", "Protein"], ["c", "Carbs"], ["f", "Fat"]].map(([k, label]) => (
+                  <label key={k} className="text-[10px] font-bold text-slate-500 uppercase">{label}
+                    <input inputMode="numeric" value={editLog[k]} onChange={(e) => setEditLog({ ...editLog, [k]: e.target.value })} className="mt-0.5 w-full border border-slate-200 rounded-lg px-2 py-2 text-sm text-center text-slate-900" />
+                  </label>
+                ))}
+              </div>
+              <div className="flex gap-2 pt-1">
+                <button onClick={() => setEditLog(null)} className="flex-1 h-11 rounded-full bg-slate-100 text-sm font-bold text-slate-600">Cancel</button>
+                <button onClick={saveEditLog} className="flex-1 h-11 rounded-full text-sm font-bold text-white" style={{ backgroundColor: COLORS.primary }}>Save</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

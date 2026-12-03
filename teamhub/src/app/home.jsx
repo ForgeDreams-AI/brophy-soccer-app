@@ -841,7 +841,6 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
   const dashStats = [
     ["Ready", wellness.length ? readyCount : "—", wellness.length ? `/${wellness.length}` : ""],
     ["Logged", wellness.length, `/${playersTotal}`],
-    ["Meals", new Set(mealLogActivityToday.map((a) => a.uid)).size, `/${playersTotal}`],
     ["Players", playersTotal, ""],
   ];
   const coachDashboard = (

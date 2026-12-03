@@ -21,7 +21,7 @@ import { MessagesPage } from "./app/chat";
 import { SIGN_CONSENT_VERSION, sha256Hex } from "./app/documents";
 import { HomePage, MaxesContext, MaxesSheet, PlayerTodayPage, PushApprovalSheet, PushPrompt, TrainHub } from "./app/home";
 import { NameGate, SettingsModal } from "./app/settings";
-import { Avatar, COLORS, EMAIL_FOR_SIGNIN_KEY, EMPTY_OBJ, Header, LIBRARY_MIME_BY_EXT, LoginScreen, NoAccessScreen, TOUR_SEEN_KEY, TRAIN_VIEWS, TeamSwitcher, Toaster, audienceKeysFor, teamPeopleOf, commitInChunks, deleteStorageFile, formatAgo, formatDayKey, isStaffRole, normalizeWellness, readinessFor, reportError, signOutUser, uploadFacePhoto, uploadStamp } from "./app/shared";
+import { Avatar, COLORS, EMAIL_FOR_SIGNIN_KEY, EMPTY_OBJ, Header, LIBRARY_MIME_BY_EXT, LoginScreen, NoAccessScreen, TOUR_SEEN_KEY, TRAIN_VIEWS, TeamSwitcher, Toaster, audienceKeysFor, teamPeopleOf, commitInChunks, deleteStorageFile, formatAgo, formatDayKey, isStaffRole, normalizeWellness, readinessFor, signOutUser, uploadFacePhoto, uploadStamp } from "./app/shared";
 
 // Big screens load on demand (F81 code-splitting): the first screen opens
 // faster, and each of these arrives the first time it's opened.
@@ -697,14 +697,9 @@ export default function TeamHubRolesApp() {
   // year-long streak without downloading the whole history every launch.
   const logged = useCollection(noData ? null : (logsPath), orderBy("createdAt", "desc"), limit(400));
   const addLog = async (data) => {
+    // A player's food log is their own: nothing about it is shared with the
+    // coach (the old "who logged a meal today" marker is no longer written).
     const ref = await addDoc(collection(db, logsPath), { ...data, createdAt: serverTimestamp() });
-    // Bump the activity marker so coach compliance view sees this player today.
-    setDoc(doc(db, "mealLogActivity", `${user.uid}_${today}`), {
-      teamId: activeTeamId,
-      uid: user.uid,
-      date: today,
-      lastLoggedAt: serverTimestamp(),
-    }, { merge: true }).catch(reportError("Couldn't update today's meal check-in"));
     return ref;
   };
   const updateLog = (id, data) =>
@@ -760,11 +755,6 @@ export default function TeamHubRolesApp() {
   }, [logged]);
 
   // Coach-only compliance view — players' read rule would deny these.
-  const mealLogActivityToday = useCollection(
-    noData ? null : (isCoach ? "mealLogActivity" : null),
-    where("teamId", "==", activeTeamId),
-    where("date", "==", today),
-  );
 
   // Player "Today" completion signals — scoped to the current user so the
   // queries satisfy the per-owner read rules.
@@ -862,17 +852,20 @@ export default function TeamHubRolesApp() {
   const removeInvite = (email) => deleteDoc(doc(db, "invitedEmails", email));
   const addInvitesBatch = async (emails, teamId) => {
     const tid = isValidTeamId(teamId) ? teamId : activeTeamId;
-    const batch = writeBatch(db);
-    emails.forEach((e) => {
-      batch.set(doc(db, "invitedEmails", e), {
-        email: e,
-        role: "player",
-        teamId: tid,
-        addedBy: user.name,
-        addedAt: serverTimestamp(),
-      });
-    });
-    await batch.commit();
+    // One at a time, so one problem email can't sink the whole paste, and an
+    // existing invite (another team, or a coach) is never overwritten.
+    const out = { added: [], already: [], blocked: [] };
+    const mine = new Map((invitesRaw || []).map((i) => [(i.email || i.id || "").toLowerCase(), i]));
+    for (const e of emails) {
+      const known = mine.get(e);
+      if (known && (known.teamId || tid) === tid) { out.already.push(e); continue; }
+      try {
+        if (user.role === "orgAdmin" && (known || (await getDoc(doc(db, "invitedEmails", e))).exists())) { out.blocked.push(e); continue; }
+        await setDoc(doc(db, "invitedEmails", e), { email: e, role: "player", teamId: tid, addedBy: user.name, addedAt: serverTimestamp() });
+        out.added.push(e);
+      } catch { out.blocked.push(e); }
+    }
+    return out;
   };
   // Random invite-link code (16 chars, no look-alikes: no 0/O/1/l).
   const makeInviteCode = () => {
@@ -1507,7 +1500,7 @@ export default function TeamHubRolesApp() {
               ))}
             </div>
           )}
-          {activeTab === "home" && effUser.role === "admin" && <HomePage groups={groupsList} addGroup={addGroup} updateGroupMembers={updateGroupMembers} deleteGroup={deleteGroup} user={effUser} isOrgAdmin={user.role === "orgAdmin"} practices={practices} announcements={announcements} addAnnouncement={addAnnouncement} updateAnnouncement={updateAnnouncement} togglePinAnnouncement={togglePinAnnouncement} deleteAnnouncement={deleteAnnouncement} events={events} wellness={wellness} wellnessLoading={isLoading(wellnessRaw)} invites={invites} addInvite={addInvite} removeInvite={removeInvite} addInvitesBatch={addInvitesBatch} setInviteRole={setInviteRole} inviteLinks={inviteLinks} addInviteLink={addInviteLink} removeInviteLink={removeInviteLink} mealLogActivityToday={mealLogActivityToday} documents={documents} addDocument={addDocument} deleteDocument={deleteDocument} signDocument={signDocument} allUsers={allUsers} requestProfileUpdate={requestProfileUpdate} pushNotifications={pushNotifications} addPushNotification={addPushNotification} deletePushNotification={deletePushNotification} sendPushNotificationNow={sendPushNotificationNow} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} />}
+          {activeTab === "home" && effUser.role === "admin" && <HomePage groups={groupsList} addGroup={addGroup} updateGroupMembers={updateGroupMembers} deleteGroup={deleteGroup} user={effUser} isOrgAdmin={user.role === "orgAdmin"} practices={practices} announcements={announcements} addAnnouncement={addAnnouncement} updateAnnouncement={updateAnnouncement} togglePinAnnouncement={togglePinAnnouncement} deleteAnnouncement={deleteAnnouncement} events={events} wellness={wellness} wellnessLoading={isLoading(wellnessRaw)} invites={invites} addInvite={addInvite} removeInvite={removeInvite} addInvitesBatch={addInvitesBatch} setInviteRole={setInviteRole} inviteLinks={inviteLinks} addInviteLink={addInviteLink} removeInviteLink={removeInviteLink} documents={documents} addDocument={addDocument} deleteDocument={deleteDocument} signDocument={signDocument} allUsers={allUsers} requestProfileUpdate={requestProfileUpdate} pushNotifications={pushNotifications} addPushNotification={addPushNotification} deletePushNotification={deletePushNotification} sendPushNotificationNow={sendPushNotificationNow} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} />}
           {activeTab === "home" && effUser.role !== "admin" && <div className="px-5 pt-4 -mb-1"><PushPrompt user={effUser} /></div>}
           {activeTab === "home" && effUser.role !== "admin" && <LatestGameCard user={effUser} activeTeamId={activeTeamId} allUsers={allUsers} positionsByUid={positionsByUid} isStatKeeper={isStatKeeper} statKeepers={statKeepers} lineups={lineups} />}
           {activeTab === "home" && effUser.role !== "admin" && <PlayerTodayPage user={effUser} events={events} announcements={announcements} checkin={checkin} setCheckin={setCheckin} submitWellness={submitWellness} wellnessLoggedToday={wellnessLoggedToday} myWellness={myWellnessToday} loggedToday={loggedToday} waterCups={waterCups} setWaterCups={setWaterCups} documents={documents} signDocument={signDocument} onOpenTrain={(v) => { setTrainView(v); setTab("train"); }} onOpenSchedule={() => setTab("calendar")} practices={practices} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} nutritionTarget={myNutritionGoal} nutritionTotals={myNutritionTotals} profilePrompt={profilePrompt} onOpenProfile={() => setSettingsOpen(true)} onUploadPhoto={uploadOwnPhoto} />}

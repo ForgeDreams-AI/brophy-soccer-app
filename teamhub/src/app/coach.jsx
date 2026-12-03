@@ -773,10 +773,14 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
       return;
     }
     try {
-      await addInvitesBatch(emails, inviteTeamId);
-      setInviteMsg(`Added ${emails.length} email${emails.length === 1 ? "" : "s"} to ${getTeam(inviteTeamId).shortName}.`);
-      setBulkText("");
-      setBulkOpen(false);
+      const r = await addInvitesBatch(emails, inviteTeamId);
+      const parts = [`Added ${r.added.length} email${r.added.length === 1 ? "" : "s"} to ${getTeam(inviteTeamId).shortName}.`];
+      if (r.already.length) parts.push(`${r.already.length} already on the roster.`);
+      if (r.blocked.length) parts.push(`Not added (already invited on another team or as staff — ask the program admin): ${r.blocked.join(", ")}`);
+      setInviteMsg(parts.join(" "));
+      // Keep the ones that didn't go in so they can be sorted out.
+      setBulkText(r.blocked.join("\n"));
+      if (!r.blocked.length) setBulkOpen(false);
     } catch (e) {
       setInviteMsg("Couldn't import — " + (e.message || "check rules."));
     }
