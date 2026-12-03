@@ -1360,8 +1360,9 @@ export default function TeamHubRolesApp() {
   ];
   const playerTabs = [
     { id: "home", label: "Today", icon: Home, title: "Today" },
-    { id: "train", label: "Train", icon: Dumbbell, title: "Train" },
+    // Same order as the coach tabs (Schedule before Train).
     { id: "calendar", label: "Schedule", icon: CalendarIcon, title: "Schedule" },
+    { id: "train", label: "Train", icon: Dumbbell, title: "Train" },
     { id: "messages", label: "Chat", icon: MessageCircle, title: "Team Chat" },
   ];
   const tabs = effUser.role === "admin" ? coachTabs : playerTabs;
@@ -1513,7 +1514,12 @@ export default function TeamHubRolesApp() {
                 {trainView === "library" && <LibraryPage key={libraryFocus?.at || 0} focus={libraryFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} items={libraryItems} activeTeamId={activeTeamId} addItem={addLibraryItem} updateItem={updateLibraryItem} deleteItem={deleteLibraryItem} />}
                 {trainView === "videos" && <VideosPage key={videoFocus?.at || 0} focus={videoFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} videos={videos} addVideo={addVideo} updateVideo={updateVideo} deleteVideo={deleteVideo} importVideos={importVideos} videoFolders={videoFolderDocs} addVideoFolder={addVideoFolder} renameVideoFolder={renameVideoFolder} deleteVideoFolder={deleteVideoFolder} />}
               </div>
-            ) : <TrainHub onPick={setTrainView} />
+            ) : <TrainHub onPick={setTrainView} info={{
+              gym: teamWorkouts.length ? `${teamWorkouts.length} team workout${teamWorkouts.length === 1 ? "" : "s"} ready` : "",
+              nutrition: `Water today: ${waterCups} cup${waterCups === 1 ? "" : "s"}${recipes.length ? ` · ${recipes.length} recipes` : ""}`,
+              videos: videos.length ? `${videos.length} video${videos.length === 1 ? "" : "s"}` : "",
+              library: libraryItems.length ? `${libraryItems.length} file${libraryItems.length === 1 ? "" : "s"}` : "",
+            }} />
           )}
           {activeTab === "practice" && effUser.role === "admin" && (
             <CoachCenterPage

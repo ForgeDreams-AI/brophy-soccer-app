@@ -313,7 +313,7 @@ export const COLORS = {
   accent: "#A6192E",      // Brophy red (site --brophy-red variable)
   accentSoft: "#FBECEC",  // pale red backgrounds (derived)
   success: "#00B27A",
-  bg: "#FAF4F4",          // subtle red tint so the app doesn't feel generic-white (derived)
+  bg: "#F4F5F7",          // neutral light grey, so red always means "tap here"
   border: "#E2E8F0",
   textSecondary: "#64748B",
 };

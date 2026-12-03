@@ -1179,6 +1179,8 @@ export const CoachCenterPage = ({ initialView = null, liveGameCount = 0, practic
   const announcements = announcementsProps?.announcements || [];
   const todayStr = teamDateKey();
   const upcomingCount = events.filter((e) => (e.date || "") >= todayStr).length;
+  // Game Day stands out only on a game day; otherwise every card looks alike.
+  const gameToday = events.some((e) => e.date === todayStr && /game|match/i.test(`${e.type || ""}`));
   // Pending invites = roster emails nobody has signed in with yet. The
   // roster is small, so this is computed inline (no memo needed).
   const signedEmails = new Set(allUsers.map((u) => (u.email || "").toLowerCase()));
@@ -1186,7 +1188,7 @@ export const CoachCenterPage = ({ initialView = null, liveGameCount = 0, practic
 
   const tiles = [
     { id: "practice", label: "Practice", sub: "Drill library, sessions & programs", icon: ClipboardList, badge: `${practices.length} session${practices.length === 1 ? "" : "s"} · ${programs.length} program${programs.length === 1 ? "" : "s"}` },
-    { id: "gameday", label: "Game Day", sub: "Build & share your starting line-up", icon: Goal, badge: `${lineups.length} saved line-up${lineups.length === 1 ? "" : "s"}`, highlight: true },
+    { id: "gameday", label: "Game Day", sub: "Build & share your starting line-up", icon: Goal, badge: gameToday ? "Game today" : `${lineups.length} saved line-up${lineups.length === 1 ? "" : "s"}`, highlight: gameToday },
     { id: "stats", label: "Game Stats", sub: "Track games live, season stats", icon: BarChart3, badge: "Live tracker", alert: liveGameCount > 0 ? `${liveGameCount} live now` : null },
     { id: "roster", label: "Roster & Invites", sub: "Players, coaches & invite links", icon: Users, badge: `${invites.length} on roster`, alert: pendingCount > 0 ? `${pendingCount} pending` : null },
     { id: "calendar", label: "Calendar", sub: "Practices, games & events", icon: CalendarIcon, badge: `${upcomingCount} upcoming` },
@@ -1218,7 +1220,7 @@ export const CoachCenterPage = ({ initialView = null, liveGameCount = 0, practic
           return (
             <button key={t.id} onClick={() => setView(t.id)} className={`rounded-2xl p-4 shadow-sm flex flex-col items-start gap-2.5 text-left ${t.highlight ? "text-white" : "bg-white border border-slate-100"}`} style={t.highlight ? { backgroundColor: COLORS.primary } : {}}>
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${t.highlight ? "bg-white/15" : ""}`} style={t.highlight ? {} : { backgroundColor: COLORS.accentSoft }}>
-                <Icon className="w-5 h-5" style={{ color: COLORS.accent }} />
+                <Icon className="w-5 h-5" style={{ color: t.highlight ? "#fff" : COLORS.accent }} />
               </div>
               <div className="min-w-0">
                 <div className={`font-bold text-sm leading-tight ${t.highlight ? "" : "text-slate-900"}`}>{t.label}</div>

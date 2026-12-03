@@ -478,7 +478,7 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
   );
 };
 
-export const TrainHub = ({ onPick }) => {
+export const TrainHub = ({ onPick, info = {} }) => {
   const cards = [
     ["gym", "Workouts", Dumbbell, "Your lifts & exercises"],
     ["nutrition", "Nutrition", Apple, "Meals, recipes & water"],
@@ -487,11 +487,10 @@ export const TrainHub = ({ onPick }) => {
   ];
   return (
     <div className="px-5 pt-5 pb-4 space-y-3">
-      <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-400">Train</h3>
       {cards.map(([id, label, Icon, sub]) => (
         <button key={id} onClick={() => onPick(id)} className="w-full bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center gap-4 text-left">
           <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: COLORS.accentSoft }}><Icon className="w-6 h-6" style={{ color: COLORS.accent }} /></div>
-          <div className="flex-1 min-w-0"><div className="font-bold text-slate-900">{label}</div><div className="text-xs text-slate-500">{sub}</div></div>
+          <div className="flex-1 min-w-0"><div className="font-bold text-slate-900">{label}</div><div className="text-xs text-slate-500">{sub}</div>{info[id] && <div className="text-[11px] font-bold mt-0.5" style={{ color: COLORS.accent }}>{info[id]}</div>}</div>
           <ChevronRight className="w-5 h-5 text-slate-300" />
         </button>
       ))}

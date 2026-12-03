@@ -1066,6 +1066,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
     () => (isAdmin || isOrgAdmin ? allUsers.filter((u) => !isStaffRole(u.role) && u.id !== user.uid) : []),
     [allUsers, isAdmin, isOrgAdmin, user.uid],
   );
+  const [showAllDm, setShowAllDm] = useState(false);
   const startDmWith = (uid) => {
     const p = dmPlayers.find((u) => u.id === uid);
     if (!p) return;
@@ -1411,6 +1412,8 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
   // direct messages — never mixed into one flat list.
   const channelConvs = convList.filter((c) => c.channel);
   const dmConvs = convList.filter((c) => c.dm);
+  const dmIds = new Set(dmConvs.map((c) => c.id));
+  const newDmPlayers = dmPlayers.filter((p) => !dmIds.has(`dm:${p.id}`)).sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email)));
 
   // One conversation row, shared by the Channels and Direct messages
   // sections (avatar, name, unread badge, last-message preview, time).
@@ -1464,20 +1467,29 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
           {(
             <>
               <div className="px-4 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Direct messages</div>
-              {dmPlayers.length > 0 && (
-                <div className="px-4 pb-2">
-                  <select value="" onChange={(e) => startDmWith(e.target.value)} aria-label="Message a player" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs bg-white text-slate-600">
-                    <option value="">+ Message a player…</option>
-                    {dmPlayers.map((p) => <option key={p.id} value={p.id}>{p.name || p.email}</option>)}
-                  </select>
-                </div>
-              )}
-              {dmConvs.length === 0 ? (
-                <p className="px-4 py-2 text-xs text-slate-400 italic">No direct messages yet.</p>
-              ) : (
+              {dmConvs.length > 0 && (
                 <ul className="divide-y divide-slate-100">
                   {dmConvs.map((c) => convRow(c))}
                 </ul>
+              )}
+              {dmConvs.length === 0 && newDmPlayers.length === 0 && <p className="px-4 py-2 text-xs text-slate-400 italic">No direct messages yet.</p>}
+              {/* Players you haven't messaged yet: tap one to start. */}
+              {newDmPlayers.length > 0 && (
+                <>
+                  {dmConvs.length > 0 && <div className="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Message a player</div>}
+                  <ul className="divide-y divide-slate-100">
+                    {(showAllDm ? newDmPlayers : newDmPlayers.slice(0, 5)).map((p) => (
+                      <li key={p.id} className="bg-white hover:bg-slate-50">
+                        <button onClick={() => startDmWith(p.id)} aria-label={`Message ${p.name || p.email}`} className="w-full flex items-center gap-3 px-4 py-2.5 text-left">
+                          <Avatar photoURL={p.photoURL} initials={p.initials || (p.name || "?")[0]} size={36} />
+                          <span className="flex-1 min-w-0 text-sm font-semibold text-slate-800 truncate">{p.name || p.email}</span>
+                          <span className="text-[11px] font-bold" style={{ color: COLORS.accent }}>Message</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {newDmPlayers.length > 5 && <button onClick={() => setShowAllDm((v) => !v)} className="w-full px-4 py-2.5 text-xs font-bold text-slate-500 text-left bg-white border-t border-slate-100">{showAllDm ? "Show fewer" : `Show all ${newDmPlayers.length} players`}</button>}
+                </>
               )}
             </>
           )}

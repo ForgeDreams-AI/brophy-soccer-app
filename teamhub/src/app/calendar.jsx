@@ -348,6 +348,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
   const [visibility, setVisibility] = useState({ mode: "everyone", groupIds: [], uids: [] });
   const [importing, setImporting] = useState(false);
   const [groupsOpen, setGroupsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [csvText, setCsvText] = useState("");
   const [importMsg, setImportMsg] = useState("");
   const [silentImport, setSilentImport] = useState(true);
@@ -608,7 +609,13 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
       .filter((e) => parseLocalDate(e.date) >= today0)
       .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
     const grouped = upcoming.reduce((acc, e) => ((acc[e.date] = acc[e.date] || []).push(e), acc), {});
-    if (!upcoming.length) return <p className="text-sm text-slate-400 italic text-center py-12 bg-white rounded-2xl shadow-sm border border-slate-100">No upcoming events.</p>;
+    if (!upcoming.length) return (
+      <div className="text-center py-10 px-6 bg-white rounded-2xl shadow-sm border border-slate-100">
+        <p className="text-sm font-bold text-slate-700">Nothing coming up</p>
+        <p className="text-xs text-slate-500 mt-0.5">{isAdmin ? "Add a practice or game and the team sees it here." : "Your coach hasn't added anything yet. You can add your own events."}</p>
+        <button onClick={() => { setAdding(true); setAddMode(isAdmin ? "team" : "personal"); }} className="mt-3 text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-full text-white" style={{ backgroundColor: COLORS.primary }}>{isAdmin ? "Add your first event" : "Add an event"}</button>
+      </div>
+    );
     return Object.entries(grouped).map(([date, evs]) => (
       <div key={date}>
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">{parseLocalDate(date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</h4>
@@ -623,14 +630,18 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
     <div className="px-5 pt-5 pb-4 space-y-4">
       {/* Header row */}
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-base font-bold text-slate-900">Schedule</h3>
+        <div className="relative">
+          {isAdmin && (
+            <button onClick={() => setMoreOpen((o) => !o)} aria-label="More schedule options" aria-expanded={moreOpen} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600">More</button>
+          )}
+          {moreOpen && (
+            <div className="absolute left-0 top-full mt-1 z-20 bg-white rounded-2xl shadow-lg border border-slate-100 p-1 w-56">
+              <button onClick={() => { setMoreOpen(false); setGroupsOpen(true); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50"><span className="block text-sm font-bold text-slate-900">Groups</span><span className="block text-[11px] text-slate-500">Who sees which events</span></button>
+              <button onClick={() => { setMoreOpen(false); setImporting(!importing); setImportMsg(""); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50"><span className="block text-sm font-bold text-slate-900">Import a schedule</span><span className="block text-[11px] text-slate-500">Paste or upload many events at once</span></button>
+            </div>
+          )}
+        </div>
         <div className="flex gap-2">
-          {isAdmin && (
-            <button onClick={() => setGroupsOpen(true)} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full border-2 bg-white" style={{ borderColor: COLORS.primary, color: COLORS.primary }}>Groups</button>
-          )}
-          {isAdmin && (
-            <button onClick={() => { setImporting(!importing); setImportMsg(""); }} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full border-2 bg-white" style={{ borderColor: COLORS.primary, color: COLORS.primary }}>Import</button>
-          )}
           <button onClick={() => { setAdding(!adding); setAddMode(isAdmin ? "team" : "personal"); }} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full text-white flex items-center gap-1" style={{ backgroundColor: COLORS.primary }}>
             <Plus className="w-3 h-3" /> Add
           </button>
