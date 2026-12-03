@@ -142,7 +142,7 @@ export const SignaturePad = ({ onChange }) => {
       <canvas ref={canvasRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
         className="w-full h-32 rounded-xl border border-dashed border-slate-300 bg-slate-50 touch-none" aria-label="Draw your signature" />
       <div className="flex items-center justify-between mt-1">
-        <span className="text-[10px] text-slate-400">Sign with your finger or mouse</span>
+        <span className="text-[10px] text-slate-500">Sign with your finger or mouse</span>
         <button type="button" onClick={clear} className="text-[11px] font-semibold text-slate-500">Clear</button>
       </div>
     </div>
@@ -191,7 +191,7 @@ export const SignDocumentModal = ({ user, d, onSign, onClose }) => {
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5" />
           <span>{consent}</span>
         </label>
-        <p className="text-[10px] text-slate-400">Signing as {user.email}. The date and time come from the server, and the record is tied to this exact file — it can't be edited afterwards.</p>
+        <p className="text-[10px] text-slate-500">Signing as {user.email}. The date and time come from the server, and the record is tied to this exact file — it can't be edited afterwards.</p>
         <button onClick={submit} disabled={!ready} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Signing…" : "Agree & Sign"}</button>
       </div>
     </div>
@@ -255,7 +255,7 @@ export const DocumentRow = ({ user, d, isAdmin, rosterCount = 0, onDelete, onSig
                 <span className="min-w-0 flex-1">
                   <span className="font-semibold text-slate-800">{s.typedName || s.name}</span>
                   {s.email ? <span className="text-slate-400"> · {s.email}</span> : null}
-                  <span className="block text-[10px] text-slate-400">{fmtWhen(s)}{s.consentVersion ? "" : " · legacy (typed name only)"}</span>
+                  <span className="block text-[10px] text-slate-500">{fmtWhen(s)}{s.consentVersion ? "" : " · legacy (typed name only)"}</span>
                 </span>
                 {s.drawing && <img src={s.drawing} alt={`Signature of ${s.typedName}`} className="h-8 w-20 object-contain bg-slate-50 rounded border border-slate-100" />}
               </li>

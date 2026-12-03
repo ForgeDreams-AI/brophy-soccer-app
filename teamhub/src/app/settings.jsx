@@ -29,7 +29,7 @@ export const initialsOf = (name) =>
 // outright (decision 2026-11-08, §10) — no feedback form exists anywhere.
 export const ROLE_LABELS = { player: "Player", statistician: "Statistician", admin: "Team Coach", orgAdmin: "Org Admin" };
 
-export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, isOrgAdmin = false, orgUsers = [], setUserRoleAndTeams }) => {
+export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefresh = null, onPreview = null, isOrgAdmin = false, orgUsers = [], setUserRoleAndTeams }) => {
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(user.name || "");
   const [savingName, setSavingName] = useState(false);
@@ -242,7 +242,7 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, isOrgAdm
             <h4 className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 mb-2 px-1">Team &amp; Role</h4>
             <div className="bg-slate-50 rounded-2xl p-4 space-y-2">
               <div className="flex items-center gap-2">
-                <span className="text-[9px] font-black uppercase tracking-[0.14em] px-2 py-0.5 rounded-md" style={roleBadgeStyle(user.role)}>
+                <span className="text-[10px] font-black uppercase tracking-[0.14em] px-2 py-0.5 rounded-md" style={roleBadgeStyle(user.role)}>
                   {ROLE_LABELS[user.role] || "Player"}
                 </span>
                 <span className="text-xs text-slate-600">
@@ -285,18 +285,18 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, isOrgAdm
                             <div className="flex-1 min-w-0">
                               <div className="text-sm font-semibold text-slate-900 truncate">
                                 {u.name || u.email}
-                                {isSelf && <span className="ml-1.5 text-[10px] font-bold text-slate-400 uppercase">You</span>}
+                                {isSelf && <span className="ml-1.5 text-[10px] font-bold text-slate-500 uppercase">You</span>}
                               </div>
                               <div className="text-[11px] text-slate-500 truncate font-mono">{u.email}</div>
                               <div className="flex flex-wrap items-center gap-1 mt-1">
-                                <span className="text-[9px] font-black uppercase tracking-[0.12em] px-2 py-0.5 rounded-md" style={roleBadgeStyle(u.role)}>
+                                <span className="text-[10px] font-black uppercase tracking-[0.12em] px-2 py-0.5 rounded-md" style={roleBadgeStyle(u.role)}>
                                   {ROLE_LABELS[u.role] || "Player"}
                                 </span>
                                 {u.role === "player" && !u.photoURL && (
-                                  <span className="text-[9px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md bg-amber-100 text-amber-700">No photo</span>
+                                  <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md bg-amber-100 text-amber-700">No photo</span>
                                 )}
                                 {teams.map((t) => (
-                                  <span key={t} className="text-[9px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">{getTeamShortName(t)}</span>
+                                  <span key={t} className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">{getTeamShortName(t)}</span>
                                 ))}
                               </div>
                             </div>
@@ -437,6 +437,26 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, isOrgAdm
             )}
             <NotificationPrefs user={user} />
           </section>
+
+          {(onRefresh || onPreview) && (
+            <section>
+              <h4 className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 mb-2 px-1">App</h4>
+              <div className="space-y-2">
+                {onPreview && (
+                  <button onClick={onPreview} className="w-full bg-slate-50 rounded-2xl p-4 text-left flex items-center justify-between hover:bg-slate-100">
+                    <span><span className="block text-sm font-semibold text-slate-900">View as player</span><span className="block text-[11px] text-slate-500">See the app the way your players do</span></span>
+                    <span className="text-lg" aria-hidden="true">👁️</span>
+                  </button>
+                )}
+                {onRefresh && (
+                  <button onClick={onRefresh} className="w-full bg-slate-50 rounded-2xl p-4 text-left flex items-center justify-between hover:bg-slate-100">
+                    <span><span className="block text-sm font-semibold text-slate-900">Refresh</span><span className="block text-[11px] text-slate-500">Reload the latest from the server</span></span>
+                    <span className="text-lg" aria-hidden="true">🔄</span>
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
 
           {/* ABOUT */}
           {onReplayTour && (

@@ -162,7 +162,7 @@ export const SendToChatSheet = ({ label, chatGroups = [], onSend, onClose, note 
               {busy === ch.id ? <span className="inline-block w-4 h-4 border-2 border-slate-300 border-t-transparent rounded-full animate-spin" /> : <Send className="w-4 h-4" style={{ color: COLORS.primary }} />}
             </button>
           ))}
-          <p className="text-[10px] text-slate-400 leading-relaxed px-1 pt-1">{note}</p>
+          <p className="text-[10px] text-slate-500 leading-relaxed px-1 pt-1">{note}</p>
         </div>
       </div>
     </div>
@@ -490,7 +490,7 @@ export const VideosPage = ({ user, videos, addVideo, updateVideo, deleteVideo, i
             <button onClick={doImport} className="flex-1 py-2 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Import</button>
           </div>
           {importMsg && <p className="text-[10px] font-semibold px-1" style={{ color: importMsg.startsWith("Imported") ? COLORS.success : "#dc2626" }}>{importMsg}</p>}
-          <p className="text-[10px] text-slate-400 leading-relaxed px-1">
+          <p className="text-[10px] text-slate-500 leading-relaxed px-1">
             Columns: <span className="font-mono">title,url,cat,dur,diff,desc,type,subfolder</span>. <span className="font-semibold">cat</span> is a folder name. New folders are created automatically. <span className="font-semibold">subfolder</span> is optional, the name of a subfolder inside that folder, blank for none. <span className="font-semibold">diff</span> Easy/Medium/Hard. <span className="font-semibold">type</span> video/audio/external. Wrap descriptions containing commas in "quotes".
           </p>
         </div></div>

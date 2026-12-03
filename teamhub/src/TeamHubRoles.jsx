@@ -1397,7 +1397,7 @@ export default function TeamHubRolesApp() {
           <span className="flex-1 min-w-0">
             <span className="flex items-center justify-between gap-2">
               <span className="text-[13px] font-bold text-slate-900 truncate">{inAppBanner.title}</span>
-              <span className="text-[10px] text-slate-400 flex-shrink-0">now</span>
+              <span className="text-[10px] text-slate-500 flex-shrink-0">now</span>
             </span>
             {inAppBanner.body && <span className="block text-[13px] text-slate-600 leading-snug line-clamp-2">{inAppBanner.body}</span>}
           </span>
@@ -1423,7 +1423,7 @@ export default function TeamHubRolesApp() {
           <div className="px-5 pt-6 pb-4 flex items-center gap-3 border-b border-slate-100">
             <img src="/brand/logo.png" alt="" className="w-11 h-11 object-contain" />
             <div className="min-w-0">
-              <div className="text-[10px] font-bold tracking-[0.18em] text-slate-400 leading-none">BROPHY</div>
+              <div className="text-[10px] font-bold tracking-[0.18em] text-slate-500 leading-none">BROPHY</div>
               <div className="text-lg font-bold text-slate-900 leading-tight">Brophy Soccer</div>
               <div className="text-[11px] font-semibold truncate" style={{ color: COLORS.primary }}>{getTeam(activeTeamId).name}</div>
             </div>
@@ -1450,7 +1450,7 @@ export default function TeamHubRolesApp() {
                   <span className="relative">
                     <Icon className="w-5 h-5" style={{ color: active ? COLORS.accent : COLORS.textSecondary }} fill={active ? COLORS.accent : "none"} strokeWidth={active ? 2.5 : 2} />
                     {badge > 0 && (
-                      <span className="absolute -top-1.5 -right-2 text-[9px] font-bold text-white rounded-full px-1 min-w-[15px] h-[15px] flex items-center justify-center leading-none border border-white" style={{ backgroundColor: "#DC2626" }}>{badge > 99 ? "99+" : badge}</span>
+                      <span className="absolute -top-1.5 -right-2 text-[10px] font-bold text-white rounded-full px-1 min-w-[15px] h-[15px] flex items-center justify-center leading-none border border-white" style={{ backgroundColor: "#DC2626" }}>{badge > 99 ? "99+" : badge}</span>
                     )}
                   </span>
                   {t.label}
@@ -1471,9 +1471,9 @@ export default function TeamHubRolesApp() {
         {/* Content column — the phone/tablet column and the desktop content area. */}
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {updateReady && <UpdateBanner onReload={reload} color={COLORS.primary} />}
-        <Header title={title} user={effUser} onAvatarClick={() => setSettingsOpen(true)} onPreview={() => { setPreviewAsPlayer(true); setTab("home"); }} onRefresh={resyncFirestore} refreshing={firestoreSyncing} stale={firestoreStale} />
+        <Header title={title} user={effUser} onAvatarClick={() => setSettingsOpen(true)} refreshing={firestoreSyncing} stale={firestoreStale} />
         {canSeeMultipleTeams && <TeamSwitcher teams={visibleTeams} activeTeamId={activeTeamId} onSelect={setPreferredTeamId} />}
-        {settingsOpen && <SettingsModal user={user} onClose={() => setSettingsOpen(false)} onSignOut={() => signOutUser(user.uid)} onReplayTour={() => { setSettingsOpen(false); setShowTour(true); }} isOrgAdmin={user.role === "orgAdmin"} orgUsers={orgUsers} setUserRoleAndTeams={setUserRoleAndTeams} />}
+        {settingsOpen && <SettingsModal user={user} onClose={() => setSettingsOpen(false)} onSignOut={() => signOutUser(user.uid)} onReplayTour={() => { setSettingsOpen(false); setShowTour(true); }} onRefresh={() => { setSettingsOpen(false); resyncFirestore(); }} onPreview={effUser.role === "admin" ? () => { setSettingsOpen(false); setPreviewAsPlayer(true); setTab("home"); } : null} isOrgAdmin={user.role === "orgAdmin"} orgUsers={orgUsers} setUserRoleAndTeams={setUserRoleAndTeams} />}
         {!tourOpen && <PushApprovalSheet user={user} />}
         <WelcomeTour key={tourOpen ? "tour-open" : "tour-closed"} open={tourOpen} role={effUser.role} onClose={closeTour} user={user} onUploadPhoto={uploadOwnPhoto} />
         {previewAsPlayer && realIsAdmin && (
@@ -1544,10 +1544,10 @@ export default function TeamHubRolesApp() {
                   <span className="relative">
                     <Icon className="w-5 h-5" style={{ color: active ? COLORS.accent : COLORS.textSecondary }} fill={active ? COLORS.accent : "none"} strokeWidth={active ? 2.5 : 2} />
                     {badge > 0 && (
-                      <span className="absolute -top-1.5 -right-2 text-[9px] font-bold text-white rounded-full px-1 min-w-[15px] h-[15px] flex items-center justify-center leading-none border border-white" style={{ backgroundColor: "#DC2626" }}>{badge > 99 ? "99+" : badge}</span>
+                      <span className="absolute -top-1.5 -right-2 text-[10px] font-bold text-white rounded-full px-1 min-w-[15px] h-[15px] flex items-center justify-center leading-none border border-white" style={{ backgroundColor: "#DC2626" }}>{badge > 99 ? "99+" : badge}</span>
                     )}
                   </span>
-                  <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: active ? COLORS.accent : COLORS.textSecondary }}>{t.label}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: active ? COLORS.accent : COLORS.textSecondary }}>{t.label}</span>
                 </button>
               );
             })}

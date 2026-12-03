@@ -132,7 +132,7 @@ export function FormationSheet({ game, events = [], players, playerById, onClose
         <FormationPitch slots={shown} picked={picked} onPick={pick} renderSpot={(sl) => (
           <>
             <span className={`rounded-full ${picked === sl.id ? "ring-4 ring-yellow-300" : "ring-2 ring-white/70"}`}><Face p={playerById[sl.uid] || { initials: "–" }} size={30} /></span>
-            <span className="mt-0.5 text-[9px] font-black text-white/80">{sl.label}</span>
+            <span className="mt-0.5 text-[10px] font-black text-white/80">{sl.label}</span>
             <span className="text-[10px] font-bold text-white leading-tight drop-shadow">{sl.uid ? shortName(playerById[sl.uid]?.name) : "Empty"}</span>
           </>
         )} />
@@ -162,16 +162,16 @@ export function FormationCard({ game, events, playerById, onEdit }) {
           const first = spells[0];
           return (
             <>
-              <span className="text-[9px] font-black text-white/80">{sl.label}</span>
+              <span className="text-[10px] font-black text-white/80">{sl.label}</span>
               <span className="text-[11px] font-black text-white leading-tight drop-shadow">{first ? shortName(playerById[first.uid]?.name) || "?" : "—"}</span>
               {spells.slice(1).map((sp, i) => (
-                <span key={i} className={`text-[9px] font-semibold leading-tight drop-shadow ${sp.moved ? "text-sky-200" : "text-yellow-200"}`}>{sp.moved ? "↔" : "↳"} {shortName(playerById[sp.uid]?.name) || "?"} {minuteOf(sp.from)}′</span>
+                <span key={i} className={`text-[10px] font-semibold leading-tight drop-shadow ${sp.moved ? "text-sky-200" : "text-yellow-200"}`}>{sp.moved ? "↔" : "↳"} {shortName(playerById[sp.uid]?.name) || "?"} {minuteOf(sp.from)}′</span>
               ))}
             </>
           );
         }} />
       </div>
-      <p className="text-[10px] text-slate-400 mt-1.5">↳ = came on in that spot · ↔ = moved into that spot. Passes are read as forward / back / sideways from these spots.</p>
+      <p className="text-[10px] text-slate-500 mt-1.5">↳ = came on in that spot · ↔ = moved into that spot. Passes are read as forward / back / sideways from these spots.</p>
     </div>
   );
 }

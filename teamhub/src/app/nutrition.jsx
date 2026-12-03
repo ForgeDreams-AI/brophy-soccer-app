@@ -52,11 +52,11 @@ export const NutritionHero = ({ totals, goal, streak, waterCups, setWaterCups })
         </div>
         <div className="grid grid-cols-2 gap-2 pt-1">
           <div className="rounded-xl px-3 py-2" style={{ backgroundColor: "rgba(255,255,255,0.10)" }}>
-            <div className="text-[9px] uppercase tracking-wider font-bold opacity-70">Carbs</div>
+            <div className="text-[10px] uppercase tracking-wider font-bold opacity-70">Carbs</div>
             <div className="text-base font-bold">{totals.c}g</div>
           </div>
           <div className="rounded-xl px-3 py-2" style={{ backgroundColor: "rgba(255,255,255,0.10)" }}>
-            <div className="text-[9px] uppercase tracking-wider font-bold opacity-70">Fat</div>
+            <div className="text-[10px] uppercase tracking-wider font-bold opacity-70">Fat</div>
             <div className="text-base font-bold">{totals.f}g</div>
           </div>
         </div>
@@ -165,7 +165,7 @@ export const MyNutritionGoalSection = ({ goal, totals = { cal: 0, protein: 0 }, 
           <div className="space-y-2">
             {goal.cal > 0 && <TargetBar label="Calories" value={totals.cal} goal={goal.cal} unit="kcal" />}
             {goal.protein > 0 && <TargetBar label="Protein" value={totals.protein} goal={goal.protein} unit="g" />}
-            <p className="text-[10px] text-slate-400">Your goal is just for you — coaches don't set it.</p>
+            <p className="text-[10px] text-slate-500">Your goal is just for you — coaches don't set it.</p>
           </div>
         ) : open ? (
           <div className="space-y-2">
@@ -179,7 +179,7 @@ export const MyNutritionGoalSection = ({ goal, totals = { cal: 0, protein: 0 }, 
             {oddProtein && (
               <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 leading-snug">⚠️ Most athletes need about 0.5–0.9 g of protein per lb of bodyweight (1.2–2.0 g/kg) — roughly 70–160 g a day.</p>
             )}
-            <p className="text-[10px] text-slate-400 leading-snug">Guide for teen soccer players: calories 2,400–3,500+ on training days (more if you're growing fast or play two sports); protein 1.2–2.0 g per kg bodyweight (a 150 lb player ≈ 80–135 g), spread across meals.</p>
+            <p className="text-[10px] text-slate-500 leading-snug">Guide for teen soccer players: calories 2,400–3,500+ on training days (more if you're growing fast or play two sports); protein 1.2–2.0 g per kg bodyweight (a 150 lb player ≈ 80–135 g), spread across meals.</p>
             <div className="flex gap-2">
               <button onClick={save} disabled={busy || (!cal && !protein)} className="flex-1 py-2 rounded-full text-xs font-bold uppercase tracking-wider text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Saving…" : "Save goal"}</button>
               <button onClick={() => setOpen(false)} className="px-4 py-2 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Cancel</button>
@@ -209,13 +209,13 @@ export const RecipeDetails = ({ m }) => (
     )}
     {m.ingredients && m.ingredients.length > 0 && (
       <div>
-        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Ingredients</div>
+        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Ingredients</div>
         <ul className="list-disc pl-4 space-y-0.5">{m.ingredients.map((x, i) => <li key={i}>{x}</li>)}</ul>
       </div>
     )}
     {m.steps && m.steps.length > 0 && (
       <div>
-        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Steps</div>
+        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Steps</div>
         <ol className="list-decimal pl-4 space-y-1">{m.steps.map((x, i) => <li key={i}>{x}</li>)}</ol>
       </div>
     )}
@@ -607,7 +607,7 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
               </div>
               <button onClick={doImport} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Import Recipes</button>
             </div>
-            <p className="text-[10px] text-slate-400 leading-relaxed px-1">Columns: name, category, calories, protein, carbs, fat, prep. New categories are created automatically. The header row is optional.</p>
+            <p className="text-[10px] text-slate-500 leading-relaxed px-1">Columns: name, category, calories, protein, carbs, fat, prep. New categories are created automatically. The header row is optional.</p>
           </div>
         )}
 
@@ -645,13 +645,13 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
           <div className="space-y-3">
             {savedFoods.length > 0 && (
               <div>
-                <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5 px-1 flex items-center gap-1"><Star className="w-3 h-3" style={{ color: COLORS.accent }} /> Saved foods</p>
+                <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5 px-1 flex items-center gap-1"><Star className="w-3 h-3" style={{ color: COLORS.accent }} /> Saved foods</p>
                 <div className="flex flex-wrap gap-1.5">
                   {savedFoods.map((s) => (
                     <div key={s.id} className="flex items-center rounded-full border overflow-hidden bg-white" style={{ borderColor: COLORS.border }}>
                       <button onClick={() => quickLog(s)} title={`Log ${s.name}`} className="pl-3 pr-2 py-1.5 text-left">
                         <span className="text-xs font-semibold text-slate-800">{s.name}</span>
-                        <span className="text-[10px] text-slate-400 ml-1.5">{s.cal} cal</span>
+                        <span className="text-[10px] text-slate-500 ml-1.5">{s.cal} cal</span>
                       </button>
                       <button onClick={() => fillFromFood(s)} title="Edit portion" className="px-1.5 py-1.5 text-slate-300 hover:text-slate-600 border-l" style={{ borderColor: COLORS.border }}><Pencil className="w-3 h-3" /></button>
                       <button onClick={() => { if (confirm(`Remove "${s.name}" from saved foods?`)) Promise.resolve(deleteSavedFood(s.id)).catch(reportError("Couldn't remove it")); }} title="Remove from saved" className="px-2 py-1.5 text-slate-300 hover:text-red-500 border-l" style={{ borderColor: COLORS.border }}><X className="w-3 h-3" /></button>
@@ -662,13 +662,13 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
             )}
             {recentFoods.length > 0 && (
               <div>
-                <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5 px-1 flex items-center gap-1"><Clock className="w-3 h-3" /> Recent</p>
+                <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5 px-1 flex items-center gap-1"><Clock className="w-3 h-3" /> Recent</p>
                 <div className="flex flex-wrap gap-1.5">
                   {recentFoods.map((r, i) => (
                     <div key={i} className="flex items-center rounded-full border overflow-hidden bg-white" style={{ borderColor: COLORS.border }}>
                       <button onClick={() => quickLog(r)} title={`Log ${r.name}`} className="pl-3 pr-2 py-1.5 text-left">
                         <span className="text-xs font-semibold text-slate-800">{r.name}</span>
-                        <span className="text-[10px] text-slate-400 ml-1.5">{r.cal} cal</span>
+                        <span className="text-[10px] text-slate-500 ml-1.5">{r.cal} cal</span>
                       </button>
                       <button onClick={() => saveFood(r)} title={isSaved(r.name) ? "Saved" : "Save to favorites"} className="px-2 py-1.5 border-l" style={{ borderColor: COLORS.border, color: isSaved(r.name) ? COLORS.accent : "#cbd5e1" }}><Star className="w-3 h-3" fill={isSaved(r.name) ? COLORS.accent : "none"} /></button>
                     </div>
@@ -696,7 +696,7 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
             )}
             <div className="relative">
               <input value={manual.name} onChange={(e) => setManual({ ...manual, name: e.target.value })} placeholder="Search foods or type your own…" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-              {searching && searchActive && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-semibold">searching…</span>}
+              {searching && searchActive && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-500 font-semibold">searching…</span>}
             </div>
             {searchErr && <p className="text-[10px] text-red-500 font-medium px-1">{searchErr}</p>}
             {searchActive && searchResults.length > 0 && (
@@ -719,7 +719,7 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
                 <span className="font-semibold">Amount eaten</span>
                 <input type="number" min="0" value={grams} onChange={(e) => changeGrams(e.target.value)} className="w-20 border border-slate-200 rounded-lg px-2 py-1.5 text-sm" />
                 <span>g</span>
-                <span className="text-[10px] text-slate-400">(values scale from per-100 g)</span>
+                <span className="text-[10px] text-slate-500">(values scale from per-100 g)</span>
               </label>
             )}
             <div className="grid grid-cols-2 gap-2"><input type="number" value={manual.cal} onChange={(e) => setManual({ ...manual, cal: e.target.value })} placeholder="Calories" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" /><input type="number" value={manual.p} onChange={(e) => setManual({ ...manual, p: e.target.value })} placeholder="Protein g" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" /></div>
@@ -753,7 +753,7 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
                           <button onClick={() => removeLog(l.id)} aria-label={`Remove ${l.name}`} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                         </div>
                         <div className="mt-2 pl-12">
-                          <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">How did you feel after?</div>
+                          <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">How did you feel after?</div>
                           <div className="flex gap-1.5">
                             {FEELINGS.map((f) => (
                               <button key={f} onClick={() => rate(l.id, f)} className="text-[10px] font-bold px-2.5 py-1 rounded-full border transition-all" style={l.feeling === f ? { backgroundColor: FEELING_COLOR[f], color: "white", borderColor: FEELING_COLOR[f] } : { color: COLORS.textSecondary, borderColor: COLORS.border }}>{f}</button>
@@ -812,13 +812,13 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1">
                 <h4 className="font-bold text-sm text-slate-900">{m.name}</h4>
-                {m.sub && <span className="inline-block mt-1 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>{m.sub}</span>}
+                {m.sub && <span className="inline-block mt-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>{m.sub}</span>}
                 {m.ingredients && m.ingredients.length > 0 && openRecipe !== m.id && (
                   <div className="mt-1.5 text-[11px] text-slate-500 leading-snug line-clamp-2">{m.ingredients.join(" · ")}</div>
                 )}
                 {m.tags && m.tags.length > 0 && (
                   <div className="mt-1.5 flex flex-wrap gap-1">
-                    {m.tags.map((t) => <span key={t} className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">{t}</span>)}
+                    {m.tags.map((t) => <span key={t} className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">{t}</span>)}
                   </div>
                 )}
                 <div className="flex items-center gap-3 mt-2 text-[10px] font-semibold text-slate-500 uppercase tracking-wide"><span className="flex items-center gap-1"><Clock className="w-3 h-3" />{m.prep}</span><span className="flex items-center gap-1"><Flame className="w-3 h-3" />{m.cal} kcal</span><span>P {m.p}g</span><span>C {m.c}g</span><span>F {m.f}g</span></div>

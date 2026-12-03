@@ -71,8 +71,8 @@ export const EventCard = ({ ev, isAdmin, onEdit, onDelete, onOpen, nameByUid = {
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${EVENT_STYLE[ev.type]}`}>{ev.type}</span>
             <span className="text-xs font-semibold text-slate-700 flex items-center gap-1"><Clock className="w-3 h-3" />{formatHourTime(ev.start)}–{formatHourTime(ev.end)}</span>
-            {ev.isPrivate && <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 flex items-center gap-1"><Lock className="w-2.5 h-2.5" /> Private</span>}
-            {runByName && <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">Run by {runByName}</span>}
+            {ev.isPrivate && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 flex items-center gap-1"><Lock className="w-2.5 h-2.5" /> Private</span>}
+            {runByName && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">Run by {runByName}</span>}
           </div>
           <h4 className="font-bold text-slate-900 text-sm">{ev.title}</h4>
           {ev.location && <p className="text-xs text-slate-500 mt-1 flex items-center gap-1"><MapPin className="w-3 h-3" />{ev.location}</p>}
@@ -124,14 +124,14 @@ export const EventDetailModal = ({ ev, practices = [], teamWorkouts = [], nameBy
 
           {ev.coachNotes && (
             <div>
-              <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">Coach notes</div>
+              <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Coach notes</div>
               <p className="text-sm text-slate-700 bg-slate-50 rounded-lg p-3 whitespace-pre-wrap">{ev.coachNotes}</p>
             </div>
           )}
 
           {practice && (
             <div>
-              <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1"><ClipboardList className="w-3 h-3" /> Practice plan · {practice.name || "Practice"}</div>
+              <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5 flex items-center gap-1"><ClipboardList className="w-3 h-3" /> Practice plan · {practice.name || "Practice"}</div>
               <ul className="space-y-1.5">
                 {(practice.blocks || []).map((b, i) => (
                   <li key={i} className="text-sm text-slate-700 flex items-start gap-2">
@@ -147,7 +147,7 @@ export const EventDetailModal = ({ ev, practices = [], teamWorkouts = [], nameBy
 
           {workout && (
             <div>
-              <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1"><Dumbbell className="w-3 h-3" /> Workout · {workout.name || "Workout"}</div>
+              <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5 flex items-center gap-1"><Dumbbell className="w-3 h-3" /> Workout · {workout.name || "Workout"}</div>
               <ul className="space-y-1.5">
                 {(workout.exercises || []).map((ex, i) => (
                   <li key={i} className="text-sm">
@@ -240,7 +240,7 @@ export const GroupsModal = ({ groups, allUsers, invites, onClose, addGroup, upda
                                 <div className="text-xs font-semibold text-slate-900 truncate">{p.name || p.email}</div>
                                 <div className="text-[10px] text-slate-500 truncate font-mono">{p.email}</div>
                               </button>
-                              <span className={`text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-md flex-shrink-0 ${on ? "text-white" : "text-slate-500 bg-slate-100"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "In" : "Out"}</span>
+                              <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md flex-shrink-0 ${on ? "text-white" : "text-slate-500 bg-slate-100"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "In" : "Out"}</span>
                             </li>
                           );
                         })}
@@ -250,14 +250,14 @@ export const GroupsModal = ({ groups, allUsers, invites, onClose, addGroup, upda
                     {invitedOnly.length > 0 && (
                       <details open={showInvitedFallback} onToggle={(e) => setShowInvitedFallback(e.currentTarget.open)} className="bg-slate-50 rounded-lg p-2">
                         <summary className="text-[10px] font-bold uppercase tracking-wider text-slate-500 cursor-pointer px-1">+ Add invited-only players ({invitedOnly.length})</summary>
-                        <p className="text-[10px] text-slate-400 leading-relaxed mt-1 px-1">Players who haven't signed in yet are keyed by email. The app matches their uid once they sign in.</p>
+                        <p className="text-[10px] text-slate-500 leading-relaxed mt-1 px-1">Players who haven't signed in yet are keyed by email. The app matches their uid once they sign in.</p>
                         <ul className="mt-2 max-h-40 overflow-y-auto divide-y divide-slate-100">
                           {invitedOnly.map((inv) => {
                             const on = memberSet.has(inv.email);
                             return (
                               <li key={inv.id} className="flex items-center gap-2 py-1.5">
                                 <button onClick={() => toggleMember(g, inv.email)} className="flex-1 text-left text-[11px] font-mono text-slate-700 truncate">{inv.email}</button>
-                                <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${on ? "text-white" : "text-slate-500 bg-slate-100"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "In" : "Out"}</span>
+                                <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${on ? "text-white" : "text-slate-500 bg-slate-100"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "In" : "Out"}</span>
                               </li>
                             );
                           })}
@@ -536,7 +536,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
             const dayEvents = eventsByDate[fmtLocalDate(d)] || [];
             return (
               <button key={i} onClick={() => { setCursor(d); setView("day"); }} className={`min-h-[64px] p-1 border-b border-r border-slate-100 text-left ${inMonth ? "bg-white" : "bg-slate-50"} ${i % 7 === 6 ? "border-r-0" : ""} hover:bg-slate-50`}>
-                <div className={`text-[10px] font-bold ${isToday ? "text-white rounded-full w-5 h-5 flex items-center justify-center" : inMonth ? "text-slate-700" : "text-slate-400"}`} style={isToday ? { backgroundColor: COLORS.primary } : {}}>{d.getDate()}</div>
+                <div className={`text-[10px] font-bold ${isToday ? "text-white rounded-full w-5 h-5 flex items-center justify-center" : inMonth ? "text-slate-700" : "text-slate-500"}`} style={isToday ? { backgroundColor: COLORS.primary } : {}}>{d.getDate()}</div>
                 <div className="space-y-0.5 mt-0.5">
                   {dayEvents.slice(0, 2).map((ev) => (
                     <div key={ev.id} className={`rounded px-1 py-0.5 text-[8px] font-semibold leading-tight truncate ${EVENT_STYLE[ev.type] || "bg-slate-100 text-slate-700"} ${ev.isPrivate ? "ring-1 ring-slate-400 ring-inset" : ""}`}>
@@ -566,9 +566,9 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-baseline gap-2">
                   <span className={`text-base font-black ${isToday ? "" : "text-slate-900"}`} style={isToday ? { color: COLORS.primary } : {}}>{d.toLocaleDateString("en-US", { weekday: "short" })} {d.getDate()}</span>
-                  {isToday && <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded" style={{ backgroundColor: COLORS.primary, color: "white" }}>Today</span>}
+                  {isToday && <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded" style={{ backgroundColor: COLORS.primary, color: "white" }}>Today</span>}
                 </div>
-                <span className="text-[10px] text-slate-400 font-semibold">{evs.length} event{evs.length === 1 ? "" : "s"}</span>
+                <span className="text-[10px] text-slate-500 font-semibold">{evs.length} event{evs.length === 1 ? "" : "s"}</span>
               </div>
               {evs.length === 0 ? (
                 <p className="text-[11px] text-slate-400 italic">Nothing scheduled.</p>
@@ -577,7 +577,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
                   {evs.map((ev) => (
                     <button key={ev.id} onClick={() => setDetailEvent(ev)} className="w-full flex items-center gap-2 text-[11px] text-left hover:bg-slate-50 rounded px-1 -mx-1 py-0.5">
                       <span className="font-semibold text-slate-700 w-12 flex-shrink-0">{formatHourTime(ev.start)}</span>
-                      <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${EVENT_STYLE[ev.type] || "bg-slate-100 text-slate-700"} flex-shrink-0`}>{ev.type[0]}</span>
+                      <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${EVENT_STYLE[ev.type] || "bg-slate-100 text-slate-700"} flex-shrink-0`}>{ev.type[0]}</span>
                       <span className="font-semibold text-slate-900 truncate flex-1">{ev.isPrivate && "🔒 "}{ev.title}</span>
                       {(ev.practiceId || ev.workoutId) && <ChevronRight className="w-3 h-3 text-slate-300 flex-shrink-0" />}
                     </button>
@@ -687,7 +687,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
             </div>
           )}
           {!isAdmin && (
-            <p className="text-[10px] text-slate-400 leading-relaxed px-1 flex items-center gap-1"><Lock className="w-3 h-3" /> Personal event — only you can see this.</p>
+            <p className="text-[10px] text-slate-500 leading-relaxed px-1 flex items-center gap-1"><Lock className="w-3 h-3" /> Personal event — only you can see this.</p>
           )}
           <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Event title" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
           <div className="grid grid-cols-2 gap-2">
@@ -709,7 +709,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
                 <div className="space-y-2">
                   {groups.length > 0 && (
                     <div>
-                      <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-1 px-1">Groups</div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1 px-1">Groups</div>
                       <div className="flex flex-wrap gap-1">
                         {groups.map((g) => {
                           const on = visibility.groupIds.includes(g.id);
@@ -732,7 +732,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
                             <li key={p.id}>
                               <button onClick={() => setVisibility({ ...visibility, uids: on ? visibility.uids.filter((x) => x !== p.id) : [...visibility.uids, p.id] })} className="w-full flex items-center justify-between gap-2 py-1.5 px-1">
                                 <span className="text-[11px] font-semibold text-slate-700 truncate">{p.name || p.email}</span>
-                                <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${on ? "text-white" : "text-slate-500 bg-slate-100"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "Selected" : "—"}</span>
+                                <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${on ? "text-white" : "text-slate-500 bg-slate-100"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "Selected" : "—"}</span>
                               </button>
                             </li>
                           );
@@ -741,7 +741,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
                     </details>
                   )}
                   {groups.length === 0 && allUsers.length === 0 && (
-                    <p className="text-[10px] text-slate-400 italic px-1">No groups or signed-in players yet. Create a group via the Groups button above, or wait for players to sign in.</p>
+                    <p className="text-[10px] text-slate-500 italic px-1">No groups or signed-in players yet. Create a group via the Groups button above, or wait for players to sign in.</p>
                   )}
                 </div>
               )}

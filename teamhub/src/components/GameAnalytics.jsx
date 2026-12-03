@@ -24,7 +24,7 @@ export const Card = ({ title, hint, children }) => (
 );
 const Row = ({ label, value, sub }) => (
   <div className="flex items-baseline justify-between py-1.5 border-b border-slate-100 last:border-0">
-    <span className="text-sm text-slate-700">{label}{sub ? <span className="block text-[10px] text-slate-400">{sub}</span> : null}</span>
+    <span className="text-sm text-slate-700">{label}{sub ? <span className="block text-[10px] text-slate-500">{sub}</span> : null}</span>
     <span className="text-sm font-black tabular-nums text-slate-900 text-right">{value}</span>
   </div>
 );
@@ -138,7 +138,7 @@ function PassingInsights({ events, games, playerById }) {
                 <div key={b.label} className="rounded-xl bg-slate-50 py-2">
                   <div className="text-base font-black tabular-nums">{b.count}</div>
                   <div className="text-[10px] font-bold text-slate-500">{b.label} passes</div>
-                  <div className="text-[10px] text-slate-400">{b.shotPct == null ? "–" : `${b.shotPct}% → shot`}</div>
+                  <div className="text-[10px] text-slate-500">{b.shotPct == null ? "–" : `${b.shotPct}% → shot`}</div>
                 </div>
               ))}
             </div>

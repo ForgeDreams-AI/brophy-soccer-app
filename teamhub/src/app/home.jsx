@@ -93,7 +93,7 @@ export const NotificationPrefs = ({ user }) => {
           ))}
         </>
       )}
-      <p className="text-[10px] text-slate-400 py-2">Coach notifications sent to you directly always come through. Mute a chat with the bell at the top of it.</p>
+      <p className="text-[10px] text-slate-500 py-2">Coach notifications sent to you directly always come through. Mute a chat with the bell at the top of it.</p>
     </div>
   );
 };
@@ -340,9 +340,8 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
   return (
     <div className="px-5 pt-5 pb-4 space-y-5">
       <div>
-        <p className="text-xs font-medium uppercase tracking-wider text-slate-400">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
-        <h2 className="text-2xl font-bold text-slate-900 mt-1">Hey,<br /><span style={{ color: COLORS.primary }}>{firstName}.</span></h2>
-        <span className="inline-block mt-2 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>{teamName}</span>
+        <h2 className="text-xl font-bold text-slate-900 leading-tight">Hey, <span style={{ color: COLORS.primary }}>{firstName}.</span></h2>
+        <p className="text-xs font-semibold text-slate-500 mt-0.5">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · <span style={{ color: COLORS.accent }}>{teamName}</span></p>
       </div>
 
       {showPhotoNudge && (
@@ -443,7 +442,7 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-slate-900 leading-tight">{a.title}</div>
                   {a.body && <div className="text-xs text-slate-500 leading-snug mt-0.5">{a.body}</div>}
-                  <div className="text-[10px] text-slate-400 font-medium mt-1">{formatAgo(a.createdAt)}</div>
+                  <div className="text-[10px] text-slate-500 font-medium mt-1">{formatAgo(a.createdAt)}</div>
                 </div>
               </div>
             ))}
@@ -554,9 +553,8 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
 
   const greeting = (
     <div>
-      <p className="text-xs font-medium uppercase tracking-wider text-slate-400">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
-      <h2 className="text-2xl font-bold text-slate-900 mt-1">Welcome,<br /><span style={{ color: COLORS.primary }}>{(user.name || "Coach").split(" ")[0]}.</span></h2>
-      <span className="inline-block mt-2 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>{getTeam(activeTeamId).name}</span>
+      <h2 className="text-xl font-bold text-slate-900 leading-tight">Welcome, <span style={{ color: COLORS.primary }}>{(user.name || "Coach").split(" ")[0]}.</span></h2>
+      <p className="text-xs font-semibold text-slate-500 mt-0.5">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · <span style={{ color: COLORS.accent }}>{getTeam(activeTeamId).name}</span></p>
     </div>
   );
 
@@ -613,13 +611,13 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">{a.pinned && <Pin className="w-3 h-3 flex-shrink-0" style={{ color: COLORS.accent }} />}<h4 className="font-semibold text-slate-900 text-sm">{a.title}</h4></div>
-                <p className="text-xs text-slate-500 leading-snug">{a.body}</p><span className="text-[10px] text-slate-400 font-medium">{formatAgo(a.createdAt)}</span>
+                <p className="text-xs text-slate-500 leading-snug">{a.body}</p><span className="text-[10px] text-slate-500 font-medium">{formatAgo(a.createdAt)}</span>
               </div>
             </div>
           </li>
         ))}
       </ul>
-      {isAdmin && <p className="text-[10px] text-slate-400 px-1 pt-2">Post or edit announcements from Coach Tools → Announcements.</p>}
+      {isAdmin && <p className="text-[10px] text-slate-500 px-1 pt-2">Post or edit announcements from Coach Tools → Announcements.</p>}
       </>)}
     </section>
   );
@@ -641,13 +639,13 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
       >
         <div className="flex items-center justify-between mb-3">
           <h4 className="font-bold text-sm text-slate-900">Team Readiness</h4>
-          <span className="text-[10px] text-slate-400 font-medium">{wellness.length} checked in today{restCount > 0 ? ` · ${restCount} rest` : ""}{modifiedCount > 0 ? ` · ${modifiedCount} modified` : ""}</span>
+          <span className="text-[10px] text-slate-500 font-medium">{wellness.length} checked in today{restCount > 0 ? ` · ${restCount} rest` : ""}{modifiedCount > 0 ? ` · ${modifiedCount} modified` : ""}</span>
         </div>
         <div className="grid grid-cols-3 gap-3">
           {METRICS.map(([k, lbl, color]) => (
             <div key={k}>
-              <div className="text-lg font-bold text-slate-900">{wellness.length ? avg(k).toFixed(1) : "—"}<span className="text-[10px] text-slate-400 font-medium">/5</span></div>
-              <div className="text-[9px] uppercase tracking-wider text-slate-500 font-semibold mb-1">{lbl}</div>
+              <div className="text-lg font-bold text-slate-900">{wellness.length ? avg(k).toFixed(1) : "—"}<span className="text-[10px] text-slate-500 font-medium">/5</span></div>
+              <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold mb-1">{lbl}</div>
               {bars(Math.round(avg(k)), color)}
             </div>
           ))}
@@ -720,7 +718,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
                 <input value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && createGroup()} placeholder="Group name (e.g. Forwards, Captains)" className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
                 <button onClick={createGroup} className="py-2 px-3 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Add</button>
               </div>
-              <p className="text-[10px] text-slate-400 leading-relaxed px-1">
+              <p className="text-[10px] text-slate-500 leading-relaxed px-1">
                 Create groups to send events to subsets of the roster — e.g. only Forwards see a position-specific film session. Players see only events addressed to them or to a group they belong to.
               </p>
             </div>
@@ -742,7 +740,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
                   {open && (
                     <div className="px-3 pb-3 border-t border-slate-100 pt-2 space-y-2">
                       {(invites || []).length === 0 ? (
-                        <p className="text-[10px] text-slate-400 italic">Add roster players first, then come back to assign them.</p>
+                        <p className="text-[10px] text-slate-500 italic">Add roster players first, then come back to assign them.</p>
                       ) : (
                         <ul className="max-h-56 overflow-y-auto divide-y divide-slate-100">
                           {invites.map((inv) => {
@@ -785,12 +783,12 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
       <section className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
         <div className="flex items-center justify-between mb-2">
           <h3 className="font-bold text-sm text-slate-900">Nutrition Today</h3>
-          <span className="text-[10px] text-slate-400 font-medium">{loggedCount} / {rosterEmails} logged</span>
+          <span className="text-[10px] text-slate-500 font-medium">{loggedCount} / {rosterEmails} logged</span>
         </div>
         <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
           <div className="h-full transition-all" style={{ width: `${pct}%`, backgroundColor: COLORS.success }} />
         </div>
-        <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
+        <p className="text-[10px] text-slate-500 mt-2 leading-relaxed">
           {loggedCount === 0
             ? "Nobody on the roster has logged a meal today yet."
             : loggedCount === rosterEmails
@@ -837,8 +835,8 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
     <div className="grid grid-cols-2 gap-2">
       {dashStats.map(([label, value, sub]) => (
         <div key={label} className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 text-center">
-          <div className="text-xl font-bold text-slate-900">{value}<span className="text-[10px] text-slate-400 font-medium ml-0.5">{sub}</span></div>
-          <div className="text-[9px] uppercase tracking-wider text-slate-500 font-semibold mt-0.5">{label}</div>
+          <div className="text-xl font-bold text-slate-900">{value}<span className="text-[10px] text-slate-500 font-medium ml-0.5">{sub}</span></div>
+          <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold mt-0.5">{label}</div>
         </div>
       ))}
     </div>
@@ -868,7 +866,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
             {e.coachNotes && <p className="text-xs text-slate-600 mt-2 bg-slate-50 rounded-lg p-2 whitespace-pre-wrap">{e.coachNotes}</p>}
             {plan && (
               <div className="mt-2">
-                <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">Plan · {plan.name || "Practice"}</div>
+                <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Plan · {plan.name || "Practice"}</div>
                 <ul className="space-y-1">
                   {(plan.blocks || []).map((b, i) => (
                     <li key={i} className="text-xs text-slate-700 flex items-start gap-2">

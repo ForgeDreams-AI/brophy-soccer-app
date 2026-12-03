@@ -123,7 +123,7 @@ export const CustomExerciseForm = ({ item, uid, equipmentOptions = [], muscleOpt
             <ImagePlus className="w-3.5 h-3.5" /> Add photos
             <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
           </label>
-          {uploading && <p className="text-[10px] font-semibold text-slate-400 px-1">Uploading…</p>}
+          {uploading && <p className="text-[10px] font-semibold text-slate-500 px-1">Uploading…</p>}
 
           <div className="flex gap-2 pt-1">
             <button onClick={onClose} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Cancel</button>
@@ -589,7 +589,7 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="font-semibold text-sm text-slate-900 leading-tight flex items-center gap-1.5">
                   {ex.name}
-                  {ex.group && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-white" style={{ backgroundColor: COLORS.accent }}>SS {ex.group}</span>}
+                  {ex.group && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full text-white" style={{ backgroundColor: COLORS.accent }}>SS {ex.group}</span>}
                 </div>
                 <div className="flex items-center gap-1">
                   <button onClick={() => moveEx(i, -1)} disabled={i === 0} className="text-slate-300 hover:text-slate-600 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
@@ -633,7 +633,7 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
             const superset = g.group && g.items.length > 1;
             return (
               <li key={gi} className={`bg-white rounded-2xl p-3 shadow-sm border border-slate-100 ${superset ? "border-l-4" : ""}`} style={superset ? { borderLeftColor: COLORS.accent } : {}}>
-                {superset && <div className="text-[9px] font-black uppercase tracking-wider mb-1.5" style={{ color: COLORS.accent }}>Superset {g.group}</div>}
+                {superset && <div className="text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: COLORS.accent }}>Superset {g.group}</div>}
                 <div className="space-y-2">
                   {g.items.map(({ entry, index }) => (
                     <div key={index}>
@@ -676,7 +676,7 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
         </>
       )}
 
-      {dirty && canEdit && <p className="text-[10px] text-slate-400 text-center">Saving…</p>}
+      {dirty && canEdit && <p className="text-[10px] text-slate-500 text-center">Saving…</p>}
       {!dirty && saveErr && <p className="text-[10px] text-red-500 font-semibold text-center">{saveErr}</p>}
 
       {exercises.length > 0 && (
@@ -702,9 +702,9 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
                 <button key={tpl.id} onClick={() => applyTemplate(tpl)} className="w-full text-left bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 hover:bg-slate-50">
                   <div className="flex items-center justify-between gap-2">
                     <div className="text-sm font-bold text-slate-900">{tpl.name}</div>
-                    <div className="text-[10px] font-semibold text-slate-400">{tpl.entries.length} lifts</div>
+                    <div className="text-[10px] font-semibold text-slate-500">{tpl.entries.length} lifts</div>
                   </div>
-                  {tpl.supervised && <span className="inline-block mt-1 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Coach-supervised</span>}
+                  {tpl.supervised && <span className="inline-block mt-1 text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Coach-supervised</span>}
                   <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">{tpl.desc}</div>
                 </button>
               ))}
@@ -922,7 +922,7 @@ export const ExerciseModal = ({ item, onClose, myWorkouts = [], addMyWorkout, up
           )}
 
           {!item.custom && (
-            <p className="text-[10px] text-slate-400 leading-relaxed pt-2 border-t border-slate-100">
+            <p className="text-[10px] text-slate-500 leading-relaxed pt-2 border-t border-slate-100">
               Data from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer" className="underline">Free Exercise DB</a> (public domain).
             </p>
           )}

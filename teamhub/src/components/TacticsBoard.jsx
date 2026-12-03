@@ -1936,7 +1936,7 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
               title={`${p.label} — drag onto the pitch, or tap then tap the pitch`}
               className={`min-w-12 min-h-12 w-12 h-12 md:w-14 md:h-14 rounded-xl flex flex-col items-center justify-center gap-0.5 shrink-0 ${armed?.tool === "place" && armed.kind === p.kind ? "bg-sky-500 text-white ring-2 ring-sky-300" : "bg-white/10 text-white hover:bg-white/20"}`}>
               <PaletteGlyph kind={p.kind} />
-              <span className="text-[9px] font-bold leading-none">{p.label}</span>
+              <span className="text-[10px] font-bold leading-none">{p.label}</span>
             </button>
           ))}
         </aside>

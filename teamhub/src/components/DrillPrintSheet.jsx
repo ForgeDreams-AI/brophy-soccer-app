@@ -124,7 +124,7 @@ export default function DrillPrintSheet({ drill, onClose }) {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {meta.map((it) => (
                   <div key={it.k} className="rounded-xl border border-slate-300 px-3 py-2">
-                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">{it.k}</div>
+                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-500">{it.k}</div>
                     <div className="text-sm font-bold text-slate-900">{it.v}</div>
                   </div>
                 ))}

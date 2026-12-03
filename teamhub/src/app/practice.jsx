@@ -174,7 +174,7 @@ export const DrillModal = ({ item, onClose }) => {
               {item.tags.map((t) => <span key={t} className="text-[10px] font-semibold text-slate-500 bg-slate-100 rounded-full px-2 py-0.5">#{t}</span>)}
             </div>
           )}
-          {source && <p className="text-[10px] text-slate-400">Source: {source}</p>}
+          {source && <p className="text-[10px] text-slate-500">Source: {source}</p>}
         </div>
       </div>
     </div>
@@ -386,7 +386,7 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
           {/* Structured setup — dimensions in yards + counts. The board uses
               the same yard dimensions, so the diagram is drawn to scale. */}
           <div className="bg-slate-50 rounded-xl border border-slate-100 p-3 space-y-2">
-            <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Setup — grid &amp; equipment</div>
+            <div className="text-[10px] font-black uppercase tracking-wider text-slate-500">Setup — grid &amp; equipment</div>
             <div className="grid grid-cols-3 gap-2">
               <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-600">
                 <input type="number" min={0} value={form.setupLengthYd} onChange={(e) => setForm({ ...form, setupLengthYd: e.target.value })} placeholder="—" className="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-2 text-xs text-center" /> yd long
@@ -452,7 +452,7 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
               <button type="button" onClick={() => setForm((p) => ({ ...p, diagram: "", diagramData: null }))} className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/90 border border-slate-200 flex items-center justify-center shadow"><X className="w-3.5 h-3.5 text-slate-600" /></button>
             </div>
           )}
-          {uploading && <p className="text-[10px] font-semibold text-slate-400 px-1">Uploading…</p>}
+          {uploading && <p className="text-[10px] font-semibold text-slate-500 px-1">Uploading…</p>}
           {boardOpen && <TacticsBoard initial={form.diagramData} title={form.name || "Diagram"} onSave={saveBoard} onClose={() => setBoardOpen(false)} />}
 
           <div className="flex gap-2 pt-1">
@@ -511,7 +511,7 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
                       )}
                       {d.tags?.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1.5">
-                          {d.tags.slice(0, 3).map((t) => <span key={t} className="text-[9px] font-bold text-slate-500 bg-slate-100 rounded-full px-1.5 py-0.5">{t}</span>)}
+                          {d.tags.slice(0, 3).map((t) => <span key={t} className="text-[10px] font-bold text-slate-500 bg-slate-100 rounded-full px-1.5 py-0.5">{t}</span>)}
                         </div>
                       )}
                     </div>
@@ -586,7 +586,7 @@ export const DrillPicker = ({ drills, onPick, onClose }) => {
           ) : (
             cats.map((c) => (
               <div key={c}>
-                <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 mt-2">{c}</h4>
+                <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 mt-2">{c}</h4>
                 <ul className="space-y-2">{drills.filter((d) => d.cat === c).map((d) => <DrillPickRow key={d.id} d={d} onPick={onPick} />)}</ul>
               </div>
             ))
@@ -626,7 +626,7 @@ export const PracticeCard = ({ practice, onOpen }) => (
       <div className="text-[11px] text-slate-500 mt-0.5 truncate">{practice.blocks?.length || 0} drill{(practice.blocks?.length || 0) === 1 ? "" : "s"}{(practice.blocks || []).reduce((s, b) => s + parseBlockMin(b.dur), 0) > 0 ? ` · ${(practice.blocks || []).reduce((s, b) => s + parseBlockMin(b.dur), 0)} min` : ""}{practice.desc ? ` · ${practice.desc}` : ""}</div>
     </div>
     <div className="flex items-center gap-2 flex-shrink-0">
-      {practice.published && <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>Published</span>}
+      {practice.published && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>Published</span>}
       <ChevronRight className="w-4 h-4 text-slate-300" />
     </div>
   </button>
@@ -777,7 +777,7 @@ export const PracticeDetail = ({ practice, drills, canEdit, onSave, onDelete, on
           <button onClick={confirmDelete} className="w-full py-2 text-[11px] font-semibold text-red-500 hover:text-red-600">Delete practice</button>
         </>
       )}
-      {dirty && canEdit && <p className="text-[10px] text-slate-400 text-center">Saving…</p>}
+      {dirty && canEdit && <p className="text-[10px] text-slate-500 text-center">Saving…</p>}
       {!dirty && saveErr && <p className="text-[10px] text-red-500 font-semibold text-center">{saveErr}</p>}
       {picker && <DrillPicker drills={drills} onPick={addBlock} onClose={() => setPicker(false)} />}
       {pickForBlock !== null && <DrillPicker drills={drills} onPick={(d) => fillBlock(pickForBlock, d)} onClose={() => setPickForBlock(null)} />}
@@ -873,8 +873,8 @@ export const ProgramCard = ({ program, onOpen, onCopy }) => (
         <div className="text-[11px] text-slate-500 mt-0.5 truncate">{program.days?.length || 0} day{(program.days?.length || 0) === 1 ? "" : "s"}{program.desc ? ` · ${program.desc}` : ""}{program.createdByName ? ` · ${program.createdByName}` : ""}</div>
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
-        {program.shared && <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Shared</span>}
-        {program.published && <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>Published</span>}
+        {program.shared && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Shared</span>}
+        {program.published && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>Published</span>}
         <ChevronRight className="w-4 h-4 text-slate-300" />
       </div>
     </button>
@@ -981,7 +981,7 @@ export const ProgramDetail = ({ program, practices, canEdit, onSave, onDelete, o
           <button onClick={confirmDelete} className="w-full py-2 text-[11px] font-semibold text-red-500 hover:text-red-600">Delete program</button>
         </>
       )}
-      {dirty && canEdit && <p className="text-[10px] text-slate-400 text-center">Saving…</p>}
+      {dirty && canEdit && <p className="text-[10px] text-slate-500 text-center">Saving…</p>}
       {!dirty && saveErr && <p className="text-[10px] text-red-500 font-semibold text-center">{saveErr}</p>}
       {pickFor !== null && <PracticePicker practices={practices} onPick={(p) => { setDay(pickFor, "practiceId", p.id); setPickFor(null); }} onClose={() => setPickFor(null)} />}
     </div>

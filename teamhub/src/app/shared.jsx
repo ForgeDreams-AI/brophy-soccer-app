@@ -1,7 +1,7 @@
 // Split out of TeamHubRoles.jsx (F81). Area: shared.
 // Every top-level declaration here is exported for the other app modules.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Activity, ArrowRight, CornerDownRight, Crosshair, Dumbbell, ExternalLink, Eye, Flag, Flame, Footprints, Goal, LayoutGrid, Lock, Mail, RefreshCw, Repeat, ScanLine, Shield, Shuffle, Snowflake, Star, StretchHorizontal, Swords, Target, Video, Wind, Zap } from "lucide-react";
+import { Activity, ArrowRight, CornerDownRight, Crosshair, Dumbbell, ExternalLink, Flag, Flame, Footprints, Goal, LayoutGrid, Lock, Mail, RefreshCw, Repeat, ScanLine, Shield, Shuffle, Snowflake, Star, StretchHorizontal, Swords, Target, Video, Wind, Zap } from "lucide-react";
 import { GoogleAuthProvider, sendSignInLinkToEmail, signInWithPopup, signOut } from "firebase/auth";
 import { writeBatch } from "firebase/firestore";
 import { auth, db, storage } from "../firebase";
@@ -667,12 +667,12 @@ export const Avatar = ({ photoURL, initials = "", size = 36, bg = COLORS.primary
     <div className={`rounded-full flex items-center justify-center font-bold leading-none ${className}`} style={{ width: size, height: size, backgroundColor: bg, color, fontSize: Math.round(size * 0.36) }}>{initials}</div>
   );
 
-export const Header = ({ title, user, onAvatarClick, onPreview, onRefresh, refreshing = false, stale = false }) => (
+export const Header = ({ title, user, onAvatarClick, refreshing = false, stale = false }) => (
   <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-5 py-3 flex items-center justify-between">
     <div className="flex items-center gap-2">
       <img src="/brand/logo.png" alt="" className="w-9 h-9 object-contain lg:hidden" />
       <div>
-        <div className="text-[10px] font-bold tracking-[0.18em] text-slate-400 leading-none">BROPHY</div>
+        <div className="text-[10px] font-bold tracking-[0.18em] text-slate-500 leading-none">BROPHY</div>
         <h1 className="text-base font-bold text-slate-900 leading-tight">{title}</h1>
       </div>
     </div>
@@ -682,21 +682,8 @@ export const Header = ({ title, user, onAvatarClick, onPreview, onRefresh, refre
           <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" /> Reconnecting...
         </span>
       )}
-      {onRefresh && (
-        <button onClick={onRefresh} aria-label="Refresh" title="Refresh" disabled={refreshing} className="w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-50" style={{ backgroundColor: COLORS.bg, color: COLORS.primary }}>
-          <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
-        </button>
-      )}
-      {user.role === "admin" && onPreview && (
-        <button onClick={onPreview} aria-label="View as player" title="View as player" className="w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: COLORS.bg, color: COLORS.primary }}>
-          <Eye className="w-4 h-4" />
-        </button>
-      )}
-      {user.role === "admin" && (
-        <span className="text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-md text-white flex items-center gap-1" style={{ backgroundColor: COLORS.primary }}>
-          <Shield className="w-2.5 h-2.5" /> Admin
-        </span>
-      )}
+      {/* Refresh and "View as player" live in the profile menu (tap the photo). */}
+      {refreshing && <RefreshCw className="w-4 h-4 animate-spin text-slate-400" aria-label="Refreshing" />}
       <button onClick={onAvatarClick} aria-label="Open settings" className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center">
         <Avatar photoURL={user.photoURL} initials={user.initials} size={36} />
       </button>
@@ -721,7 +708,7 @@ export const TeamSwitcher = ({ teams, activeTeamId, onSelect }) => (
 );
 
 export const ReadOnlyHint = ({ label }) => (
-  <span className="text-[10px] text-slate-400 font-medium flex items-center gap-1"><Lock className="w-3 h-3" /> {label}</span>
+  <span className="text-[10px] text-slate-500 font-medium flex items-center gap-1"><Lock className="w-3 h-3" /> {label}</span>
 );
 
 /* ─── Wellness readiness verdict ───
@@ -769,7 +756,7 @@ export const Scale = ({ value, onChange, lowLabel, highLabel }) => (
         </button>
       ))}
     </div>
-    <div className="flex justify-between mt-1"><span className="text-[9px] text-slate-400 font-medium">{lowLabel}</span><span className="text-[9px] text-slate-400 font-medium">{highLabel}</span></div>
+    <div className="flex justify-between mt-1"><span className="text-[10px] text-slate-500 font-medium">{lowLabel}</span><span className="text-[10px] text-slate-500 font-medium">{highLabel}</span></div>
   </div>
 );
 export const LIBRARY_MIME_BY_EXT = {

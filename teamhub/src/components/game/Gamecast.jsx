@@ -103,7 +103,7 @@ export function GamecastCard({ game, events, playerById }) {
       {!game.shareId ? (
         <>
           <p className="text-[12px] text-slate-500 mt-0.5 mb-2">Let parents and fans follow this game live — score, clock, play-by-play and the ball moving on the field. Anyone with the link can watch; no login. Shows player names and numbers, no photos.</p>
-          <button onClick={start} disabled={busy} className="w-full h-12 rounded-2xl text-white text-sm font-black disabled:opacity-60" style={{ backgroundColor: RED }}>{busy ? "…" : "Turn on & get the link"}</button>
+          <button onClick={start} disabled={busy} className="w-full h-12 rounded-2xl bg-white border-2 text-sm font-black disabled:opacity-60" style={{ borderColor: RED, color: RED }}>{busy ? "…" : "Turn on & get the link"}</button>
         </>
       ) : (
         <>

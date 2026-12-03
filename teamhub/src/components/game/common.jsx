@@ -37,7 +37,7 @@ export const ByPosition = ({ list, players, gridClass = "grid grid-cols-3 gap-2"
   if (!sections.length) return <p className="text-sm text-slate-400 text-center py-4">No players here.</p>;
   return sections.map(([label, l]) => (
     <div key={label} className="mb-2.5 last:mb-0">
-      <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1 px-0.5">{label} <span className="text-slate-300">{l.length}</span></div>
+      <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1 px-0.5">{label} <span className="text-slate-300">{l.length}</span></div>
       <div className={gridClass}>{l.map(renderItem)}</div>
     </div>
   ));
