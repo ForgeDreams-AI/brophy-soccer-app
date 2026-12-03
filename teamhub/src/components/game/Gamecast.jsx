@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { doc, updateDoc, deleteDoc, setDoc, onSnapshot, deleteField } from "firebase/firestore";
+import { doc, updateDoc, deleteDoc, setDoc, onSnapshot, deleteField, getDocFromServer } from "firebase/firestore";
 import { ChevronRight } from "lucide-react";
 import { db } from "../../firebase";
 import { toast } from "../../lib/toast";
@@ -150,6 +150,13 @@ export function SeasonCastCard({ teamId, games, eventsByGame, playerById, ready 
         if (shareId === "") continue;
         const ev = eventsByGame[g.id] || [];
         const pub = buildPublicGame(g, ev, publicPerson(playerById, teamId), nowMs());
+        if (!shareId) {
+          // This phone's copy may be old: ask the server before making a
+          // second link for a game that already has one (no signal = skip).
+          const fresh = await getDocFromServer(doc(db, "games", g.id));
+          if (!fresh.exists() || fresh.data().shareId === "") continue;
+          shareId = fresh.data().shareId;
+        }
         if (!shareId) {
           shareId = newShareId();
           await setDoc(doc(db, "publicGames", shareId), pub);

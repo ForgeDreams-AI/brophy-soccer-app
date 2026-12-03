@@ -10,8 +10,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { collection, doc, addDoc, updateDoc, deleteDoc, serverTimestamp, where, orderBy } from "firebase/firestore";
-import { Play, Pause, Undo2, ArrowLeftRight, X, Plus, ChevronLeft, ChevronRight, Trash2, Flag, BarChart3, Users, FileDown, Send, Sheet as SheetIcon, Printer } from "lucide-react";
+import { Play, Pause, Undo2, ArrowLeftRight, X, Plus, ChevronLeft, ChevronRight, Trash2, Flag, BarChart3, Users, FileDown, Send, Sheet as SheetIcon, Printer, Camera } from "lucide-react";
 import { db } from "../firebase";
+import { renderStoryCard } from "./game/storyCard";
 import { RED, HALF_MIN, nowMs, buzz, shortName, abbr, Face, Sheet, ByPosition } from "./game/common";
 import { GamecastCard, SeasonCastCard, usePublicGameSync, useSeasonCast, shareGamecast, writePublicGame } from "./game/Gamecast";
 import { posOfFrom, FormationSheet, FormationCard } from "./game/Formation";
@@ -1098,6 +1099,20 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
   const [formationOpen, setFormationOpen] = useState(false);
   const [subsOpen, setSubsOpen] = useState(false);
   const [sending, setSending] = useState(false);
+  // Story picture: their own photo with the score on top (made on the
+  // phone, never uploaded). Shown first, then shared with a fresh tap.
+  const [story, setStory] = useState(null); // { url, blob } | "busy"
+  const pickPhoto = async (e) => {
+    const file = e.target.files?.[0]; e.target.value = "";
+    if (!file) return;
+    setStory("busy");
+    try { const blob = await renderStoryCard(game, events, playerById, file); setStory({ blob, url: URL.createObjectURL(blob) }); }
+    catch (err) { setStory(null); toast(err?.message || "Couldn't make the picture."); }
+  };
+  const closeStory = () => { if (story?.url) URL.revokeObjectURL(story.url); setStory(null); };
+  const shareStory = () => shareOrDownload(`${fileSafe(`${gameTitle(game)} ${game.date}`)}.jpg`, story.blob, "image/jpeg")
+    .then((r) => { if (r === "downloaded") toast("Picture saved. Add it to your story from your photos.", "success"); })
+    .catch((err) => toast("Couldn't share — " + (err?.message || "")));
   // After the game, fixes made here flow to the public copy too. (During a
   // live game the tracking phone keeps it current.)
   usePublicGameSync(game, events, playerById, canRecord);
@@ -1154,6 +1169,17 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
       <div className="grid grid-cols-2 gap-2">
         <button onClick={() => setReportOpen(true)} className="h-12 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5"><FileDown className="w-4 h-4" /> PDF report</button>
         <button onClick={exportCsv} className="h-12 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5"><SheetIcon className="w-4 h-4" /> Export CSV</button>
+        <label className="col-span-2 h-12 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5 cursor-pointer">
+          <Camera className="w-4 h-4" /> {story === "busy" ? "Making the picture…" : "Share the score on a photo"}
+          <input type="file" accept="image/*" className="hidden" onChange={pickPhoto} />
+        </label>
+        {story && story !== "busy" && (
+          <Sheet title="Your story picture" onClose={closeStory}>
+            <img src={story.url} alt="Your photo with the score on it" className="mx-auto rounded-2xl max-h-[55vh]" />
+            <button onClick={shareStory} className="w-full h-14 mt-3 rounded-2xl text-white font-black" style={{ backgroundColor: RED }}>Share (Instagram, Messages…)</button>
+            <p className="text-[11px] text-slate-500 text-center mt-2">Made on your phone. The photo is not uploaded to the app.</p>
+          </Sheet>
+        )}
         {isCoach && <div className="col-span-2"><GamecastCard game={game} events={events} playerById={playerById} /></div>}
         {isCoach && onSendReport && (
           <button onClick={send} disabled={sending} className={`col-span-2 h-14 rounded-2xl text-sm font-black flex items-center justify-center gap-2 disabled:opacity-60 ${game.status === "final" && !game.reportSentAt ? "text-white" : "bg-white border border-slate-200 text-slate-800"}`} style={game.status === "final" && !game.reportSentAt ? { backgroundColor: RED } : undefined}>

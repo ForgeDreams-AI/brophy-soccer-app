@@ -19,7 +19,8 @@ initializeApp({ projectId: "brophy-soccer-app" });
     const games = (await db.collection("games").where("teamId", "==", teamId).get()).docs;
     if (!seasonId) { console.log(`${teamId}: season link off · ${games.length} games`); continue; }
     const seasonRef = db.doc(`publicTeams/${seasonId}`);
-    if (!(await seasonRef.get()).exists) { console.log(`${teamId}: season page missing`); continue; }
+    const seasonSnap = await seasonRef.get();
+    if (!seasonSnap.exists) { console.log(`${teamId}: season page missing`); continue; }
     let added = 0, off = 0; const entries = {};
     for (const g of games) {
       const game = { id: g.id, ...g.data() };
@@ -33,9 +34,13 @@ initializeApp({ projectId: "brophy-soccer-app" });
       let shareId = game.shareId;
       if (!shareId) { shareId = newId(); await db.doc(`publicGames/${shareId}`).set(pub); await g.ref.update({ shareId }); added++; }
       else await db.doc(`publicGames/${shareId}`).set(pub);
-      entries[`games.${shareId}`] = publicGameSummary(pub);
+      entries[shareId] = publicGameSummary(pub);
     }
-    if (Object.keys(entries).length) await seasonRef.update({ ...entries, updatedAt: Date.now() });
-    console.log(`${teamId}: ${games.length} games · newly shared ${added} · on the season page ${Object.keys(entries).length} · turned off ${off}`);
+    // The list is replaced, so a second copy of a game (an old link nothing
+    // points to any more) goes away, with its public page.
+    const stale = Object.keys(seasonSnap.data().games || {}).filter((k) => !entries[k]);
+    for (const k of stale) await db.doc(`publicGames/${k}`).delete();
+    await seasonRef.update({ games: entries, updatedAt: Date.now() });
+    console.log(`${teamId}: ${games.length} games · newly shared ${added} · on the season page ${Object.keys(entries).length} · turned off ${off} · duplicates removed ${stale.length}`);
   }
 })().catch((e) => { console.error("FAILED:", e.message); process.exit(1); });
