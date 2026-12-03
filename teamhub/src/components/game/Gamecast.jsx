@@ -124,7 +124,7 @@ export function GamecastCard({ game, events, playerById }) {
 // Coach card on the games list: ONE link (and QR code) for the whole season.
 // While it's on, every new game is shared automatically and the link always
 // shows the game being played, or the results when there isn't one.
-export function SeasonCastCard({ teamId, games, eventsByGame, playerById }) {
+export function SeasonCastCard({ teamId, games, eventsByGame, playerById, ready = true }) {
   const seasonId = useSeasonCast(teamId);
   const [busy, setBusy] = useState(false);
   const [qr, setQr] = useState("");
@@ -135,6 +135,31 @@ export function SeasonCastCard({ teamId, games, eventsByGame, playerById }) {
     import("qrcode").then((m) => (m.default || m).toDataURL(seasonUrl(seasonId), { width: 640, margin: 2, color: { dark: "#111827", light: "#ffffff" } })).then((url) => { if (live) setQr(url); }).catch(() => {});
     return () => { live = false; };
   }, [seasonId, open]);
+  // While the season link is on, EVERY game belongs on it: games recorded
+  // before it was turned on (or never shared) are shared here, once, and all
+  // results are written to the season page. A game whose sharing a coach
+  // turned off (shareId === "") stays off.
+  const backfilled = useRef("");
+  useEffect(() => {
+    if (!seasonId || !ready || backfilled.current === seasonId) return;
+    backfilled.current = seasonId;
+    (async () => {
+      const entries = {};
+      for (const g of games) {
+        let shareId = g.shareId;
+        if (shareId === "") continue;
+        const ev = eventsByGame[g.id] || [];
+        const pub = buildPublicGame(g, ev, publicPerson(playerById, teamId), nowMs());
+        if (!shareId) {
+          shareId = newShareId();
+          await setDoc(doc(db, "publicGames", shareId), pub);
+          await updateDoc(doc(db, "games", g.id), { shareId });
+        }
+        entries[`games.${shareId}`] = publicGameSummary(pub);
+      }
+      if (Object.keys(entries).length) await updateDoc(doc(db, "publicTeams", seasonId), { ...entries, updatedAt: nowMs() });
+    })().catch((e) => { backfilled.current = ""; console.warn("season backfill failed", e?.code || e); });
+  }, [seasonId, ready, games, eventsByGame, playerById, teamId]);
   const start = async () => {
     setBusy(true);
     try {
@@ -166,12 +191,12 @@ export function SeasonCastCard({ teamId, games, eventsByGame, playerById }) {
   return (
     <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
       <button onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-between text-left">
-        <span><span className="block font-bold text-sm text-slate-900">Season gamecast link</span><span className={`block text-[11px] font-semibold ${seasonId ? "text-emerald-700" : "text-slate-500"}`}>{seasonId ? "On — one link for every game" : "One link + QR code for parents, all season"}</span></span>
+        <span><span className="block font-bold text-sm text-slate-900">Season gamecast link</span><span className={`block text-[11px] font-semibold ${seasonId ? "text-emerald-700" : "text-slate-500"}`}>{seasonId ? "On — every game, past and live" : "One link + QR code for parents, all season"}</span></span>
         <ChevronRight className={`w-4 h-4 text-slate-300 transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
       {open && (!seasonId ? (
         <>
-          <p className="text-[12px] text-slate-500 mt-2 mb-2">Post it once. It always shows the game being played — score, clock, play-by-play — and the results the rest of the time. New games are shared automatically. Names and numbers only, no photos.</p>
+          <p className="text-[12px] text-slate-500 mt-2 mb-2">Post it once. It always shows the game being played — score, clock, play-by-play — and every past result the rest of the time. All games are shared automatically. Names and numbers only, no photos.</p>
           <button onClick={start} disabled={busy} className="w-full h-12 rounded-2xl text-white text-sm font-black disabled:opacity-60" style={{ backgroundColor: RED }}>{busy ? "…" : "Turn on the season link"}</button>
         </>
       ) : (

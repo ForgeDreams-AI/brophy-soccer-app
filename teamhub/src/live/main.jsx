@@ -154,25 +154,26 @@ function Season() {
   if (loading) return <Shell><p className="text-center text-slate-400 py-20">Loading…</p></Shell>;
   if (!team) return <Shell><div className="text-center py-20 px-6"><p className="text-lg font-black">This link isn't available</p><p className="text-sm text-slate-400 mt-1">It may have been turned off. Ask the coach for a new one.</p></div></Shell>;
   const { liveId, list } = seasonView(team.games || {});
-  const showing = pick || liveId;
-  if (showing) return <Gamecast shareId={showing} onBack={liveId && !pick ? null : () => setPick("")} />;
+  // The live game opens by itself; "All results" is always one tap away.
+  const showing = pick === "__list__" ? "" : pick || liveId;
+  if (showing) return <Gamecast shareId={showing} onBack={() => setPick("__list__")} />;
   return (
     <Shell>
       <div className="text-white px-4 pt-4 pb-4" style={{ background: `linear-gradient(180deg, ${RED}, #6e0000)`, paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
         <div className="text-[10px] font-black tracking-widest text-white/75">BROPHY SOCCER · GAMECAST</div>
-        <div className="text-2xl font-black mt-0.5">No game right now</div>
-        <p className="text-sm text-white/80 mt-0.5">This page goes live by itself at kickoff. Keep the link.</p>
+        <div className="text-2xl font-black mt-0.5">{liveId ? "Game on now" : "No game right now"}</div>
+        <p className="text-sm text-white/80 mt-0.5">{liveId ? "Tap the live game to follow it." : "This page goes live by itself at kickoff. Keep the link."}</p>
       </div>
       <div className="px-4 py-4">
-        <div className="text-[11px] font-black tracking-wider text-slate-400 mb-2">RESULTS</div>
+        <div className="text-[11px] font-black tracking-wider text-slate-400 mb-2">{liveId ? "GAMES" : "RESULTS"}</div>
         {list.length === 0 ? <p className="text-sm text-slate-400">Results show up here after the first game.</p> : (
           <ul className="space-y-2">
             {list.map((g) => {
-              const r = g.us > g.them ? "W" : g.us < g.them ? "L" : "D";
+              const r = g.status === "live" ? "LIVE" : g.us > g.them ? "W" : g.us < g.them ? "L" : "D";
               return (
                 <li key={g.shareId}>
                   <button onClick={() => setPick(g.shareId)} className="w-full bg-slate-800 rounded-2xl p-3 flex items-center gap-3 text-left active:bg-slate-700">
-                    <span className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm font-black ${r === "W" ? "bg-emerald-500/20 text-emerald-300" : r === "L" ? "bg-red-500/20 text-red-300" : "bg-slate-600 text-slate-200"}`}>{r}</span>
+                    <span className={`w-10 h-10 rounded-xl flex items-center justify-center text-[11px] font-black ${r === "LIVE" ? "bg-red-600 text-white animate-pulse" : r === "W" ? "bg-emerald-500/20 text-emerald-300" : r === "L" ? "bg-red-500/20 text-red-300" : "bg-slate-600 text-slate-200"}`}>{r}</span>
                     <span className="flex-1 min-w-0"><span className="block font-bold truncate">{g.homeAway === "away" ? "@ " : "vs "}{g.opponent}</span><span className="block text-xs text-slate-400">{g.date}</span></span>
                     <span className="text-lg font-black tabular-nums">{g.us}–{g.them}</span>
                   </button>

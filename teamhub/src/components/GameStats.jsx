@@ -1783,7 +1783,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
               <span className="text-left"><span className="block font-black text-base">New game</span><span className="block text-xs text-white/75">Track it live from your phone</span></span>
             </button>
           )}
-          {isCoach && !isLoading(games) && <SeasonCastCard teamId={activeTeamId} games={games} eventsByGame={eventsByGame} playerById={playerById} />}
+          {isCoach && !isLoading(games) && <SeasonCastCard teamId={activeTeamId} games={games} eventsByGame={eventsByGame} playerById={playerById} ready={!isLoading(allEventsRaw) && !isLoading(gamesRaw)} />}
           {isLoading(games) ? (
             <p className="text-sm text-slate-400 text-center py-6">Loading…</p>
           ) : games.length === 0 ? (
