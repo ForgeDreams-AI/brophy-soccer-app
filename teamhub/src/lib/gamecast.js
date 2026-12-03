@@ -1,0 +1,98 @@
+// ─── Public gamecast (pure) ────────────────────────────────────────────────
+// Builds the ONE document the public page reads: publicGames/{shareId}.
+// Only what a spectator should see — names + jersey numbers (as on the
+// public roster), no photos, no account ids, no emails, no pass-by-pass
+// data. The team's real games / gameEvents stay private.
+import { score, teamTotals, clockMs, minuteOf, ballOwner, possessionTotals } from "./gameStats.js";
+import { slotTimeline } from "./formations.js";
+
+// What appears in the play-by-play (passes / won / lost are left out).
+const FEED_TYPES = new Set(["goal", "shot_on", "shot_off", "save", "corner", "opp_corner", "opp_goal", "opp_shot", "yellow", "red", "sub", "foul"]);
+const FEED_MAX = 150;
+
+// person(uid) → { name, num }. Returns a plain JSON-safe object.
+export function buildPublicGame(game, events = [], person = () => ({}), now = Date.now()) {
+  const who = (uid) => { const p = person(uid) || {}; return { name: p.name || "Player", num: p.num || "" }; };
+  const ev = [...events].sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0));
+  const sc = score(ev);
+  const t = teamTotals(game, ev, now);
+  const poss = possessionTotals(game.possession, now);
+
+  const feed = [];
+  ev.forEach((e, i) => {
+    if (!FEED_TYPES.has(e.type)) return;
+    const row = { id: e.id || `e${i}`, t: e.type, min: minuteOf(e.ms || 0), half: e.half === 2 ? 2 : 1 };
+    if (e.type === "sub") {
+      if (!e.inUid) return;
+      row.on = who(e.inUid);
+      if (e.outUid && e.outUid !== "__none__") row.off = who(e.outUid);
+    } else if (e.uid) {
+      row.p = who(e.uid);
+      if (e.type === "goal") {
+        const a = ev.slice(i + 1, i + 4).find((x) => x.type === "assist" && x.uid && (x.ms || 0) - (e.ms || 0) <= 120000);
+        if (a) row.a = who(a.uid);
+      }
+    }
+    feed.push(row);
+  });
+
+  // Formation with whoever holds each spot right now, and the ball.
+  const hasSlots = Array.isArray(game.slots) && game.slots.length > 0;
+  const ms = clockMs(game.clock, now);
+  let slots = [];
+  const owner = ballOwner(game.possession);
+  let ballSlot = "";
+  if (hasSlots) {
+    const { current } = slotTimeline(game.slots, ev);
+    slots = game.slots.map((sl) => ({ id: sl.id, x: sl.x, y: sl.y, label: sl.label || "", ...(current[sl.id] ? who(current[sl.id]) : { name: "", num: "" }) }));
+    if (owner.side === "us" && owner.uid) ballSlot = Object.keys(current).find((k) => current[k] === owner.uid) || "";
+  }
+  const carrier = owner.side === "us" && owner.uid ? who(owner.uid) : null;
+
+  return {
+    v: 1,
+    teamId: game.teamId || "",
+    opponent: game.opponent || "Opponent",
+    date: game.date || "",
+    homeAway: game.homeAway === "away" ? "away" : "home",
+    status: game.status === "final" ? "final" : "live",
+    clock: { running: Boolean(game.clock?.running), startedAt: game.clock?.startedAt || null, elapsedMs: Math.round(Number(game.clock?.elapsedMs) || 0), half: game.clock?.half === 2 ? 2 : 1 },
+    ms: Math.round(ms),
+    score: sc,
+    stats: { possession: poss.usPct, shots: t.shots, shotsOn: t.shotsOn, oppShots: t.oppShots, corners: t.corners, oppCorners: t.oppCorners, fouls: t.fouls, yellow: t.yellow, red: t.red },
+    formation: hasSlots ? game.formation || "" : "",
+    slots,
+    ball: { side: owner.side || "", slot: ballSlot, name: carrier?.name || "", num: carrier?.num || "" },
+    shots: ev.filter((e) => ["goal", "shot_on", "shot_off"].includes(e.type) && e.x != null && e.y != null).map((e) => ({ x: e.x, y: e.y, t: e.type })),
+    feed: feed.slice(-FEED_MAX),
+    updatedAt: now,
+  };
+}
+
+// Random, unguessable id for the share link.
+export function newShareId() {
+  const abc = "abcdefghijkmnpqrstuvwxyz23456789";
+  const buf = new Uint8Array(14);
+  (globalThis.crypto || { getRandomValues: (b) => b.forEach((_, i) => { b[i] = Math.floor(Math.random() * 256); }) }).getRandomValues(buf);
+  return [...buf].map((n) => abc[n % abc.length]).join("");
+}
+
+// Feed row → one line of text.
+export function feedText(r, opponent = "Opponent") {
+  const nm = (p) => (p ? `${p.num ? `#${p.num} ` : ""}${p.name}` : "");
+  switch (r.t) {
+    case "goal": return `GOAL! ${nm(r.p)}${r.a ? ` (assist ${nm(r.a)})` : ""}`;
+    case "opp_goal": return `Goal for ${opponent}`;
+    case "shot_on": return `Shot on target — ${nm(r.p)}`;
+    case "shot_off": return `Shot off target — ${nm(r.p)}`;
+    case "opp_shot": return `${opponent} shot`;
+    case "save": return `Save — ${nm(r.p)}`;
+    case "corner": return "Corner for Brophy";
+    case "opp_corner": return `Corner for ${opponent}`;
+    case "yellow": return `Yellow card — ${nm(r.p)}`;
+    case "red": return `Red card — ${nm(r.p)}`;
+    case "foul": return `Foul — ${nm(r.p)}`;
+    case "sub": return `Sub: ${nm(r.on)} on${r.off ? ` for ${nm(r.off)}` : ""}`;
+    default: return "";
+  }
+}

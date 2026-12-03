@@ -110,3 +110,24 @@ describe('game analysis', () => {
     await assertFails(updateDoc(doc(as(env, 'coachJ').firestore(), 'games/g1'), { analysis: { text: 'x' } }))
   })
 })
+
+describe('public gamecast', () => {
+  const pub = { teamId: 'varsity', opponent: 'Xavier', score: { us: 0, them: 0 } }
+  test('a coach of the team can publish; anyone (signed out) can read by link only', async () => {
+    const { doc, setDoc, getDoc, deleteDoc } = await import('firebase/firestore')
+    await assertSucceeds(setDoc(doc(as(env, 'coachV').firestore(), 'publicGames/abc123'), pub))
+    const anon = env.unauthenticatedContext().firestore()
+    await assertSucceeds(getDoc(doc(anon, 'publicGames/abc123')))
+    await assertFails(getDocs(collection(anon, 'publicGames')))
+    await assertFails(setDoc(doc(anon, 'publicGames/abc123'), pub))
+    await assertFails(setDoc(doc(as(env, 'p1').firestore(), 'publicGames/abc123'), pub))
+    await assertFails(setDoc(doc(as(env, 'coachJ').firestore(), 'publicGames/abc123'), pub))
+    await assertFails(deleteDoc(doc(as(env, 'p1').firestore(), 'publicGames/abc123')))
+    await assertSucceeds(deleteDoc(doc(as(env, 'coachV').firestore(), 'publicGames/abc123')))
+  })
+  test('a signed-out visitor still cannot read the team\'s real games', async () => {
+    const { doc, getDoc } = await import('firebase/firestore')
+    await seed(env, 'games/g9', { teamId: 'varsity', status: 'live' })
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'games/g9')))
+  })
+})

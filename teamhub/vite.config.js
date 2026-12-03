@@ -32,5 +32,8 @@ export default defineConfig(({ command, mode }) => {
   return {
     define: { __BUILD_ID__: JSON.stringify(buildId) },
     plugins: [react(), emitVersion()],
+    // Two pages: the team app (index.html) and the small public gamecast
+    // page (live.html, served at /live/<shareId> — see firebase.json).
+    build: { rollupOptions: { input: { main: 'index.html', live: 'live.html' } } },
   }
 })

@@ -9,7 +9,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { collection, doc, addDoc, updateDoc, deleteDoc, serverTimestamp, where, orderBy } from "firebase/firestore";
+import { collection, doc, addDoc, updateDoc, deleteDoc, setDoc, serverTimestamp, where, orderBy } from "firebase/firestore";
 import { Play, Pause, Undo2, ArrowLeftRight, X, Plus, ChevronLeft, ChevronRight, Trash2, Flag, BarChart3, Users, FileDown, Send, Sheet as SheetIcon, Printer } from "lucide-react";
 import { db } from "../firebase";
 import { useCollection, isLoading } from "../hooks/useCollection";
@@ -21,7 +21,8 @@ import { teamDateKey } from "../lib/dates";
 import { buildGameAnalysis } from "../lib/gameAnalysis";
 import { possessionByHalf } from "../lib/gameAnalytics";
 import { FORMATIONS, formationSlots, slotsFromLineup, assignStarters, slotTimeline, arrangementAt } from "../lib/formations";
-import { groupByPosition, notJoinedPlayers, sheetAliases } from "../data/rosterPositions";
+import { groupByPosition, notJoinedPlayers, sheetAliases, jerseyFor } from "../data/rosterPositions";
+import { buildPublicGame, newShareId } from "../lib/gamecast";
 import {
   PLAYER_ACTIONS, ACTION_LABEL, isShot, clockMs, fmtClock, minuteOf,
   playerProfile, possessionTotals, switchPossession, pausePossession, resumePossession, ballOwner, takeBall, possessionEvents, lastPasserTo, score, onFieldNow, playerLines, teamTotals, seasonLines, record, applyAliases, trackerStatus, TRACKER_HEARTBEAT_MS,
@@ -46,6 +47,77 @@ const Face = ({ p, size = 40 }) => (p?.photoURL ? (
     {p?.initials || "?"}
   </div>
 ));
+
+// ─── Public gamecast (anyone with the link can watch) ──────────────────────
+// A shared game has game.shareId; its public copy lives at
+// publicGames/{shareId} (see lib/gamecast.js for exactly what's in it).
+const gamecastUrl = (shareId) => `${window.location.origin}/live/${shareId}`;
+const publicPerson = (playerById, teamId) => (uid) => { const p = playerById[uid] || {}; return { name: p.name || "Player", num: jerseyFor(p, teamId) }; };
+const writePublicGame = (game, events, playerById, shareId = game.shareId) =>
+  setDoc(doc(db, "publicGames", shareId), buildPublicGame(game, events, publicPerson(playerById, game.teamId), nowMs()));
+// Keep the public copy current while this screen is open (debounced).
+function usePublicGameSync(game, events, playerById, active) {
+  useEffect(() => {
+    if (!active || !game?.shareId) return undefined;
+    const t = setTimeout(() => { writePublicGame(game, events, playerById).catch((e) => console.warn("gamecast sync failed", e?.code || e)); }, 700);
+    return () => clearTimeout(t);
+  }, [game, events, playerById, active]);
+}
+const copyText = async (text, ok = "Link copied.") => {
+  try { await navigator.clipboard.writeText(text); toast(ok, "success"); } catch { toast(text); }
+};
+const shareGamecast = async (game) => {
+  const url = gamecastUrl(game.shareId);
+  const title = `Brophy ${game.homeAway === "away" ? "@" : "vs"} ${game.opponent} — live gamecast`;
+  if (navigator.share) { try { await navigator.share({ title, text: title, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+  copyText(url);
+};
+// Coach card on the game summary: turn sharing on/off, copy or send the link.
+function GamecastCard({ game, events, playerById }) {
+  const [busy, setBusy] = useState(false);
+  const start = async () => {
+    setBusy(true);
+    try {
+      const shareId = newShareId();
+      await writePublicGame(game, events, playerById, shareId);
+      await updateDoc(doc(db, "games", game.id), { shareId });
+      toast("Gamecast is on — share the link.", "success");
+    } catch (e) { toast("Couldn't turn it on — " + (e?.message || "")); }
+    setBusy(false);
+  };
+  const stop = async () => {
+    if (!confirm("Stop sharing? The link will stop working for everyone.")) return;
+    setBusy(true);
+    try {
+      await deleteDoc(doc(db, "publicGames", game.shareId));
+      await updateDoc(doc(db, "games", game.id), { shareId: "" });
+      toast("Gamecast link turned off.", "success");
+    } catch (e) { toast("Couldn't turn it off — " + (e?.message || "")); }
+    setBusy(false);
+  };
+  return (
+    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+      <h4 className="font-bold text-sm text-slate-900">Public gamecast</h4>
+      {!game.shareId ? (
+        <>
+          <p className="text-[12px] text-slate-500 mt-0.5 mb-2">Let parents and fans follow this game live — score, clock, play-by-play and the ball moving on the field. Anyone with the link can watch; no login. Shows player names and numbers, no photos.</p>
+          <button onClick={start} disabled={busy} className="w-full h-12 rounded-2xl text-white text-sm font-black disabled:opacity-60" style={{ backgroundColor: RED }}>{busy ? "…" : "Turn on & get the link"}</button>
+        </>
+      ) : (
+        <>
+          <p className="text-[12px] text-emerald-700 font-semibold mt-0.5">On — anyone with the link can watch.</p>
+          <p className="text-[11px] text-slate-500 break-all bg-slate-50 rounded-lg px-2 py-1.5 my-2 font-mono">{gamecastUrl(game.shareId)}</p>
+          <div className="grid grid-cols-3 gap-2">
+            <button onClick={() => shareGamecast(game)} className="h-11 rounded-xl text-white text-xs font-black" style={{ backgroundColor: RED }}>Share link</button>
+            <button onClick={() => copyText(gamecastUrl(game.shareId))} className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">Copy</button>
+            <a href={gamecastUrl(game.shareId)} target="_blank" rel="noopener noreferrer" className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center">Open</a>
+          </div>
+          <button onClick={stop} disabled={busy} className="w-full mt-2 text-xs font-bold text-slate-500 py-1.5">Stop sharing</button>
+        </>
+      )}
+    </div>
+  );
+}
 
 // Roster position (GK / DEF / MID / FWD) of each player, from players.groups.
 const posOfFrom = (players) => {
@@ -367,6 +439,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
     // Closing the tracker hands the game back.
     if (lockRef.current === "mine") updateDoc(doc(db, "games", game.id), { tracker: null }).catch(() => {});
   }, [game.id]);
+  usePublicGameSync(game, events, playerById, lock === "mine" || game.status === "final");
   const takeOver = () => {
     if (!confirm(`Take over tracking from ${game.tracker?.name || "the other tracker"}? Their phone will stop recording.`)) return;
     claim(game.tracker?.uid || null);
@@ -715,6 +788,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
             {half === 2 ? <button onClick={backToFirstHalf} className="h-11 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Back to 1st half</button> : <span />}
             <button onClick={() => { setMoreOpen(false); setStartersOpen(true); }} className="h-11 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Fix the starting 11</button>
             <button onClick={() => { setMoreOpen(false); setFormationOpen(true); }} className="h-11 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Formation & positions</button>
+            {game.shareId && <button onClick={() => { setMoreOpen(false); shareGamecast(game); }} className="col-span-2 h-11 rounded-2xl text-sm font-bold text-white" style={{ backgroundColor: RED }}>Share the gamecast link</button>}
           </div>
           <div className="grid grid-cols-2 gap-2 mb-4">
             <button onClick={() => { setMoreOpen(false); setPickFor("stat"); }} className="col-span-2 h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Stat for any player (foul, card, save…)</button>
@@ -1147,6 +1221,9 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
   const [formationOpen, setFormationOpen] = useState(false);
   const [subsOpen, setSubsOpen] = useState(false);
   const [sending, setSending] = useState(false);
+  // After the game, fixes made here flow to the public copy too. (During a
+  // live game the tracking phone keeps it current.)
+  usePublicGameSync(game, events, playerById, canRecord && game.status === "final");
   const exportCsv = () => shareOrDownload(`${fileSafe(`${gameTitle(game)} ${game.date}`)}.csv`, gameCsv(game, events, playerById), "text/csv")
     .catch((e) => toast("Couldn't export — " + (e?.message || "")));
   const send = async () => {
@@ -1165,6 +1242,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
     if (!confirm(`Delete the game vs ${game.opponent} and all its stats?`)) return;
     try {
       await Promise.all(events.map((e) => deleteDoc(doc(db, "gameEvents", e.id))));
+      if (game.shareId) await deleteDoc(doc(db, "publicGames", game.shareId)).catch(() => {});
       await deleteDoc(doc(db, "games", game.id));
       onBack();
     } catch (e) { toast("Couldn't delete — " + (e?.message || "")); }
@@ -1199,6 +1277,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
       <div className="grid grid-cols-2 gap-2">
         <button onClick={() => setReportOpen(true)} className="h-12 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5"><FileDown className="w-4 h-4" /> PDF report</button>
         <button onClick={exportCsv} className="h-12 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5"><SheetIcon className="w-4 h-4" /> Export CSV</button>
+        {isCoach && <div className="col-span-2"><GamecastCard game={game} events={events} playerById={playerById} /></div>}
         {isCoach && onSendReport && (
           <button onClick={send} disabled={sending} className="col-span-2 h-14 rounded-2xl text-white text-sm font-black flex items-center justify-center gap-2 disabled:opacity-60" style={{ backgroundColor: RED }}>
             <Send className="w-4 h-4" /> {sending ? "Sending…" : game.reportSentAt ? "Send report again" : "Send report to team"}

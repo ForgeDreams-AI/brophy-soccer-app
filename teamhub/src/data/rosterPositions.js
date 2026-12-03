@@ -24,6 +24,13 @@ export const SHEET_ROSTER = {
   },
 };
 
+// Jersey numbers, from the public 2026-27 varsity roster on MaxPreps
+// (maxpreps.com → Brophy College Prep → Soccer → Roster, read 2026-12-03),
+// keyed by the coach's spelling of each name. Shown on the public gamecast.
+export const JERSEY_NUMBERS = {
+  varsity: {"Franco Coury": "0", "Brannen Marks": "1", "Miguel Suady": "2", "Eli Halpert": "3", "Brody Haegen": "4", "Max Garske": "5", "Alex Swiergol": "6", "Will Osborne": "7", "Emilio Coker": "8", "Kellen Choi": "9", "Joey Fritz": "10", "Conor Byers": "11", "Will Chucri": "12", "Cruz Wie": "13", "Austin Schenk": "14", "Gavin Hamilton": "15", "Jackson Ducusin": "16", "Shubhan Kulkarni": "17", "Nucci Qoshlli": "18", "Neal Mahoney": "21", "Lucas DiPasquale": "22", "Hugh Healy": "23", "Cade Cicalese": "25", "Stadon Pricher": "26", "Carlos Ramos": "28", "Bangally Jaiteh-Kabba": "30", "Jonah Geist": "31"},
+};
+
 const norm = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[^a-z\s-]/g, "").replace(/-/g, " ").replace(/\s+/g, " ").trim();
 const parts = (s) => norm(s).split(" ").filter(Boolean);
 
@@ -128,4 +135,12 @@ export function sheetAliases(groups = {}) {
     for (const p of list || []) if (p.sheetName && !isSheetId(p.id)) m[sheetId(p.sheetName)] = p.id;
   }
   return m;
+}
+
+// Jersey number for a person on a team ("" when unknown): matched to the
+// number list by name / school email, like positions.
+export function jerseyFor(person, teamId) {
+  const list = JERSEY_NUMBERS[teamId] || {};
+  const hit = Object.keys(list).find((n) => personMatches(person, n) || (person.sheetName && person.sheetName === n));
+  return hit ? String(list[hit]) : "";
 }

@@ -308,6 +308,19 @@ service cloud.firestore {
       allow update: if coachUpdate() || (isStatKeeperOf(rTeam()) && teamUnchanged());
       allow delete: if coachDelete();
     }
+    // Public gamecast: ONE cleaned-up doc per shared game (lib/gamecast.js —
+    // score, clock, play-by-play, names + jersey numbers; no ids, emails or
+    // photos). The doc id is a random share code = the link. Anyone holding
+    // the link can read that one doc; nobody can list them. Written by the
+    // team's coach or stat keeper while tracking; a coach deletes it to
+    // stop sharing.
+    match /publicGames/{shareId} {
+      allow get:    if true;
+      allow list:   if false;
+      allow create: if isTeamId(wTeam()) && (isCoachOf(wTeam()) || isStatKeeperOf(wTeam()));
+      allow update: if teamUnchanged() && (isCoachOf(rTeam()) || isStatKeeperOf(rTeam()));
+      allow delete: if isCoachOf(rTeam());
+    }
     match /gameEvents/{id} {
       allow read:   if isMemberOf(rTeam());
       allow create: if (coachCreate() || isStatKeeperOf(wTeam())) && request.resource.data.gameId is string;
