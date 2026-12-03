@@ -20,7 +20,7 @@ export default defineConfig([
   },
   {
     // Build/test config files and the rules tests run on Node (ESM).
-    files: ['*.config.js', 'test/**/*.js'],
+    files: ['*.config.js', 'test/**/*.js', 'e2e/**/*.mjs'],
     languageOptions: {
       globals: globals.node,
     },
@@ -28,7 +28,7 @@ export default defineConfig([
   {
     // App area modules (split out of TeamHubRoles.jsx, F81) deliberately
     // export helpers next to components; that only affects dev hot-reload.
-    files: ['src/app/**/*.jsx', 'src/live/**/*.jsx'],
+    files: ['src/app/**/*.jsx', 'src/live/**/*.jsx', 'src/components/game/**/*.jsx'],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
   {
