@@ -98,7 +98,7 @@ export function passCompletion(events) {
   for (const e of events) {
     if (e.type !== "pass" && e.type !== "lost") continue;
     const k = e.type === "pass" ? "p" : "l";
-    by.all[k] += 1; by[e.half === 2 ? 2 : 1][k] += 1;
+    by.all[k] += 1; by[e.half >= 2 ? 2 : 1][k] += 1; // overtime counts with the 2nd half
   }
   return { all: pct(by.all.p, by.all.p + by.all.l), half1: pct(by[1].p, by[1].p + by[1].l), half2: pct(by[2].p, by[2].p + by[2].l), passes: by.all.p, lost: by.all.l };
 }
@@ -186,7 +186,7 @@ export function goalsByPeriod(games, eventsByGame) {
       const i = PERIODS.findIndex(([, a, b]) => m >= a && m < b);
       const k = e.type === "goal" ? "for" : "against";
       rows[i < 0 ? rows.length - 1 : i][k] += 1;
-      halves[e.half === 2 ? 2 : 1][k] += 1;
+      halves[e.half >= 2 ? 2 : 1][k] += 1;
     }
   }
   return { periods: rows, halves };

@@ -233,3 +233,44 @@ describe("applyAliases covers formation spots and position fixes", () => {
     expect(out.events[0].assign).toEqual({ st: "u1", cm: "u2" });
   });
 });
+
+import { goalHow, shootoutScore, pensText, oppShotMarks, teamTotals as tt, score as sc2 } from "./gameStats";
+import { scorers as sc3 } from "./gameExport";
+import { buildPublicGame as bpg, feedText as ft, publicGameSummary as pgs } from "./gamecast";
+describe("goal types, own goals, shootouts, opponent shot spots", () => {
+  const ev = [
+    { id: "1", type: "goal", uid: "a", how: "pen", ms: 60000, ts: 1 },
+    { id: "2", type: "goal", how: "own", ms: 120000, ts: 2 },
+    { id: "3", type: "opp_goal", how: "corner", x: 0.5, y: 0.1, ms: 180000, ts: 3 },
+    { id: "4", type: "save", uid: "k", x: 0.4, y: 0.3, ms: 200000, ts: 4 },
+    { id: "5", type: "opp_shot", ms: 210000, ts: 5 },
+    { id: "6", type: "goal", uid: "a", ms: 220000, ts: 6 },
+  ];
+  it("counts goals by type, old goals as not tagged", () => {
+    const h = goalHow(ev);
+    expect(h.for).toMatchObject({ pen: 1, own: 1, unknown: 1, total: 3 });
+    expect(h.against).toMatchObject({ corner: 1, total: 1 });
+  });
+  it("an own goal scores but is not a shot or a player's goal", () => {
+    expect(sc2(ev)).toEqual({ us: 3, them: 1 });
+    expect(tt({}, ev).shots).toBe(2);
+    expect(sc3(ev, { a: { name: "Al" } }).map((g) => g.name)).toEqual(["Al", "Own goal", "Al"]);
+  });
+  it("maps opponent shots that have a spot", () => {
+    expect(oppShotMarks(ev).map((m) => m.type)).toEqual(["goal", "shot_on"]);
+  });
+  it("shootout tally and the public copy", () => {
+    const game = { status: "final", shootout: { kicks: [{ s: "us", ok: true }, { s: "them", ok: false }, { s: "us", ok: true }] }, clock: { half: 4 } };
+    expect(shootoutScore(game)).toMatchObject({ us: 2, them: 0 });
+    expect(pensText(game)).toBe("PK 2–0");
+    expect(pensText({})).toBe("");
+    const pub = bpg(game, ev, () => ({ name: "Al", num: "9" }), 0);
+    expect(pub.pens).toEqual({ us: 2, them: 0 });
+    expect(pub.clock.half).toBe(4);
+    expect(pgs(pub).pens).toEqual({ us: 2, them: 0 });
+    const texts = pub.feed.map((r) => ft(r, "Opp"));
+    expect(texts[0]).toBe("GOAL! #9 Al (penalty)");
+    expect(texts[1]).toBe("GOAL for Brophy — own goal");
+    expect(texts[2]).toBe("Goal for Opp (from a corner)");
+  });
+});

@@ -3,6 +3,7 @@
 // extra player numbers. All derived (lib/gameAnalytics.js) — nothing new to
 // tap while tracking.
 import { Fragment, useMemo } from "react";
+import { goalHow, oppShotMarks, HOW_LABEL } from "../lib/gameStats";
 import {
   shotZones, ZONE_LABEL, shotSources, chains, passCompletion, passNetwork, turnoverDamage, regainValue,
   possessionByHalf, goalsByPeriod, firstGoalImpact, scoreStates, pairPlusMinus, startRecords, subImpact,
@@ -97,6 +98,32 @@ export function ShotInsights({ shots, events }) {
   );
 }
 
+// How goals are scored and conceded, and where opponents shoot from.
+export function GoalTypeInsights({ events }) {
+  const h = goalHow(events);
+  const against = shotZones(oppShotMarks(events));
+  const keys = ["open", "corner", "fk", "pen", "own"];
+  const tagged = (b) => b.total - b.unknown;
+  if (!h.for.total && !h.against.total && !against.mapped) return null;
+  return (
+    <>
+      {(tagged(h.for) > 0 || tagged(h.against) > 0) && (
+        <Card title="How goals happen" hint="Goals for – against by type">
+          {keys.filter((k) => h.for[k] || h.against[k]).map((k) => <Row key={k} label={HOW_LABEL[k]} value={`${h.for[k]}–${h.against[k]}`} sub={k === "own" ? "own goals in our favour – against us" : ""} />)}
+          {(h.for.unknown > 0 || h.against.unknown > 0) && <Row label="Not tagged (older games)" value={`${h.for.unknown}–${h.against.unknown}`} />}
+        </Card>
+      )}
+      {against.mapped > 0 && (
+        <Card title="Where they shoot from" hint={`From ${against.mapped} opponent shots with a spot · average distance ${against.avgYds} yds`}>
+          {Object.entries(against.zones).map(([k, v]) => <Row key={k} label={ZONE_LABEL[k]} value={`${v.goals}/${v.shots}`} sub={v.shots ? `${v.conversion}% scored` : "no shots"} />)}
+          <Row label="Central" value={`${against.side.central.goals}/${against.side.central.shots}`} />
+          <Row label="Wide" value={`${against.side.wide.goals}/${against.side.wide.shots}`} />
+        </Card>
+      )}
+    </>
+  );
+}
+
 // Possession / passing block (game or season).
 function PassingInsights({ events, games, playerById }) {
   const pc = passCompletion(events);
@@ -183,12 +210,13 @@ export function PassDirectionInsights({ game, events, playerById }) {
 }
 
 export function GameInsights({ game, events, playerById }) {
-  const shots = events.filter((e) => ["goal", "shot_on", "shot_off"].includes(e.type));
+  const shots = events.filter((e) => ["goal", "shot_on", "shot_off"].includes(e.type) && e.how !== "own");
   const st = scoreStates([game], { [game.id]: events });
   return (
     <div className="space-y-4">
       <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-500 px-1">Insights</h4>
       <ShotInsights shots={shots} events={events} />
+      <GoalTypeInsights events={events} />
       <PassingInsights events={events} games={[game]} playerById={playerById} />
       <PassDirectionInsights game={game} events={events} playerById={playerById} />
       <Card title="Game state" hint="Minutes spent and shots taken while winning / drawing / losing">
@@ -303,11 +331,12 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
   }
 
   if (view === "attack") {
-    const shots = allEvents.filter((e) => ["goal", "shot_on", "shot_off"].includes(e.type));
+    const shots = allEvents.filter((e) => ["goal", "shot_on", "shot_off"].includes(e.type) && e.how !== "own");
     const st = scoreStates(games, eventsByGame);
     return (
       <div className="space-y-4">
         <ShotInsights shots={shots} events={allEvents} />
+        <GoalTypeInsights events={allEvents} />
         <Card title="Game state" hint="Minutes and shots while winning / drawing / losing">
           {Object.entries(st).map(([k, v]) => <Row key={k} label={k[0].toUpperCase() + k.slice(1)} value={`${v.min} min`} sub={`shots ${v.shots} · against ${v.oppShots}`} />)}
         </Card>
@@ -365,7 +394,7 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
 // ── Extra player numbers (My Stats) ────────────────────────────────────────
 export function PlayerInsights({ uid, games, eventsByGame }) {
   const allEvents = games.flatMap((g) => eventsByGame[g.id] || []);
-  const myShots = allEvents.filter((e) => e.uid === uid && ["goal", "shot_on", "shot_off"].includes(e.type));
+  const myShots = allEvents.filter((e) => e.uid === uid && ["goal", "shot_on", "shot_off"].includes(e.type) && e.how !== "own");
   const td = turnoverDamage(allEvents).perPlayer[uid];
   const rv = regainValue(allEvents).perPlayer[uid];
   const sr = startRecords(games, eventsByGame, [uid])[uid];

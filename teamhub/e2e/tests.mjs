@@ -5,7 +5,7 @@ const tab = (page, name) => page.getByRole('button', { name: new RegExp(`^${name
 const see = (page, text) => page.getByText(text).first().waitFor({ timeout: 15000 })
 
 export const tests = {
-  'game tracker: start a game, pass, sub into a position, undo': async ({ page, signIn }) => {
+  'game tracker: pass, sub, undo, goal types, overtime and shootout': async ({ page, signIn }) => {
     await signIn('coach@e2e.test')
     await tab(page, 'coach')
     await page.getByText('Game Stats').first().click()
@@ -35,6 +35,33 @@ export const tests = {
     await tracker.getByRole('button', { name: 'Undo', exact: true }).click()
     await see(page, /Undid: Substitution/)
     await tracker.getByRole('button', { name: /Austin S\./ }).waitFor()
+
+    // A penalty goal: Goal → skip the spot → Penalty → no assist.
+    await tracker.getByRole('button', { name: /Austin S\./ }).click()
+    await tracker.getByRole('button', { name: /Goal/ }).first().click()
+    await sheet().getByRole('button', { name: 'Skip', exact: true }).click()
+    await sheet().getByRole('button', { name: 'Penalty', exact: true }).click()
+    await sheet().getByRole('button', { name: 'No assist' }).click()
+    // Their goal from a corner (the ball is theirs after our goal).
+    await tracker.getByRole('button', { name: /Opp\s*goal/ }).click()
+    await sheet().getByRole('button', { name: 'Corner', exact: true }).click()
+    await sheet().getByRole('button', { name: 'Record the goal without a spot' }).click()
+
+    // 1–1: halftime, end of regulation → overtime → shootout → final.
+    await tracker.getByRole('button', { name: 'Halftime' }).click()
+    await tracker.getByText('2nd half').waitFor()
+    await tracker.getByRole('button', { name: 'End game' }).click()
+    await sheet().getByRole('button', { name: 'Go to overtime' }).click()
+    await tracker.getByText('Overtime 1').waitFor()
+    await tracker.getByRole('button', { name: 'End period' }).click()
+    await sheet().getByRole('button', { name: 'Penalty shootout' }).click()
+    await sheet().getByRole('button', { name: 'Brophy scored' }).click()
+    await see(page, /Brophy 1 – 0/)
+    await sheet().getByRole('button', { name: 'End the game' }).click()
+    await see(page, /PK 1–0/)
+    await page.getByText(/PK 1–0/).first().click() // open the finished game
+    await see(page, 'How goals happen')
+    await see(page, 'Penalty')
   },
 
   'chat: a coach message reaches a player': async ({ page, signIn }) => {

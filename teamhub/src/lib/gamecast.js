@@ -3,7 +3,7 @@
 // Only what a spectator should see — names + jersey numbers (as on the
 // public roster), no photos, no account ids, no emails, no pass-by-pass
 // data. The team's real games / gameEvents stay private.
-import { score, teamTotals, clockMs, minuteOf, ballOwner, possessionTotals } from "./gameStats.js";
+import { score, teamTotals, clockMs, minuteOf, ballOwner, possessionTotals, shootoutScore } from "./gameStats.js";
 import { slotTimeline } from "./formations.js";
 
 // What appears in the play-by-play (passes / won / lost are left out).
@@ -21,7 +21,8 @@ export function buildPublicGame(game, events = [], person = () => ({}), now = Da
   const feed = [];
   ev.forEach((e, i) => {
     if (!FEED_TYPES.has(e.type)) return;
-    const row = { id: e.id || `e${i}`, t: e.type, min: minuteOf(e.ms || 0), half: e.half === 2 ? 2 : 1 };
+    const row = { id: e.id || `e${i}`, t: e.type, min: minuteOf(e.ms || 0), half: Math.min(4, Math.max(1, Number(e.half) || 1)) };
+    if ((e.type === "goal" || e.type === "opp_goal") && e.how && e.how !== "open") row.how = e.how;
     if (e.type === "sub") {
       if (!e.inUid) return;
       row.on = who(e.inUid);
@@ -56,9 +57,10 @@ export function buildPublicGame(game, events = [], person = () => ({}), now = Da
     date: game.date || "",
     homeAway: game.homeAway === "away" ? "away" : "home",
     status: game.status === "final" ? "final" : "live",
-    clock: { running: Boolean(game.clock?.running), startedAt: game.clock?.startedAt || null, elapsedMs: Math.round(Number(game.clock?.elapsedMs) || 0), half: game.clock?.half === 2 ? 2 : 1 },
+    clock: { running: Boolean(game.clock?.running), startedAt: game.clock?.startedAt || null, elapsedMs: Math.round(Number(game.clock?.elapsedMs) || 0), half: Math.min(4, Math.max(1, Number(game.clock?.half) || 1)) },
     ms: Math.round(ms),
     score: sc,
+    ...(shootoutScore(game) ? { pens: { us: shootoutScore(game).us, them: shootoutScore(game).them } } : {}),
     stats: { possession: poss.usPct, shots: t.shots, shotsOn: t.shotsOn, oppShots: t.oppShots, oppShotsOn: t.oppShotsOn, corners: t.corners, oppCorners: t.oppCorners, fouls: t.fouls, yellow: t.yellow, red: t.red },
     formation: hasSlots ? game.formation || "" : "",
     slots,
@@ -71,7 +73,7 @@ export function buildPublicGame(game, events = [], person = () => ({}), now = Da
 
 // One line of a game for the season page (publicTeams/{seasonId}.games[shareId]).
 export function publicGameSummary(pub) {
-  return { opponent: pub.opponent, date: pub.date, homeAway: pub.homeAway, status: pub.status, us: pub.score?.us || 0, them: pub.score?.them || 0 };
+  return { opponent: pub.opponent, date: pub.date, homeAway: pub.homeAway, status: pub.status, us: pub.score?.us || 0, them: pub.score?.them || 0, ...(pub.pens ? { pens: pub.pens } : {}) };
 }
 // Which game the season link shows: the live one (newest), else none.
 // games = { shareId: summary }. Returns { liveId, list (newest first) }.
@@ -81,7 +83,7 @@ export function seasonView(games = {}) {
 }
 // Goals of a finished game, for the recap: [{ min, us, name, num, assist }].
 export function recapGoals(feed = [], opponent = "Opponent") {
-  return feed.filter((r) => r.t === "goal" || r.t === "opp_goal").map((r) => ({ min: r.min, us: r.t === "goal", name: r.t === "goal" ? r.p?.name || "Brophy" : opponent, num: r.p?.num || "", assist: r.a?.name || "" }));
+  return feed.filter((r) => r.t === "goal" || r.t === "opp_goal").map((r) => ({ min: r.min, us: r.t === "goal", name: r.how === "own" ? "Own goal" : r.t === "goal" ? r.p?.name || "Brophy" : opponent, ...(r.how ? { how: r.how } : {}), num: r.p?.num || "", assist: r.a?.name || "" }));
 }
 
 // Random, unguessable id for the share link.
@@ -92,12 +94,13 @@ export function newShareId() {
   return [...buf].map((n) => abc[n % abc.length]).join("");
 }
 
+const HOW_TEXT = { corner: "from a corner", fk: "free kick", pen: "penalty" };
 // Feed row → one line of text.
 export function feedText(r, opponent = "Opponent") {
   const nm = (p) => (p ? `${p.num ? `#${p.num} ` : ""}${p.name}` : "");
   switch (r.t) {
-    case "goal": return `GOAL! ${nm(r.p)}${r.a ? ` (assist ${nm(r.a)})` : ""}`;
-    case "opp_goal": return `Goal for ${opponent}`;
+    case "goal": return r.how === "own" ? "GOAL for Brophy — own goal" : `GOAL! ${nm(r.p)}${HOW_TEXT[r.how] ? ` (${HOW_TEXT[r.how]})` : ""}${r.a ? ` (assist ${nm(r.a)})` : ""}`;
+    case "opp_goal": return `Goal for ${opponent}${r.how === "own" ? " — own goal" : HOW_TEXT[r.how] ? ` (${HOW_TEXT[r.how]})` : ""}`;
     case "shot_on": return `Shot on target — ${nm(r.p)}`;
     case "shot_off": return `Shot off target — ${nm(r.p)}`;
     case "opp_shot": return `${opponent} shot`;

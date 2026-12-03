@@ -1,6 +1,6 @@
 // A 9:16 picture for Instagram / Snapchat stories: the user's own photo with
 // the score on top. Made on the phone — the photo is never uploaded.
-import { score } from "../../lib/gameStats";
+import { score, pensText } from "../../lib/gameStats";
 import { scorers, resultLetter } from "../../lib/gameExport";
 import { RED } from "./common";
 
@@ -38,7 +38,7 @@ export async function renderStoryCard(game, events, playerById, photoFile) {
   x.font = font(900, 34); const lw = x.measureText(label).width + 56;
   x.fillStyle = RED; x.beginPath(); if (x.roundRect) x.roundRect(70, y - 44, lw, 60, 30); else x.rect(70, y - 44, lw, 60); x.fill();
   x.fillStyle = "#fff"; x.fillText(label, 98, y);
-  x.font = font(600, 32); x.fillStyle = "rgba(255,255,255,.8)"; x.fillText(`${game.date || ""} · ${game.homeAway === "away" ? "Away" : "Home"}`, 70 + lw + 24, y);
+  x.font = font(600, 32); x.fillStyle = "rgba(255,255,255,.8)"; x.fillText(`${game.date || ""} · ${pensText(game) || (game.homeAway === "away" ? "Away" : "Home")}`, 70 + lw + 24, y);
 
   const opp = String(game.opponent || "Opponent").toUpperCase();
   for (const [name, n] of [["BROPHY", sc.us], [opp, sc.them]]) {

@@ -32,6 +32,7 @@ import { newShareId } from "../lib/gamecast";
 import {
   PLAYER_ACTIONS, ACTION_LABEL, isShot, clockMs, fmtClock, minuteOf,
   playerProfile, possessionTotals, switchPossession, pausePossession, resumePossession, ballOwner, takeBall, possessionEvents, lastPasserTo, score, onFieldNow, playerLines, teamTotals, seasonLines, record, applyAliases, trackerStatus, TRACKER_HEARTBEAT_MS,
+  GOAL_HOW, periodName, shootoutScore, pensText, oppShotMarks,
 } from "../lib/gameStats";
 
 
@@ -63,6 +64,15 @@ const HalfPitch = ({ onTap, shots = [], className = "" }) => {
     </svg>
   );
 };
+
+// How the goal came about: one tap only when it wasn't open play.
+const HowChips = ({ value, onChange, own = false }) => (
+  <div className="flex flex-wrap gap-1.5 justify-center mb-3">
+    {[...GOAL_HOW, ...(own ? [["own", "Own goal"]] : [])].map(([id, label]) => (
+      <button key={id} onClick={() => onChange(id)} className={`h-9 px-3 rounded-full text-xs font-bold ${value === id ? "text-white" : "bg-slate-100 text-slate-700"}`} style={value === id ? { backgroundColor: RED } : undefined}>{label}</button>
+    ))}
+  </div>
+);
 
 const ShotLegend = () => (
   <div className="flex justify-center gap-4 text-[11px] text-slate-500 mt-2">
@@ -153,6 +163,9 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
   const [now, setNow] = useState(nowMs);
   const [who, setWho] = useState(null);         // player whose full action sheet is open
   const [spotFor, setSpotFor] = useState(null); // { uid, type, passer } waiting for a shot location
+  const [oppSpot, setOppSpot] = useState(null); // { type, how?, uid? } → tap where the opponent shot from
+  const [endOpen, setEndOpen] = useState(false); // end of regulation / overtime: what next
+  const [shootOpen, setShootOpen] = useState(false);
   const [assistFor, setAssistFor] = useState(null); // { scorer, passer } → pick assist
   const [subStep, setSubStep] = useState(null); // null | { out } (picking who comes on)
   const [massSub, setMassSub] = useState(null); // null | { off: [uid], on: [uid] } — several subs at once
@@ -256,7 +269,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
     if (next.side === owner.side && next.uid === owner.uid) return;
     // First tap = kick off; and after halftime the first tap restarts the
     // clock for the 2nd half (as the halftime message says).
-    const startClock = !running && (clockMs(game.clock, t) === 0 || (game.clock?.half === 2 && !events.some((e) => e.half === 2)));
+    const startClock = !running && (clockMs(game.clock, t) === 0 || ((game.clock?.half || 1) >= 2 && !events.some((e) => e.half === game.clock.half)));
     const patch = { possession: takeBall(game.possession, side, uid, running || startClock, t) };
     if (startClock) patch.clock = { ...game.clock, running: true, startedAt: t };
     save(patch);
@@ -275,25 +288,46 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
     else save({ clock: { ...game.clock, running: true, startedAt: t }, possession: resumePossession(game.possession, t) });
   };
   const stopPossession = (t) => ({ ...switchPossession(game.possession, null, t), resume: null, carrier: null });
+  const pausedClock = (t) => ({ ...game.clock, running: false, startedAt: null, elapsedMs: clockMs(game.clock, t) });
+  const finish = () => {
+    const t = nowMs();
+    save({ status: "final", tracker: null, clock: pausedClock(t), possession: stopPossession(t) });
+    onClose();
+  };
+  // End of a period: halftime after the 1st half; after that the choice of
+  // final whistle, overtime or a penalty shootout.
+  const nextPeriod = (label) => {
+    const t = nowMs();
+    const half = (game.clock?.half || 1) + 1;
+    save({ clock: { ...pausedClock(t), half }, possession: { ...stopPossession(t), half } });
+    setEndOpen(false);
+    toast(`${label}. Tap the player who kicks off, or the clock, to start.`, "success");
+  };
   const endHalf = () => {
     const t = nowMs();
-    const half = game.clock?.half || 1;
-    if (half >= 2) {
-      if (!confirm(`End the game? Final score ${sc.us}–${sc.them}.`)) return;
-      save({ status: "final", tracker: null, clock: { ...game.clock, running: false, startedAt: null, elapsedMs: clockMs(game.clock, t) }, possession: stopPossession(t) });
-      onClose();
-      return;
-    }
+    if ((game.clock?.half || 1) >= 2) { setEndOpen(true); return; }
     if (!confirm(`Halftime? The clock stops at ${fmtClock(clockMs(game.clock, t))} and the 2nd half starts when you restart it.`)) return;
-    save({ clock: { ...game.clock, running: false, startedAt: null, elapsedMs: clockMs(game.clock, t), half: 2 }, possession: { ...stopPossession(t), half: 2 } });
+    save({ clock: { ...pausedClock(t), half: 2 }, possession: { ...stopPossession(t), half: 2 } });
     toast("Halftime. Tap the player who kicks off, or the clock, to start the 2nd half.", "success");
   };
+  // Penalty shootout: kicks live on the game (not the score — the match
+  // itself stays a draw, the shootout decides who goes through).
+  const kicks = game.shootout?.kicks || [];
+  const pens = shootoutScore(game);
+  const startShootout = () => {
+    const t = nowMs();
+    if (running) save({ clock: pausedClock(t), possession: stopPossession(t) });
+    setEndOpen(false); setShootOpen(true);
+  };
+  const kick = (s, ok) => { buzz(); save({ shootout: { kicks: [...kicks, { s, ok }] } }); };
+  const undoKick = () => save({ shootout: { kicks: kicks.slice(0, -1) } });
   // Mistake fixes (More sheet): back to the 1st half, set the clock.
   const backToFirstHalf = () => {
-    if (!confirm("Go back to the 1st half? (Use this if Halftime was tapped by mistake.)")) return;
-    save({ clock: { ...game.clock, half: 1 }, possession: { ...(game.possession || {}), half: 1 } });
+    const prev = Math.max(1, (game.clock?.half || 1) - 1);
+    if (!confirm(`Go back to the ${periodName(prev).toLowerCase()}? (Use this if the period was ended by mistake.)`)) return;
+    save({ clock: { ...game.clock, half: prev }, possession: { ...(game.possession || {}), half: prev } });
     setMoreOpen(false);
-    toast("Back in the 1st half. Tap the clock to keep going.", "success");
+    toast(`Back in the ${periodName(prev).toLowerCase()}. Tap the clock to keep going.`, "success");
   };
   const setClock = () => {
     const cur = Math.floor(clockMs(game.clock) / 60000);
@@ -334,13 +368,16 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
   const placeShot = (spot) => {
     const { uid, type, passer } = spotFor;
     setSpotFor(null);
+    if (type === "goal") { setAssistFor({ scorer: uid, passer, spot: spot || {}, how: "open" }); return; }
     add(type, { uid, ...(spot || {}) });
-    if (type === "goal") { setAssistFor({ scorer: uid, passer }); return; }
     if (passer) { add("key_pass", { uid: passer }); toast(`Key pass: ${shortName(playerById[passer]?.name)}`, "success"); }
     give("them", null, { auto: false }); // goal kick / keeper's ball — not a turnover
   };
   const pickAssist = (uid) => {
-    if (uid) add("assist", { uid });
+    const { scorer, spot, how } = assistFor;
+    const ts = nowMs();
+    add("goal", { uid: scorer, ...spot, how, ts });
+    if (uid) add("assist", { uid, ts: ts + 1 });
     setAssistFor(null);
     give("them", null, { auto: false }); // they kick off
   };
@@ -350,17 +387,33 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
     setWho(null);
     add(a.id, { uid });
   };
-  const oppGoal = () => {
-    if (!confirm(`Goal for ${game.opponent || "the opponent"}?`)) return;
-    add("opp_goal");
-    give("us", null, { auto: false }); // our kick off: tap who takes it
-  };
-  const oppShot = () => add("opp_shot");
+  // Opponent shot / goal / our save: one sheet to tap where it came from
+  // (and, for a goal, how). Closing the sheet cancels.
+  const oppGoal = () => setOppSpot({ type: "opp_goal", how: "open" });
+  const oppShot = () => setOppSpot({ type: "opp_shot" });
   const save_ = () => {
     if (!keeper) { setPickFor("save"); return; }
-    add("save", { uid: keeper.id });
-    give("us", keeper.id, { auto: false });
-    toast(`Save: ${shortName(keeper.name)}`, "success");
+    setOppSpot({ type: "save", uid: keeper.id });
+  };
+  const placeOpp = (spot) => {
+    const o = oppSpot; setOppSpot(null);
+    const at = spot || {};
+    if (o.type === "opp_shot") { add("opp_shot", at); return; }
+    if (o.type === "save") {
+      add("save", { uid: o.uid, ...at });
+      give("us", o.uid, { auto: false });
+      toast(`Save: ${shortName(playerById[o.uid]?.name)}`, "success");
+      return;
+    }
+    add("opp_goal", { ...at, how: o.how });
+    give("us", null, { auto: false }); // our kick off: tap who takes it
+  };
+  // The opponent put it in their own net: a goal for us with no scorer.
+  const ownGoalForUs = () => {
+    if (!confirm(`Own goal by ${game.opponent || "the opponent"}? It counts as a goal for Brophy.`)) return;
+    setMoreOpen(false);
+    add("goal", { how: "own" });
+    give("them", null, { auto: false }); // they kick off
   };
 
   const half = game.clock?.half || 1;
@@ -420,8 +473,8 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
       <div className="text-white px-3 pt-2 pb-2.5" style={{ backgroundColor: RED }}>
         <div className="flex items-center justify-between">
           <button onClick={onClose} aria-label="Close tracker" className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center"><ChevronLeft className="w-5 h-5" /></button>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-white/80">{half === 1 ? "1st half" : "2nd half"}</div>
-          <button onClick={endHalf} className="text-[11px] font-bold uppercase tracking-wider px-3 h-10 rounded-full bg-white/15">{half === 1 ? "Halftime" : "End game"}</button>
+          <div className="text-[11px] font-bold uppercase tracking-wider text-white/80">{periodName(half)}{pens ? ` · ${pensText(game)}` : ""}</div>
+          <button onClick={endHalf} className="text-[11px] font-bold uppercase tracking-wider px-3 h-10 rounded-full bg-white/15">{half === 1 ? "Halftime" : half === 2 ? "End game" : "End period"}</button>
         </div>
         <div className="flex items-center justify-center gap-4 mt-0.5">
           <div className="text-center"><div className="text-[11px] font-bold text-white/80">BRO</div><div className="text-4xl font-black leading-none tabular-nums">{sc.us}</div></div>
@@ -503,7 +556,8 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
       )}
 
       {assistFor && (
-        <Sheet title="Assist by?" onClose={() => pickAssist(null)}>
+        <Sheet title="Goal — assist by?" onClose={() => pickAssist(null)}>
+          <HowChips value={assistFor.how} onChange={(how) => setAssistFor({ ...assistFor, how })} />
           {assistFor.passer && playerById[assistFor.passer] && (
             <button onClick={() => pickAssist(assistFor.passer)} className="w-full h-14 mb-2 rounded-2xl text-white font-black flex items-center justify-center gap-2" style={{ backgroundColor: RED }}>
               <Face p={playerById[assistFor.passer]} size={30} /> {shortName(playerById[assistFor.passer].name)} <span className="font-semibold text-white/80 text-xs">passed it</span>
@@ -526,7 +580,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
             {(p) => (
               <button key={p.id} onClick={() => {
                 setPickFor(false);
-                if (pickFor === "save") { add("save", { uid: p.id }); give("us", p.id, { auto: false }); return; }
+                if (pickFor === "save") { setOppSpot({ type: "save", uid: p.id }); return; }
                 setWho(p);
               }} className="rounded-2xl border border-slate-200 py-2 flex flex-col items-center gap-1 active:bg-slate-50">
                 <Face p={p} size={34} /><span className="text-xs font-bold text-slate-800 text-center leading-tight">{shortName(p.name)}</span>
@@ -593,6 +647,40 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
         );
       })()}
 
+      {oppSpot && (
+        <Sheet title={oppSpot.type === "opp_goal" ? `Goal for ${game.opponent || "the opponent"}` : oppSpot.type === "save" ? "Save — where did they shoot from?" : "Where did they shoot from?"} onClose={() => setOppSpot(null)}>
+          {oppSpot.type === "opp_goal" && <HowChips value={oppSpot.how} onChange={(how) => setOppSpot({ ...oppSpot, how })} own />}
+          <p className="text-[12px] text-slate-500 text-center mb-2">Tap where the shot came from (the goal at the top is ours).</p>
+          <HalfPitch onTap={placeOpp} />
+          <button onClick={() => placeOpp(null)} className="w-full h-12 mt-3 rounded-2xl text-sm font-bold text-slate-700 bg-slate-100">{oppSpot.type === "opp_goal" ? "Record the goal without a spot" : "Skip the spot"}</button>
+        </Sheet>
+      )}
+      {endOpen && (
+        <Sheet title={`End of ${periodName(half).toLowerCase()} · ${sc.us}–${sc.them}`} onClose={() => setEndOpen(false)}>
+          <div className="space-y-2">
+            <button onClick={() => { setEndOpen(false); finish(); }} className="w-full h-14 rounded-2xl text-white font-black" style={{ backgroundColor: RED }}>Final whistle — end the game</button>
+            {half < 4 && <button onClick={() => nextPeriod(periodName(half + 1))} className="w-full h-12 rounded-2xl bg-slate-800 text-white text-sm font-bold">{half === 2 ? "Go to overtime" : "2nd overtime period"}</button>}
+            <button onClick={startShootout} className="w-full h-12 rounded-2xl bg-slate-100 text-slate-800 text-sm font-bold">Penalty shootout</button>
+          </div>
+        </Sheet>
+      )}
+      {shootOpen && (
+        <Sheet title="Penalty shootout" onClose={() => setShootOpen(false)}>
+          <div className="text-center text-3xl font-black tabular-nums mb-1">Brophy {pens?.us ?? 0} – {pens?.them ?? 0} {abbr(game.opponent)}</div>
+          <p className="text-[12px] text-slate-500 text-center mb-3">{kicks.length ? `${kicks.length} kick${kicks.length === 1 ? "" : "s"} taken` : "Tap each kick as it's taken."} The match score stays {sc.us}–{sc.them}.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => kick("us", true)} className={`h-14 rounded-2xl text-sm font-black ${TONE.goal}`}>Brophy scored</button>
+            <button onClick={() => kick("them", true)} className="h-14 rounded-2xl text-sm font-black bg-slate-800 text-white">{abbr(game.opponent)} scored</button>
+            <button onClick={() => kick("us", false)} className="h-12 rounded-2xl text-sm font-bold bg-slate-100 text-slate-700">Brophy missed</button>
+            <button onClick={() => kick("them", false)} className="h-12 rounded-2xl text-sm font-bold bg-slate-100 text-slate-700">{abbr(game.opponent)} missed</button>
+          </div>
+          <div className="flex flex-wrap gap-1 justify-center mt-3 min-h-[20px]">{kicks.map((k, i) => <span key={i} className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${k.s === "us" ? "bg-red-50 text-red-800" : "bg-slate-100 text-slate-700"}`}>{k.s === "us" ? "BRO" : abbr(game.opponent)} {k.ok ? "✓" : "✗"}</span>)}</div>
+          <div className="grid grid-cols-2 gap-2 mt-3">
+            <button onClick={undoKick} disabled={!kicks.length} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700 disabled:opacity-40">Undo last kick</button>
+            <button onClick={() => { setShootOpen(false); finish(); }} className="h-12 rounded-2xl text-white text-sm font-black" style={{ backgroundColor: RED }}>End the game</button>
+          </div>
+        </Sheet>
+      )}
       {placeSubs && <PlaceSubsSheet game={game} events={events} pairs={placeSubs} playerById={playerById} onClose={() => setPlaceSubs(null)} onConfirm={(assign) => { makeSubs(placeSubs, assign); setPlaceSubs(null); }} />}
       {startersOpen && <EditStartersSheet game={game} players={players} onClose={() => setStartersOpen(false)} />}
       {formationOpen && <FormationSheet game={game} events={events} players={players} playerById={playerById} onClose={() => setFormationOpen(false)} />}
@@ -600,7 +688,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
         <Sheet title="More" onClose={() => setMoreOpen(false)}>
           <div className="grid grid-cols-2 gap-2 mb-2">
             <button onClick={setClock} className="h-11 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Set the clock</button>
-            {half === 2 ? <button onClick={backToFirstHalf} className="h-11 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Back to 1st half</button> : <span />}
+            {half > 1 ? <button onClick={backToFirstHalf} className="h-11 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Back to {periodName(half - 1).toLowerCase()}</button> : <span />}
             <button onClick={() => { setMoreOpen(false); setStartersOpen(true); }} className="h-11 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Fix the starting 11</button>
             <button onClick={() => { setMoreOpen(false); setFormationOpen(true); }} className="h-11 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Formation & positions</button>
             {game.shareId && <button onClick={() => { setMoreOpen(false); shareGamecast(game); }} className="col-span-2 h-11 rounded-2xl text-sm font-bold text-white" style={{ backgroundColor: RED }}>Share the gamecast link</button>}
@@ -611,6 +699,8 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
             <button onClick={() => { add("opp_corner"); setMoreOpen(false); }} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Their corner</button>
             <button onClick={() => { oppShot(); setMoreOpen(false); }} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700 leading-tight">Opponent shot<span className="block text-[10px] font-semibold text-slate-500">missed or blocked (a Save counts itself)</span></button>
             <button onClick={() => { setMoreOpen(false); oppGoal(); }} className="h-12 rounded-2xl bg-slate-800 text-sm font-bold text-white">Opponent goal</button>
+            <button onClick={ownGoalForUs} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700 leading-tight">Own goal by them<span className="block text-[10px] font-semibold text-slate-500">counts for Brophy</span></button>
+            <button onClick={() => { setMoreOpen(false); setShootOpen(true); }} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Penalty shootout</button>
           </div>
           <EventFeed events={events} playerById={playerById} canDelete people={players} />
         </Sheet>
@@ -1143,7 +1233,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
     <div className="px-5 pt-3 pb-8 space-y-4">
       {onBack && <button onClick={onBack} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Game Stats</button>}
       <div className="rounded-2xl text-white p-4 text-center" style={{ backgroundColor: RED }}>
-        <div className="text-[11px] font-bold uppercase tracking-wider text-white/80">{game.status === "final" ? "Final" : "🔴 Live"} · {game.date} · {game.homeAway === "away" ? "Away" : "Home"}</div>
+        <div className="text-[11px] font-bold uppercase tracking-wider text-white/80">{game.status === "final" ? "Final" : "🔴 Live"}{pensText(game) ? ` · ${pensText(game)}` : ""} · {game.date} · {game.homeAway === "away" ? "Away" : "Home"}</div>
         {game.status !== "final" && (trackerStatus(game.tracker, "", nowMs()) !== "free" || game.createdByName) && (
           <div className="text-[11px] font-semibold text-white/75 mt-0.5">
             {trackerStatus(game.tracker, "", nowMs()) !== "free" ? `${game.tracker.name || "Someone"} is tracking` : `Started by ${game.createdByName}`} · updates live
@@ -1204,6 +1294,14 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
         <HalfPitch shots={shots} />
         <ShotLegend />
       </div>
+      {oppShotMarks(events).length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+          <h4 className="font-bold text-sm text-slate-900">Shots against</h4>
+          <p className="text-[11px] text-slate-500 mb-2">Where {game.opponent || "they"} shot from · our goal at the top</p>
+          <HalfPitch shots={oppShotMarks(events)} />
+          <ShotLegend />
+        </div>
+      )}
       <GameInsights game={game} events={events} playerById={playerById} />
       {isCoach && game.status === "final" && <GameAnalysisCard game={game} events={events} playerById={playerById} userUid={userUid} userName={userName} season={season} />}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
@@ -1829,7 +1927,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
                       <span className={`w-11 h-11 rounded-xl flex items-center justify-center text-sm font-black ${result === "LIVE" ? "text-white animate-pulse" : result === "W" ? "bg-emerald-100 text-emerald-700" : result === "L" ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600"}`} style={result === "LIVE" ? { backgroundColor: RED, fontSize: 10 } : undefined}>{result}</span>
                       <span className="flex-1 min-w-0">
                         <span className="block font-bold text-slate-900 truncate">{g.homeAway === "away" ? "@ " : "vs "}{g.opponent}</span>
-                        <span className="block text-xs text-slate-500">{g.date}</span>
+                        <span className="block text-xs text-slate-500">{g.date}{pensText(g) ? ` · ${pensText(g)}` : ""}</span>
                       </span>
                       <span className="text-lg font-black tabular-nums text-slate-900">{s.us}–{s.them}</span>
                       <ChevronRight className="w-4 h-4 text-slate-300" />
@@ -1861,6 +1959,14 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
             <HalfPitch shots={seasonShots} />
             <ShotLegend />
           </div>
+          {oppShotMarks(allEvents).length > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+              <h4 className="font-bold text-sm text-slate-900">Season shots against</h4>
+              <p className="text-[11px] text-slate-500 mb-2">Where opponents shoot from · our goal at the top</p>
+              <HalfPitch shots={oppShotMarks(allEvents)} />
+              <ShotLegend />
+            </div>
+          )}
             </>
           ) : (
             <SeasonAnalytics view={seasonView} games={games} eventsByGame={eventsByGame} playerById={playerById} groups={players.groups} />

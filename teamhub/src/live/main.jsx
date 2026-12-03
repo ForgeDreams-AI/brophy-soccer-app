@@ -152,7 +152,7 @@ function Recap({ game }) {
   const us = game.score?.us ?? 0; const them = game.score?.them ?? 0;
   const word = us > them ? "Brophy win" : us < them ? "Final" : "Draw";
   const goals = recapGoals(game.feed, game.opponent);
-  const line = `Final: Brophy ${us}–${them} ${game.opponent}`;
+  const line = `Final: Brophy ${us}–${them} ${game.opponent}${game.pens ? ` (${game.pens.us}–${game.pens.them} on penalties)` : ""}`;
   return (
     <div className="rounded-2xl p-4" style={{ background: `linear-gradient(160deg, ${RED}, #4a0000)` }}>
       <div className="text-[11px] font-black tracking-widest text-white/75">FULL TIME · {String(word).toUpperCase()}</div>
@@ -202,7 +202,7 @@ function Season() {
                 <li key={g.shareId}>
                   <button onClick={() => setPick(g.shareId)} className="w-full bg-slate-800 rounded-2xl p-3 flex items-center gap-3 text-left active:bg-slate-700">
                     <span className={`w-10 h-10 rounded-xl flex items-center justify-center text-[11px] font-black ${r === "LIVE" ? "bg-red-600 text-white animate-pulse" : r === "W" ? "bg-emerald-500/20 text-emerald-300" : r === "L" ? "bg-red-500/20 text-red-300" : "bg-slate-600 text-slate-200"}`}>{r}</span>
-                    <span className="flex-1 min-w-0"><span className="block font-bold truncate">{g.homeAway === "away" ? "@ " : "vs "}{g.opponent}</span><span className="block text-xs text-slate-400">{g.date}</span></span>
+                    <span className="flex-1 min-w-0"><span className="block font-bold truncate">{g.homeAway === "away" ? "@ " : "vs "}{g.opponent}</span><span className="block text-xs text-slate-400">{g.date}{g.pens ? ` · PK ${g.pens.us}–${g.pens.them}` : ""}</span></span>
                     <span className="text-lg font-black tabular-nums">{g.us}–{g.them}</span>
                   </button>
                 </li>
@@ -254,7 +254,9 @@ function Gamecast({ shareId = shareIdFromUrl(), onBack = null, backLabel = "Back
   const s = game.stats || {};
   const feed = [...(game.feed || [])].reverse();
   const usName = "Brophy"; const away = game.homeAway === "away";
-  const status = !live ? "FINAL" : game.clock?.running ? (game.clock.half === 2 ? "2ND HALF" : "1ST HALF") : ms === 0 ? "PRE-GAME" : game.clock?.half === 2 && ms > 0 ? "2ND HALF · PAUSED" : "PAUSED / HALFTIME";
+  const period = ({ 1: "1ST HALF", 2: "2ND HALF", 3: "OVERTIME 1", 4: "OVERTIME 2" })[game.clock?.half] || "1ST HALF";
+  const pens = game.pens ? `PENALTIES ${game.pens.us}–${game.pens.them}` : "";
+  const status = pens ? (live ? pens : `FINAL · ${pens}`) : !live ? "FINAL" : game.clock?.running ? period : ms === 0 ? "PRE-GAME" : (game.clock?.half || 1) >= 2 && ms > 0 ? `${period} · PAUSED` : "PAUSED / HALFTIME";
   return (
     <Shell>
       <TopBar onBack={onBack} backLabel={backLabel} />

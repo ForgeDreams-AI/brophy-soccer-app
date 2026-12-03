@@ -27,6 +27,37 @@ export const TEAM_ACTIONS = [
 ];
 export const ACTION_LABEL = Object.fromEntries([...PLAYER_ACTIONS, ...TEAM_ACTIONS, { id: "sub", label: "Substitution" }, { id: "pass", label: "Pass" }, { id: "move", label: "Position change" }, { id: "shape", label: "Positions fixed" }].map((a) => [a.id, a.label]));
 
+// How a goal came about (on goal / opp_goal events as `how`). "own" = own
+// goal: a `goal` with no player is one the opponent put in their own net; an
+// `opp_goal` with how "own" is one we put in ours.
+export const GOAL_HOW = [["open", "Open play"], ["corner", "Corner"], ["fk", "Free kick"], ["pen", "Penalty"]];
+export const HOW_LABEL = { ...Object.fromEntries(GOAL_HOW), own: "Own goal" };
+export const isOwnGoal = (e) => e?.how === "own";
+// Periods: 1st half, 2nd half, then overtime 1 and 2 (clock.half 3 and 4).
+export const periodName = (half) => ({ 1: "1st half", 2: "2nd half", 3: "Overtime 1", 4: "Overtime 2" })[half] || "1st half";
+// Penalty shootout tally from game.shootout.kicks [{ s: "us"|"them", ok }].
+export function shootoutScore(game) {
+  const kicks = game?.shootout?.kicks;
+  if (!Array.isArray(kicks) || !kicks.length) return null;
+  return { us: kicks.filter((k) => k.s === "us" && k.ok).length, them: kicks.filter((k) => k.s === "them" && k.ok).length, kicks: kicks.length };
+}
+export const pensText = (game) => { const p = shootoutScore(game); return p ? `PK ${p.us}–${p.them}` : ""; };
+// Opponent shots that have a spot, in the shot-map shape (goal / on / off).
+export const oppShotMarks = (events) => events
+  .filter((e) => ["opp_goal", "save", "opp_shot"].includes(e.type) && e.x != null && e.y != null)
+  .map((e) => ({ id: e.id, x: e.x, y: e.y, type: e.type === "opp_goal" ? "goal" : e.type === "save" ? "shot_on" : "shot_off" }));
+// How goals were scored, for and against: { for: { open, corner, fk, pen, own, unknown }, against: {…} }.
+export function goalHow(events) {
+  const blank = () => ({ open: 0, corner: 0, fk: 0, pen: 0, own: 0, unknown: 0, total: 0 });
+  const out = { for: blank(), against: blank() };
+  for (const e of events) {
+    if (e.type !== "goal" && e.type !== "opp_goal") continue;
+    const b = e.type === "goal" ? out.for : out.against;
+    b[e.how in b ? e.how : "unknown"] += 1; b.total += 1;
+  }
+  return out;
+}
+
 const SHOT_TYPES = new Set(["goal", "shot_on", "shot_off"]);
 // Events that record who is on the field / where — not plays. Sequence
 // stats (what came before a shot, the last pass…) must skip them.
@@ -186,10 +217,10 @@ export function teamTotals(game, events, now = Date.now()) {
   // our saves + "Opponent shot" taps (missed / blocked ones).
   const t = { goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, oppShotsOn: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, passes: 0, turnovers: 0 };
   for (const e of events) {
-    if (e.type === "goal") { t.goals += 1; t.shots += 1; t.shotsOn += 1; }
+    if (e.type === "goal") { t.goals += 1; if (!isOwnGoal(e)) { t.shots += 1; t.shotsOn += 1; } }
     else if (e.type === "shot_on") { t.shots += 1; t.shotsOn += 1; }
     else if (e.type === "shot_off") t.shots += 1;
-    else if (e.type === "opp_goal") { t.oppGoals += 1; t.oppShots += 1; t.oppShotsOn += 1; }
+    else if (e.type === "opp_goal") { t.oppGoals += 1; if (!isOwnGoal(e)) { t.oppShots += 1; t.oppShotsOn += 1; } }
     else if (e.type === "save") { t.oppShots += 1; t.oppShotsOn += 1; }
     else if (e.type === "opp_shot") t.oppShots += 1;
     else if (e.type === "corner") t.corners += 1;

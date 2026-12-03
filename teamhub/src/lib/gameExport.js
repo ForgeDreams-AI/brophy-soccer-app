@@ -2,6 +2,7 @@
 // CSV files (open in Excel / Google Sheets / Numbers) for one game or the
 // whole season, plus the plain-text summary used for the team-chat post.
 import { seasonTotals } from "./gameAnalytics";
+import { pensText } from "./gameStats";
 import { score, teamTotals, playerLines, seasonLines, record, minuteOf, ACTION_LABEL } from "./gameStats";
 
 const cell = (v) => {
@@ -79,6 +80,7 @@ export function scorers(events, playerById) {
     // …but only before the next goal and within 2 minutes of game clock, so
     // an unassisted goal never borrows a later goal's assist.
     const next = goals.find((o) => (o.ts || 0) > (g.ts || 0));
+    if (g.how === "own" || !g.uid) return { minute: minuteOf(g.ms || 0), name: "Own goal", assist: "" };
     const a = assists.find((x) => (x.ts || 0) >= (g.ts || 0) && !used.has(x)
       && (!next || (x.ts || 0) < (next.ts || 0)) && Math.abs((x.ms || 0) - (g.ms || 0)) <= 120000);
     if (a) used.add(a);
@@ -90,7 +92,7 @@ export function scorers(events, playerById) {
 export function reportText(game, events, playerById) {
   const s = score(events);
   const goals = scorers(events, playerById);
-  const lines = [`📊 Game report: ${gameTitle(game)} — ${resultLetter(s) === "W" ? "Win" : resultLetter(s) === "L" ? "Loss" : "Draw"} ${s.us}–${s.them}`];
+  const lines = [`📊 Game report: ${gameTitle(game)} — ${resultLetter(s) === "W" ? "Win" : resultLetter(s) === "L" ? "Loss" : "Draw"} ${s.us}–${s.them}${pensText(game) ? ` (${pensText(game)})` : ""}`];
   if (goals.length) lines.push(`⚽ ${goals.map((g) => `${g.name} ${g.minute}′${g.assist ? ` (${g.assist})` : ""}`).join(", ")}`);
   lines.push("Your own stats are on your Home screen → Game report.");
   return lines.join("\n");
