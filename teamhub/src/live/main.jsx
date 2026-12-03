@@ -114,6 +114,17 @@ const StatRow = ({ label, us, them, pct }) => {
   );
 };
 
+// Top row on every gamecast screen: a back button and a way into the team
+// app. (Opened from the installed app there is no browser bar, so without
+// these there would be no way out.)
+const goBack = () => { if (window.history.length > 1 && document.referrer) window.history.back(); else window.location.href = "/"; };
+const TopBar = ({ onBack = null, backLabel = "Back" }) => (
+  <div className="flex items-center justify-between px-3 py-2" style={{ backgroundColor: "#0b1220", paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
+    <button onClick={onBack || goBack} className="h-9 px-3 rounded-full bg-slate-800 text-xs font-bold text-slate-100 active:bg-slate-700">← {backLabel}</button>
+    <a href="/" className="h-9 px-3 rounded-full bg-slate-800 text-xs font-bold text-slate-100 flex items-center active:bg-slate-700">Team app →</a>
+  </div>
+);
+
 const shareResult = async (text) => {
   const url = window.location.href;
   if (navigator.share) { try { await navigator.share({ title: text, text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
@@ -152,14 +163,15 @@ function Season() {
   const [pick, setPick] = useState("");
   useEffect(() => { document.title = "Brophy Soccer — Gamecast"; }, []);
   if (loading) return <Shell><p className="text-center text-slate-400 py-20">Loading…</p></Shell>;
-  if (!team) return <Shell><div className="text-center py-20 px-6"><p className="text-lg font-black">This link isn't available</p><p className="text-sm text-slate-400 mt-1">It may have been turned off. Ask the coach for a new one.</p></div></Shell>;
+  if (!team) return <Shell><TopBar /><div className="text-center py-20 px-6"><p className="text-lg font-black">This link isn't available</p><p className="text-sm text-slate-400 mt-1">It may have been turned off. Ask the coach for a new one.</p></div></Shell>;
   const { liveId, list } = seasonView(team.games || {});
   // The live game opens by itself; "All results" is always one tap away.
   const showing = pick === "__list__" ? "" : pick || liveId;
-  if (showing) return <Gamecast shareId={showing} onBack={() => setPick("__list__")} />;
+  if (showing) return <Gamecast shareId={showing} onBack={() => setPick("__list__")} backLabel="All games" />;
   return (
     <Shell>
-      <div className="text-white px-4 pt-4 pb-4" style={{ background: `linear-gradient(180deg, ${RED}, #6e0000)`, paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
+      <TopBar />
+      <div className="text-white px-4 pt-4 pb-4" style={{ background: `linear-gradient(180deg, ${RED}, #6e0000)` }}>
         <div className="text-[10px] font-black tracking-widest text-white/75">BROPHY SOCCER · GAMECAST</div>
         <div className="text-2xl font-black mt-0.5">{liveId ? "Game on now" : "No game right now"}</div>
         <p className="text-sm text-white/80 mt-0.5">{liveId ? "Tap the live game to follow it." : "This page goes live by itself at kickoff. Keep the link."}</p>
@@ -187,7 +199,7 @@ function Season() {
   );
 }
 
-function Gamecast({ shareId = shareIdFromUrl(), onBack = null }) {
+function Gamecast({ shareId = shareIdFromUrl(), onBack = null, backLabel = "Back" }) {
   const { loading, game } = useGame(shareId);
   const ms = useClock(game?.clock);
   // Browser tab / share-sheet title follows the game.
@@ -219,8 +231,8 @@ function Gamecast({ shareId = shareIdFromUrl(), onBack = null }) {
     return () => clearTimeout(t);
   }, [flash]);
 
-  if (loading) return <Shell><p className="text-center text-slate-400 py-20">Loading the game…</p></Shell>;
-  if (!game) return <Shell><div className="text-center py-20 px-6"><p className="text-lg font-black">This gamecast isn't available</p><p className="text-sm text-slate-400 mt-1">The link may have been turned off, or the game hasn't been shared yet. Ask the coach for a new link.</p></div></Shell>;
+  if (loading) return <Shell><TopBar onBack={onBack} backLabel={backLabel} /><p className="text-center text-slate-400 py-20">Loading the game…</p></Shell>;
+  if (!game) return <Shell><TopBar onBack={onBack} backLabel={backLabel} /><div className="text-center py-20 px-6"><p className="text-lg font-black">This gamecast isn't available</p><p className="text-sm text-slate-400 mt-1">The link may have been turned off, or the game hasn't been shared yet. Ask the coach for a new link.</p></div></Shell>;
 
   const live = game.status !== "final";
   const s = game.stats || {};
@@ -229,8 +241,9 @@ function Gamecast({ shareId = shareIdFromUrl(), onBack = null }) {
   const status = !live ? "FINAL" : game.clock?.running ? (game.clock.half === 2 ? "2ND HALF" : "1ST HALF") : ms === 0 ? "PRE-GAME" : game.clock?.half === 2 && ms > 0 ? "2ND HALF · PAUSED" : "PAUSED / HALFTIME";
   return (
     <Shell>
+      <TopBar onBack={onBack} backLabel={backLabel} />
       {/* Scoreboard */}
-      <div className="sticky top-0 z-20 text-white px-4 pt-3 pb-3 shadow-lg" style={{ background: `linear-gradient(180deg, ${RED}, #6e0000)`, paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
+      <div className="sticky top-0 z-20 text-white px-4 pt-3 pb-3 shadow-lg" style={{ background: `linear-gradient(180deg, ${RED}, #6e0000)` }}>
         <div className="flex items-center justify-between text-[10px] font-black tracking-widest text-white/75">
           <span className="flex items-center gap-1.5">{live && <span className="w-2 h-2 rounded-full bg-white animate-pulse" />}{live ? "LIVE" : "FINAL"}</span>
           <span>{game.date} · {away ? "AWAY" : "HOME"}</span>
@@ -246,7 +259,6 @@ function Gamecast({ shareId = shareIdFromUrl(), onBack = null }) {
       {flash?.banner && <div className="mx-4 mt-3 rounded-2xl py-3 text-center text-xl font-black text-white animate-pulse" style={{ backgroundColor: flash.us ? RED : "#111827" }}>⚽ {flash.banner}</div>}
 
       <div className="px-4 py-4 space-y-4">
-        {onBack && <button onClick={onBack} className="text-xs font-bold text-slate-300 bg-slate-800 rounded-full px-3 h-8">← All results</button>}
         {!live && <Recap game={game} />}
         {/* Ball status line */}
         {live && game.ball?.side && (
