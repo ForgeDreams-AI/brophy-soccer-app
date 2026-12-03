@@ -19,6 +19,8 @@ import { GameInsights, SeasonAnalytics, PlayerInsights } from "./GameAnalytics";
 import { gameCsv, seasonCsv, scorers, reportText, shareOrDownload, fileSafe, gameTitle, resultLetter } from "../lib/gameExport";
 import { teamDateKey } from "../lib/dates";
 import { buildGameAnalysis } from "../lib/gameAnalysis";
+import { drillsForWorkOn, practiceBlockFor } from "../lib/workOnDrills";
+import { normalizeDrillDoc } from "../lib/drillDoc";
 import { possessionByHalf } from "../lib/gameAnalytics";
 import { FORMATIONS, formationSlots, slotsFromLineup, assignStarters, slotTimeline, arrangementAt } from "../lib/formations";
 import { groupByPosition, notJoinedPlayers, sheetAliases, jerseyFor } from "../data/rosterPositions";
@@ -394,6 +396,67 @@ const TONE = {
 // Opponent tile). Won / lost ball and completed passes are worked out from
 // who had it before (lib/gameStats possessionEvents). Shots, goals etc. are
 // one tap on the action bar for whoever has the ball.
+// After picking who comes on: which spot does each one play? Defaults to
+// the spot of the player they replaced, so one tap confirms. With several
+// subs the spots are the ones just vacated; tapping a spot someone else has
+// swaps the two. One sub can go anywhere (whoever is there shifts over).
+function PlaceSubsSheet({ game, events, pairs, playerById, onConfirm, onClose }) {
+  const slots = game.slots;
+  const cur = useMemo(() => arrangementAt(slots, events, Infinity), [slots, events]);
+  const defaults = useMemo(() => {
+    const out = {};
+    const used = new Set();
+    const empties = slots.filter((sl) => !cur[sl.id]).map((sl) => sl.id);
+    for (const pr of pairs) {
+      let sid = slots.find((sl) => cur[sl.id] && cur[sl.id] === pr.outUid)?.id;
+      if (!sid) sid = empties.find((id) => !used.has(id));
+      if (sid) { out[pr.inUid] = sid; used.add(sid); }
+    }
+    return out;
+  }, [slots, cur, pairs]);
+  const [assign, setAssign] = useState(defaults);
+  const single = pairs.length === 1;
+  const options = single ? slots : slots.filter((sl) => Object.values(defaults).includes(sl.id));
+  const nm = (uid) => shortName(playerById[uid]?.name) || "Player";
+  const pick = (inUid, sid) => setAssign((a) => {
+    const other = Object.keys(a).find((k) => k !== inUid && a[k] === sid);
+    return { ...a, ...(other ? { [other]: a[inUid] } : {}), [inUid]: sid };
+  });
+  return (
+    <Sheet title={single ? `Where does ${nm(pairs[0].inUid)} play?` : "Who plays where?"} onClose={onClose}>
+      <p className="text-[12px] text-slate-500 mb-2">{single ? "Their replaced player's spot is picked. Tap another spot if they're playing somewhere else — whoever is there shifts over." : "Each sub starts in the spot of the player they replaced. Tap a different spot to switch."}</p>
+      <div className="space-y-2.5">
+        {pairs.map((pr) => (
+          <div key={pr.inUid} className="rounded-2xl border border-slate-200 p-2.5">
+            <div className="text-sm font-black text-slate-900 mb-1.5">{nm(pr.inUid)}{pr.outUid !== "__none__" && <span className="font-semibold text-slate-400"> for {nm(pr.outUid)}</span>}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {options.map((sl) => {
+                const on = assign[pr.inUid] === sl.id;
+                return (
+                  <button key={sl.id} onClick={() => pick(pr.inUid, sl.id)} className={`h-10 min-w-[44px] px-3 rounded-full text-xs font-black border ${on ? "text-white border-transparent" : "bg-white border-slate-200 text-slate-700"}`} style={on ? { backgroundColor: RED } : undefined}>{sl.label}</button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      <button onClick={() => onConfirm(assign)} className="w-full h-14 mt-3 rounded-2xl text-white text-base font-black" style={{ backgroundColor: RED }}>{single ? "Make the sub" : `Make ${pairs.length} subs`}</button>
+    </Sheet>
+  );
+}
+
+// True while the phone has no connection (taps are kept on the phone and
+// sent when it's back).
+function useOffline() {
+  const [off, setOff] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
+  useEffect(() => {
+    const on = () => setOff(false); const no = () => setOff(true);
+    window.addEventListener("online", on); window.addEventListener("offline", no);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", no); };
+  }, []);
+  return off;
+}
+
 function LiveTracker({ game, events, players, playerById, gkIds = [], user, onClose }) {
   const [now, setNow] = useState(nowMs);
   const [who, setWho] = useState(null);         // player whose full action sheet is open
@@ -401,6 +464,8 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
   const [assistFor, setAssistFor] = useState(null); // { scorer, passer } → pick assist
   const [subStep, setSubStep] = useState(null); // null | { out } (picking who comes on)
   const [massSub, setMassSub] = useState(null); // null | { off: [uid], on: [uid] } — several subs at once
+  const [placeSubs, setPlaceSubs] = useState(null); // null | [{ outUid, inUid }] — picking each sub's spot
+  const offline = useOffline();
   const [moreOpen, setMoreOpen] = useState(false);
   const [pickFor, setPickFor] = useState(false); // "More → stat for a player" picker
   const [startersOpen, setStartersOpen] = useState(false);
@@ -471,15 +536,25 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
     if (!confirm(`Take over tracking from ${game.tracker?.name || "the other tracker"}? Their phone will stop recording.`)) return;
     claim(game.tracker?.uid || null);
   };
-  const add = async (type, extra = {}) => {
+  // Writes are NOT awaited: with no signal they are kept on the phone and
+  // only finish once it reconnects, so nothing here may wait for them.
+  const add = (type, extra = {}) => {
     buzz();
-    try {
-      await addDoc(collection(db, "gameEvents"), {
-        teamId: game.teamId, gameId: game.id, type, ms: clockMs(game.clock), half: game.clock?.half || 1,
-        ts: nowMs(), by: user.uid, byName: user.name || "", createdAt: serverTimestamp(), ...extra,
-      });
-    } catch (e) { toast("Couldn't save — " + (e?.message || "")); }
+    addDoc(collection(db, "gameEvents"), {
+      teamId: game.teamId, gameId: game.id, type, ms: clockMs(game.clock), half: game.clock?.half || 1,
+      ts: nowMs(), by: user.uid, byName: user.name || "", createdAt: serverTimestamp(), ...extra,
+    }).catch((e) => toast("Couldn't save — " + (e?.message || "")));
   };
+  const hasSpots = Array.isArray(game.slots) && game.slots.length > 0;
+  // Record one or several subs (with each one's spot when a formation is set).
+  const makeSubs = (pairs, assign = {}) => {
+    const batch = pairs.length > 1 ? `b${nowMs()}` : null;
+    pairs.forEach((pr) => add("sub", { ...pr, ...(assign[pr.inUid] ? { slotId: assign[pr.inUid] } : {}), ...(batch ? { subBatch: batch } : {}) }));
+    if (owner.uid && pairs.some((pr) => pr.outUid === owner.uid)) give("us", null, { auto: false }); // the player on the ball left
+    const one = pairs[0];
+    toast(pairs.length > 1 ? `${pairs.length} subs made` : one.outUid === "__none__" ? `${shortName(playerById[one.inUid]?.name)} on` : `${shortName(playerById[one.inUid]?.name)} on for ${shortName(playerById[one.outUid]?.name)}`, "success");
+  };
+  const startSubs = (pairs) => { if (hasSpots) setPlaceSubs(pairs); else makeSubs(pairs); };
 
   // Move the ball. `auto` = also record won/lost/pass for the change.
   const give = (side, uid = null, { auto = true } = {}) => {
@@ -538,25 +613,24 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
     setMoreOpen(false);
     toast(`Clock set to ${fmtClock(Math.round(m * 60000))}.`, "success");
   };
-  const undo = async () => {
+  const undo = () => {
     // Position fixes (made in Formation / Fix subs) are not plays to undo.
     const last = [...events].filter((e) => e.type !== "shape" && e.type !== "move").sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
     if (!last) return;
     buzz();
-    try {
-      // Several subs made at once share a subBatch: undo them together.
-      if (last.subBatch) {
-        const group = events.filter((e) => e.subBatch === last.subBatch);
-        await Promise.all(group.map((e) => deleteDoc(doc(db, "gameEvents", e.id))));
-        toast(`Undid ${group.length} subs`, "success");
-        return;
-      }
-      await deleteDoc(doc(db, "gameEvents", last.id));
-      // A won/lost/pass tap also moved the ball: put it back.
-      if (last.prevSide !== undefined) save({ possession: takeBall(game.possession, last.prevSide, last.prevUid, running) });
-      const p = playerById[last.uid];
-      toast(`Undid: ${ACTION_LABEL[last.type] || last.type}${p ? ` — ${shortName(p.name)}` : ""}`, "success");
-    } catch (e) { toast("Couldn't undo — " + (e?.message || "")); }
+    const del = (e) => deleteDoc(doc(db, "gameEvents", e.id)).catch((err) => toast("Couldn't undo — " + (err?.message || "")));
+    // Several subs made at once share a subBatch: undo them together.
+    if (last.subBatch) {
+      const group = events.filter((e) => e.subBatch === last.subBatch);
+      group.forEach(del);
+      toast(`Undid ${group.length} subs`, "success");
+      return;
+    }
+    del(last);
+    // A won/lost/pass tap also moved the ball: put it back.
+    if (last.prevSide !== undefined) save({ possession: takeBall(game.possession, last.prevSide, last.prevUid, running) });
+    const p = playerById[last.uid];
+    toast(`Undid: ${ACTION_LABEL[last.type] || last.type}${p ? ` — ${shortName(p.name)}` : ""}`, "success");
   };
 
   // Shots / goals by the player on the ball (or anyone, from their sheet).
@@ -632,6 +706,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
           </div>
         </div>
       )}
+      {offline && <div role="status" className="bg-amber-400 text-slate-900 text-[12px] font-bold text-center px-3 py-1.5">No signal — keep tapping. Everything is saved on this phone and sent when you're back online.</div>}
       {/* Score + clock */}
       <div className="text-white px-3 pt-2 pb-2.5" style={{ backgroundColor: RED }}>
         <div className="flex items-center justify-between">
@@ -752,9 +827,7 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
             {(p) => (
               <button key={p.id} onClick={() => {
                 if (!subStep.out) { setSubStep({ out: p.id }); return; }
-                add("sub", { outUid: subStep.out, inUid: p.id });
-                if (owner.uid && owner.uid === subStep.out) give("us", null, { auto: false }); // the player on the ball left
-                toast(subStep.out === "__none__" ? `${shortName(p.name)} on` : `${shortName(p.name)} on for ${shortName(playerById[subStep.out]?.name)}`, "success");
+                startSubs([{ outUid: subStep.out, inUid: p.id }]);
                 setSubStep(null);
               }} className="rounded-2xl border border-slate-200 py-2 flex flex-col items-center gap-1 active:bg-slate-50">
                 <Face p={p} size={34} /><span className="text-xs font-bold text-slate-800 text-center leading-tight">{shortName(p.name)}</span>
@@ -785,12 +858,8 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
             </button>
           );
         };
-        const confirmSubs = async () => {
-          const batch = `b${nowMs()}`;
-          const pairs = on.map((inUid, i) => ({ outUid: off[i] || "__none__", inUid }));
-          await Promise.all(pairs.map((pr) => add("sub", { ...pr, subBatch: batch })));
-          if (owner.uid && off.includes(owner.uid)) give("us", null, { auto: false }); // the player on the ball left
-          toast(`${pairs.length} sub${pairs.length === 1 ? "" : "s"} made`, "success");
+        const confirmSubs = () => {
+          startSubs(on.map((inUid, i) => ({ outUid: off[i] || "__none__", inUid })));
           setMassSub(null);
         };
         return (
@@ -803,12 +872,13 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
             {on.length > 0 && on.length < off.length && <p className="text-[12px] text-amber-700 font-semibold mt-2">Pick {off.length - on.length} more coming on.</p>}
             {on.length - off.length > room && <p className="text-[12px] text-amber-700 font-semibold mt-2">That would put more than 11 on the field — pick who's coming off.</p>}
             <button onClick={confirmSubs} disabled={!ok} className="w-full h-14 mt-3 rounded-2xl text-white text-base font-black disabled:opacity-40" style={{ backgroundColor: RED }}>
-              {ok ? `Make ${on.length} sub${on.length === 1 ? "" : "s"}` : "Pick players"}
+              {ok ? (hasSpots ? "Next: positions" : `Make ${on.length} sub${on.length === 1 ? "" : "s"}`) : "Pick players"}
             </button>
           </Sheet>
         );
       })()}
 
+      {placeSubs && <PlaceSubsSheet game={game} events={events} pairs={placeSubs} playerById={playerById} onClose={() => setPlaceSubs(null)} onConfirm={(assign) => { makeSubs(placeSubs, assign); setPlaceSubs(null); }} />}
       {startersOpen && <EditStartersSheet game={game} players={players} onClose={() => setStartersOpen(false)} />}
       {formationOpen && <FormationSheet game={game} events={events} players={players} playerById={playerById} onClose={() => setFormationOpen(false)} />}
       {moreOpen && (
@@ -1191,9 +1261,66 @@ const shareAnalysis = async (game, text) => {
 // tactical breakdown built from this game's numbers, saved on the game doc
 // (analysis: { sections, text, createdAt, createdByUid }) so it's there on
 // reload; Regenerate overwrites it. Finished games only.
-function GameAnalysisCard({ game, events, playerById, userUid, season = {} }) {
+// Drills from the library that train one "Work on" point, with a one-tap
+// "add to a practice". Coach only (the card is coach only).
+function WorkOnDrills({ line, drills, onPick }) {
+  const list = useMemo(() => drillsForWorkOn(line, drills), [line, drills]);
+  if (!list.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5 mt-1.5">
+      {list.map((d) => (
+        <button key={d.id} onClick={() => onPick(d, line)} className="h-8 px-3 rounded-full bg-white border border-red-200 text-[11px] font-bold text-slate-800 flex items-center gap-1 active:bg-red-50">
+          <Plus className="w-3 h-3" style={{ color: RED }} />{d.title || d.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+function AddDrillToPracticeSheet({ drill, line, game, practices, userUid, userName, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const note = `From ${gameTitle(game)}: ${String(line).split(" — ")[0]}`;
+  const done = (name) => { toast(`Added to "${name}". Find it in Train → Practices.`, "success"); onClose(); };
+  const addTo = async (p) => {
+    setBusy(true);
+    try {
+      await updateDoc(doc(db, "practices", p.id), { blocks: [...(p.blocks || []), practiceBlockFor(drill, note)] });
+      done(p.name || "Practice");
+    } catch (e) { toast("Couldn't add — " + (e?.message || "")); setBusy(false); }
+  };
+  const createNew = async () => {
+    setBusy(true);
+    const name = `After ${game.opponent || "the game"} — work-ons`;
+    try {
+      await addDoc(collection(db, "practices"), { desc: "", cat: "", published: false, targetMin: 0, blocks: [practiceBlockFor(drill, note)], createdByName: userName || "", createdByUid: userUid || "", createdAt: serverTimestamp(), teamId: game.teamId, name });
+      done(name);
+    } catch (e) { toast("Couldn't create — " + (e?.message || "")); setBusy(false); }
+  };
+  const recent = practices.slice(0, 8);
+  return (
+    <Sheet title={drill.title || drill.name} onClose={onClose}>
+      <p className="text-[12px] text-slate-500 mb-3">{[drill.cat, drill.dur && `${parseInt(drill.dur, 10) || drill.dur} min`].filter(Boolean).join(" · ")}{drill.desc ? ` — ${String(drill.desc).slice(0, 140)}` : ""}</p>
+      <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Add this drill to</div>
+      <button onClick={createNew} disabled={busy} className="w-full h-12 rounded-2xl text-white text-sm font-black mb-2 disabled:opacity-50" style={{ backgroundColor: RED }}>A new practice for these work-ons</button>
+      <div className="space-y-1.5">
+        {recent.map((p) => (
+          <button key={p.id} onClick={() => addTo(p)} disabled={busy} className="w-full min-h-[44px] rounded-2xl bg-slate-100 px-3 py-2 text-left text-sm font-bold text-slate-800 disabled:opacity-50">
+            {p.name || "Practice"}<span className="block text-[10px] font-semibold text-slate-400">{(p.blocks || []).length} drill{(p.blocks || []).length === 1 ? "" : "s"}</span>
+          </button>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
+function GameAnalysisCard({ game, events, playerById, userUid, userName = "", season = {} }) {
   const [busy, setBusy] = useState(false);
   const saved = game.analysis;
+  // Library + this team's practices, only once there is an analysis to match.
+  const drillsRaw = useCollection(saved ? "drillLibrary" : null);
+  const drills = useMemo(() => (isLoading(drillsRaw) ? [] : drillsRaw.map(normalizeDrillDoc)), [drillsRaw]);
+  const practicesRaw = useCollection(saved ? "practices" : null, where("teamId", "==", game.teamId), orderBy("createdAt", "desc"));
+  const practices = isLoading(practicesRaw) ? [] : practicesRaw;
+  const [addDrill, setAddDrill] = useState(null); // { drill, line }
   const run = async () => {
     setBusy(true);
     try {
@@ -1222,7 +1349,12 @@ function GameAnalysisCard({ game, events, playerById, userUid, season = {} }) {
           ) : (sec.title === "Keep doing" || sec.title === "Work on") ? (
             <div key={sec.title} className={`rounded-xl p-3 ${sec.title === "Keep doing" ? "bg-emerald-50" : "bg-red-50"}`}>
               <div className={`text-[10px] font-black uppercase tracking-wider mb-1 ${sec.title === "Keep doing" ? "text-emerald-700" : ""}`} style={sec.title === "Work on" ? { color: RED } : undefined}>{sec.title === "Keep doing" ? "✓ Keep doing" : "→ Work on"}</div>
-              <ul className="space-y-1">{sec.lines.map((l, i) => <li key={i} className="text-[13px] text-slate-800 leading-snug">{l}</li>)}</ul>
+              <ul className="space-y-2">{sec.lines.map((l, i) => (
+                <li key={i} className="text-[13px] text-slate-800 leading-snug">{l}
+                  {sec.title === "Work on" && <WorkOnDrills line={l} drills={drills} onPick={(drill, line) => setAddDrill({ drill, line })} />}
+                </li>
+              ))}</ul>
+              {sec.title === "Work on" && drills.length > 0 && sec.lines.some((l) => drillsForWorkOn(l, drills).length) && <p className="text-[10px] text-slate-500 mt-2">Tap a drill to add it to a practice.</p>}
             </div>
           ) : (
             <div key={sec.title}>
@@ -1234,6 +1366,7 @@ function GameAnalysisCard({ game, events, playerById, userUid, season = {} }) {
             <button onClick={() => shareAnalysis(game, saved.text)} className="h-10 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5"><Send className="w-3.5 h-3.5" /> Share</button>
             <button onClick={() => copyAnalysis(saved.text)} className="h-10 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">Copy text</button>
           </div>
+          {addDrill && <AddDrillToPracticeSheet drill={addDrill.drill} line={addDrill.line} game={game} practices={practices} userUid={userUid} userName={userName} onClose={() => setAddDrill(null)} />}
           {saved.createdAt && <p className="text-[10px] text-slate-400">Analyzed {new Date(saved.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · from the tracked stats only</p>}
         </div>
       )}
@@ -1241,7 +1374,7 @@ function GameAnalysisCard({ game, events, playerById, userUid, season = {} }) {
   );
 }
 
-function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, onTrack, onBack, highlightUid = null, onSendReport, people = [], userUid = "", season = {} }) {
+function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, onTrack, onBack, highlightUid = null, onSendReport, people = [], userUid = "", userName = "", season = {} }) {
   const sc = score(events);
   const t = teamTotals(game, events);
   const lines = playerLines(game, events);
@@ -1332,7 +1465,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
         <ShotLegend />
       </div>
       <GameInsights game={game} events={events} playerById={playerById} />
-      {isCoach && game.status === "final" && <GameAnalysisCard game={game} events={events} playerById={playerById} userUid={userUid} season={season} />}
+      {isCoach && game.status === "final" && <GameAnalysisCard game={game} events={events} playerById={playerById} userUid={userUid} userName={userName} season={season} />}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
         <h4 className="font-bold text-sm text-slate-900 mb-1">Players</h4>
         <StatsTable lines={lines} playerById={playerById} highlightUid={highlightUid} />
@@ -1892,7 +2025,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
     );
   }
   if (openGame) {
-    return <GameSummary game={openGame} events={eventsByGame[openGame.id] || []} playerById={playerById} isCoach={isCoach} canRecord={canRecord} people={players} onTrack={() => setTracking(openGame.id)} onBack={() => setOpenId(null)} highlightUid={isCoach ? null : user.uid} onSendReport={onSendReport} userUid={user.uid}
+    return <GameSummary game={openGame} events={eventsByGame[openGame.id] || []} playerById={playerById} isCoach={isCoach} canRecord={canRecord} people={players} onTrack={() => setTracking(openGame.id)} onBack={() => setOpenId(null)} highlightUid={isCoach ? null : user.uid} onSendReport={onSendReport} userUid={user.uid} userName={user.name || ""}
       season={{ keeperIds: players.gkIds || [], others: games.filter((g) => g.status === "final" && g.id !== openGame.id).map((g) => ({ game: g, events: eventsByGame[g.id] || [] })) }} />;
   }
 

@@ -112,3 +112,13 @@ describe("passDirection / passTactics", () => {
     expect(passTactics({}, [P("a", "b", 1)])).toBe(null);
   });
 });
+
+describe("several subs at once, each with a chosen spot", () => {
+  it("puts every sub in the spot picked for them, in any order", () => {
+    const slots = [{ id: "s1", label: "LB", uid: "A" }, { id: "s2", label: "CM", uid: "B" }, { id: "s3", label: "RW", uid: "C" }, { id: "s4", label: "ST", uid: "D" }];
+    const sub = (outUid, inUid, slotId, ts) => ({ type: "sub", outUid, inUid, slotId, ms: 60000, ts, subBatch: "b" });
+    // X for A but plays CM, Y for B but plays RW, Z for C but plays LB.
+    const events = [sub("A", "X", "s2", 1), sub("B", "Y", "s3", 2), sub("C", "Z", "s1", 3)];
+    expect(arrangementAt(slots, events, 60000)).toEqual({ s1: "Z", s2: "X", s3: "Y", s4: "D" });
+  });
+});

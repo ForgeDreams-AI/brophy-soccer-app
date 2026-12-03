@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import {
   shotZones, ZONE_LABEL, shotSources, chains, passCompletion, passNetwork, turnoverDamage, regainValue,
   possessionByHalf, goalsByPeriod, firstGoalImpact, scoreStates, pairPlusMinus, startRecords, subImpact,
-  minutesLoad, teamSeason, bestXI,
+  minutesLoad, teamSeason, bestXI, gameTrends, playerTrends, trendDirection,
 } from "../lib/gameAnalytics";
 import { passTactics } from "../lib/formations";
 
@@ -38,6 +38,39 @@ const Chip = ({ r }) => (
   <span className={`w-8 h-8 rounded-lg inline-flex items-center justify-center text-xs font-black ${r === "W" ? "bg-emerald-100 text-emerald-700" : r === "L" ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600"}`}>{r}</span>
 );
 const Empty = ({ children }) => <p className="text-sm text-slate-400 text-center py-3">{children}</p>;
+
+// One metric game by game: a bar per game (oldest → newest) with the latest
+// value and whether the last 3 games are up or down on the ones before.
+const TrendRow = ({ label, rows, field, unit = "", minDelta = 3, downIsGood = false }) => {
+  const vals = rows.map((r) => r[field]);
+  const have = vals.filter((v) => v != null);
+  if (have.length < 2) return null;
+  const max = Math.max(1, ...have);
+  const tr = trendDirection(vals, minDelta);
+  const good = tr && tr.dir !== "flat" ? (tr.dir === "up") !== downIsGood : null;
+  return (
+    <div className="py-2 border-b border-slate-100 last:border-0">
+      <div className="flex items-baseline justify-between">
+        <span className="text-sm text-slate-700">{label}</span>
+        <span className="text-sm font-black tabular-nums text-slate-900">{have[have.length - 1]}{unit}
+          {tr && tr.dir !== "flat" && <span className={`ml-1.5 text-[11px] font-bold ${good ? "text-emerald-600" : "text-red-600"}`}>{tr.dir === "up" ? "▲" : "▼"} {Math.abs(tr.delta)}{unit}</span>}
+          {tr && tr.dir === "flat" && <span className="ml-1.5 text-[11px] font-bold text-slate-400">steady</span>}
+        </span>
+      </div>
+      <div className="flex items-end gap-1 h-9 mt-1" aria-hidden="true">
+        {rows.map((r, i) => (
+          <div key={r.id} title={`${r.opponent}: ${r[field] ?? "–"}${unit}`} className="flex-1 rounded-t" style={{ height: r[field] == null ? 2 : `${Math.max(6, (r[field] / max) * 100)}%`, backgroundColor: r[field] == null ? "#e2e8f0" : i === rows.length - 1 ? RED : "#cbd5e1" }} />
+        ))}
+      </div>
+    </div>
+  );
+};
+const TrendCard = ({ title, hint, rows, children }) => rows.length < 2 ? null : (
+  <Card title={title} hint={hint}>
+    {children}
+    <div className="flex gap-1 mt-1.5">{rows.map((r) => <span key={r.id} className="flex-1 text-[8px] font-bold text-slate-400 text-center truncate">{String(r.opponent).slice(0, 3).toUpperCase()}</span>)}</div>
+  </Card>
+);
 
 // Shot zones + distance + where shots came from (shared by season / game / player).
 export function ShotInsights({ shots, events }) {
@@ -175,6 +208,7 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
   if (view === "team") {
     const t = teamSeason(games, eventsByGame, keeperIds);
     const fg = firstGoalImpact(games, eventsByGame);
+    const trends = gameTrends(games, eventsByGame).slice(-10);
     const gp = goalsByPeriod(games, eventsByGame);
     const maxG = Math.max(1, ...gp.periods.map((r) => Math.max(r.for, r.against)));
     return (
@@ -187,6 +221,14 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
             <div><div className="text-lg font-black">{t.cleanSheets}</div><div className="text-[10px] font-bold text-slate-500 uppercase">Clean sheets</div></div>
           </div>
         </Card>
+        <TrendCard title="Trends" hint="Game by game, oldest to newest · arrow = last 3 games vs the ones before" rows={trends}>
+          <TrendRow label="Shots" rows={trends} field="shots" minDelta={1.5} />
+          <TrendRow label="Shots on target" rows={trends} field="onTargetPct" unit="%" minDelta={5} />
+          <TrendRow label="Possession" rows={trends} field="possession" unit="%" />
+          <TrendRow label="Pass completion" rows={trends} field="passPct" unit="%" />
+          <TrendRow label="Passes played forward" rows={trends} field="forwardPct" unit="%" />
+          <TrendRow label="Shots against" rows={trends} field="oppShots" minDelta={1.5} downIsGood />
+        </TrendCard>
         <Card title="Home vs away">
           <Row label="Home" value={rec(t.home)} sub={`${t.home.gf}–${t.home.ga} goals`} />
           <Row label="Away" value={rec(t.away)} sub={`${t.away.gf}–${t.away.ga} goals`} />
@@ -294,8 +336,15 @@ export function PlayerInsights({ uid, games, eventsByGame }) {
   const sr = startRecords(games, eventsByGame, [uid])[uid];
   const si = subImpact(games, eventsByGame)[uid];
   const ml = minutesLoad(games, eventsByGame, [uid])[uid];
+  const trends = playerTrends(uid, games, eventsByGame).slice(-10).map((r) => ({ ...r, ga: r.goals + r.assists }));
   return (
     <div className="space-y-4">
+      <TrendCard title="Game by game" hint="Oldest to newest · arrow = last 3 games vs the ones before" rows={trends}>
+        <TrendRow label="Minutes" rows={trends} field="minutes" unit="′" minDelta={8} />
+        <TrendRow label="Goals + assists" rows={trends} field="ga" minDelta={0.4} />
+        <TrendRow label="Shots" rows={trends} field="shots" minDelta={0.7} />
+        <TrendRow label="Passes" rows={trends} field="passes" minDelta={3} />
+      </TrendCard>
       {myShots.length > 0 && <ShotInsights shots={myShots} />}
       <Card title="Winning & losing the ball" hint="What happened within a minute after">
         <Row label="Won balls that led to our shot" value={rv ? `${rv.toShot}/${rv.won}` : "0/0"} sub={rv?.toGoal ? `${rv.toGoal} led to a goal` : ""} />

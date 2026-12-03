@@ -1,7 +1,8 @@
 // ─── Game analytics (derived only) ─────────────────────────────────────────
 // Deeper numbers worked out from the same game + event docs the tracker
 // already records. Nothing here needs a new tap.
-import { score, onFieldSpells, clockMs, minutesPlayed, NON_PLAY } from "./gameStats";
+import { score, onFieldSpells, clockMs, minutesPlayed, NON_PLAY, teamTotals, playerLines } from "./gameStats";
+import { passTactics } from "./formations";
 
 const MIN = 60000;
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
@@ -359,4 +360,37 @@ export function bestXI(records, groups, minStarts = 2) {
     .sort((a, b) => (records[b].starts.ppg - records[a].starts.ppg) || (records[b].starts.games - records[a].starts.games))
     .slice(0, n);
   return { GK: pick(groups.GK, 1), DEF: pick(groups.DEF, 4), MID: pick(groups.MID, 3), FWD: pick(groups.FWD, 3) };
+}
+
+// ── Trends: one row per finished game, oldest first ────────────────────────
+// Team: shots, shots on target %, possession, pass completion, forward-pass %.
+export function gameTrends(games, eventsByGame, now = Date.now()) {
+  return finals(games).sort((a, b) => String(a.date).localeCompare(String(b.date))).map((g) => {
+    const ev = eventsByGame[g.id] || [];
+    const t = teamTotals(g, ev, now);
+    const s = score(ev);
+    const tac = passTactics(g, ev);
+    return {
+      id: g.id, opponent: g.opponent || "Opponent", date: g.date, r: resultOf(s), gf: s.us, ga: s.them,
+      shots: t.shots, oppShots: t.oppShots, onTargetPct: pct(t.shotsOn, t.shots), possession: t.possession ?? null,
+      passPct: passCompletion(ev).all, forwardPct: tac && tac.total >= 5 ? tac.forwardPct : null,
+    };
+  });
+}
+// Player: minutes, goals + assists, shots and passes in each finished game
+// they played in.
+export function playerTrends(uid, games, eventsByGame, now = Date.now()) {
+  return finals(games).sort((a, b) => String(a.date).localeCompare(String(b.date))).map((g) => {
+    const l = playerLines(g, eventsByGame[g.id] || [], now)[uid];
+    if (!l || !l.minutes) return null;
+    return { id: g.id, opponent: g.opponent || "Opponent", date: g.date, minutes: l.minutes, goals: l.goal || 0, assists: l.assist || 0, shots: l.shots || 0, passes: l.pass || 0 };
+  }).filter(Boolean);
+}
+// "Up", "down" or "flat": the last 3 games against the ones before them.
+export function trendDirection(values, minDelta = 3) {
+  const v = values.filter((x) => x != null);
+  if (v.length < 4) return null;
+  const avg = (a) => a.reduce((n, x) => n + x, 0) / a.length;
+  const d = avg(v.slice(-3)) - avg(v.slice(0, -3));
+  return { delta: Math.round(d * 10) / 10, dir: d >= minDelta ? "up" : d <= -minDelta ? "down" : "flat" };
 }
