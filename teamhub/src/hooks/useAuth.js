@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { doc, getDoc, onSnapshot, writeBatch, increment } from "firebase/firestore";
+import { deleteField, doc, getDoc, onSnapshot, updateDoc, writeBatch, increment } from "firebase/firestore";
 import { auth, db } from "../firebase";
 import { DEFAULT_TEAM_ID, getTeamShortName, isValidTeamId } from "../data/teams";
 
@@ -104,6 +104,9 @@ async function createProfile(fbUser, inviteCode) {
     batch.set(ref, { ...profile, role: "player", teamIds: [link.teamId], primaryTeamId: link.teamId, inviteCode });
     batch.update(doc(db, "inviteLinks", inviteCode), { uses: increment(1) });
     await batch.commit();
+    // The code only had to be on the profile for that write (the rules check
+    // it); remove it so teammates, who can read profiles, never see it.
+    updateDoc(ref, { inviteCode: deleteField() }).catch(() => {});
     clearInviteParam();
     return;
   }
@@ -145,7 +148,10 @@ export function useAuth() {
       try {
         const snap = await getDoc(ref);
         if (!snap.exists()) await createProfile(fbUser, inviteCode);
-        else if (inviteCode) clearInviteParam(); // returning user, stale link
+        else {
+          if (inviteCode) clearInviteParam(); // returning user, stale link
+          if (snap.data().inviteCode) updateDoc(ref, { inviteCode: deleteField() }).catch(() => {}); // old profiles
+        }
       } catch (e) {
         // Never leave the app stuck on "Loading…": show why and sign out.
         const msg = e instanceof GateError

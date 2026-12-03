@@ -1,0 +1,21 @@
+# Manual one-off: move push tokens to owner-only docs and strip used invite
+# codes from profiles. Safe to re-run. Run from the Actions tab.
+name: Private fields migration
+on:
+  workflow_dispatch:
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: teamhub/functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - run: node scripts/private-fields-migrate.js

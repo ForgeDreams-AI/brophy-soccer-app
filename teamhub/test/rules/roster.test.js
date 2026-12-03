@@ -166,3 +166,34 @@ describe('security review 2026-12-03', () => {
     await assertFails(addDoc(collection(db, 'pushTests'), { uid: 'stranger', createdAt: serverTimestamp() }))
   })
 })
+
+describe('private tokens, sender names and reactions', () => {
+  test('push tokens are owner-only; an owner can remove (not set) inviteCode', async () => {
+    const { doc, setDoc, getDoc, updateDoc, deleteField } = await import('firebase/firestore')
+    await assertSucceeds(setDoc(doc(as(env, 'p1').firestore(), 'userTokens/p1'), { tokens: ['t1'] }))
+    await assertFails(getDoc(doc(as(env, 'p2').firestore(), 'userTokens/p1')))
+    await assertFails(getDoc(doc(as(env, 'coachV').firestore(), 'userTokens/p1')))
+    await seed(env, 'users/p1', { name: 'Player One', email: 'p1@example.com', role: 'player', teamIds: ['varsity'], primaryTeamId: 'varsity', inviteCode: 'CODE9' })
+    await assertFails(updateDoc(doc(as(env, 'p1').firestore(), 'users/p1'), { inviteCode: 'OTHER' }))
+    await assertSucceeds(updateDoc(doc(as(env, 'p1').firestore(), 'users/p1'), { inviteCode: deleteField() }))
+  })
+  test('a player cannot post under another name or as a coach in a DM', async () => {
+    const { addDoc } = await import('firebase/firestore')
+    const db = as(env, 'p1').firestore()
+    const msg = { teamId: 'varsity', channel: 'team', senderUid: 'p1', text: 'x', audienceKeys: ['*'], isCoach: false, pinned: false }
+    await assertFails(addDoc(collection(db, 'messages'), { ...msg, sender: 'Coach V' }))
+    await assertSucceeds(addDoc(collection(db, 'messages'), { ...msg, sender: 'Player One' }))
+    const dm = { teamId: 'varsity', threadId: 'p1', senderUid: 'p1', text: 'x' }
+    await assertFails(addDoc(collection(db, 'dms'), { ...dm, senderName: 'Coach V', isCoach: false }))
+    await assertFails(addDoc(collection(db, 'dms'), { ...dm, senderName: 'Player One', isCoach: true }))
+    await assertSucceeds(addDoc(collection(db, 'dms'), { ...dm, senderName: 'Player One', isCoach: false }))
+  })
+  test('a player can only change their own reaction', async () => {
+    const { doc, updateDoc } = await import('firebase/firestore')
+    await seed(env, 'messages/m1', { teamId: 'varsity', channel: 'team', senderUid: 'p2', text: 'x', audienceKeys: ['*'], reactions: { p2: '👍' } })
+    const db = as(env, 'p1').firestore()
+    await assertSucceeds(updateDoc(doc(db, 'messages/m1'), { 'reactions.p1': '🔥' }))
+    await assertFails(updateDoc(doc(db, 'messages/m1'), { 'reactions.p2': '💩' }))
+    await assertFails(updateDoc(doc(db, 'messages/m1'), { reactions: {} }))
+  })
+})

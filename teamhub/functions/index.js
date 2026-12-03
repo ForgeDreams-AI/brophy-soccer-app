@@ -24,6 +24,23 @@ const db = getFirestore();
 // three teams) get the push. Without a teamId nobody does — fail closed: a
 // doc with no team (legacy or malformed) must never push to the whole
 // program.
+// A user's push tokens: the private userTokens/{uid} doc, plus any still on
+// the profile from older app versions (moved over as phones update).
+async function tokensOf(uid, profileData) {
+  const out = new Set(Array.isArray(profileData?.fcmTokens) ? profileData.fcmTokens : []);
+  const t = await db.doc(`userTokens/${uid}`).get();
+  if (t.exists && Array.isArray(t.data().tokens)) t.data().tokens.forEach((x) => out.add(x));
+  return [...out].filter(Boolean);
+}
+// Remove dead tokens from both places.
+async function pruneTokens(uid, tokens) {
+  if (!tokens.length) return;
+  await Promise.all([
+    db.doc(`users/${uid}`).update({ fcmTokens: FieldValue.arrayRemove(...tokens) }).catch(() => {}),
+    db.doc(`userTokens/${uid}`).set({ tokens: FieldValue.arrayRemove(...tokens) }, { merge: true }).catch(() => {}),
+  ]);
+}
+
 async function collectTokens({ teamId, excludeUid } = {}) {
   const all = [];
   const tokenToUid = new Map();
@@ -32,20 +49,14 @@ async function collectTokens({ teamId, excludeUid } = {}) {
     return { tokens: all, tokenToUid };
   }
   const snap = await db.collection("users").where("teamIds", "array-contains", teamId).get();
-  snap.forEach((d) => {
+  // NOTE: org admins carry all three teamIds, so the array-contains
+  // query above already includes them.
+  await Promise.all(snap.docs.map(async (d) => {
     if (excludeUid && d.id === excludeUid) return;
-    // NOTE: org admins carry all three teamIds, so the array-contains
-    // query above already includes them.
-    const tokens = d.data().fcmTokens;
-    if (Array.isArray(tokens)) {
-      tokens.forEach((t) => {
-        if (t && !tokenToUid.has(t)) {
-          all.push(t);
-          tokenToUid.set(t, d.id);
-        }
-      });
-    }
-  });
+    (await tokensOf(d.id, d.data())).forEach((t) => {
+      if (!tokenToUid.has(t)) { all.push(t); tokenToUid.set(t, d.id); }
+    });
+  }));
   return { tokens: all, tokenToUid };
 }
 
@@ -112,11 +123,7 @@ async function sendBatch(tokens, tokenToUid, data, urgent) {
     }
   });
   if (stalePerUid.size) {
-    const batch = db.batch();
-    for (const [uid, arr] of stalePerUid) {
-      batch.update(db.doc(`users/${uid}`), { fcmTokens: FieldValue.arrayRemove(...arr) });
-    }
-    await batch.commit();
+    await Promise.all([...stalePerUid].map(([uid, arr]) => pruneTokens(uid, arr)));
     console.log(`Pruned ${[...stalePerUid.values()].reduce((s, a) => s + a.length, 0)} stale tokens.`);
   }
 }
@@ -142,8 +149,7 @@ async function tokensForUids(uids, { excludeUid } = {}) {
   const tokenToUid = new Map();
   await Promise.all(want.map(async (uid) => {
     const d = await db.doc(`users/${uid}`).get();
-    const tokens = d.exists ? d.data().fcmTokens : null;
-    if (Array.isArray(tokens)) tokens.forEach((t) => { if (t && !tokenToUid.has(t)) { all.push(t); tokenToUid.set(t, uid); } });
+    (await tokensOf(uid, d.exists ? d.data() : null)).forEach((t) => { if (!tokenToUid.has(t)) { all.push(t); tokenToUid.set(t, uid); } });
   }));
   return { tokens: all, tokenToUid };
 }
@@ -245,7 +251,7 @@ exports.onPushTest = onDocumentCreated("pushTests/{id}", async (event) => {
       console.warn("push test send error", code, r.error?.message);
       if (code === "messaging/invalid-registration-token" || code === "messaging/registration-token-not-registered") stale.push(tokens[i]);
     });
-    if (stale.length) await db.doc(`users/${t.uid}`).update({ fcmTokens: FieldValue.arrayRemove(...stale) });
+    await pruneTokens(t.uid, stale);
   }
   } catch (e) {
     // Report the failure to the phone instead of going silent.

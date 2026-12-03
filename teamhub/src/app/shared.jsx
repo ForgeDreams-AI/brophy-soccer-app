@@ -32,6 +32,26 @@ export const deleteStorageFile = (pathOrUrl) => {
 // membership changes. A custom audience that resolves to nobody yields a
 // key that matches no real user (admin-only), never '*'.
 export const audienceKeyFor = (x) => (String(x).includes("@") ? "email:" + x : "uid:" + x);
+// Everyone on the team, one per email: roster invites plus signed-in accounts
+// (coaches, invite-link joiners, team managers), with the account's role when
+// they've signed in. The single list for person pickers and counts.
+export const teamPeopleOf = (invites = [], allUsers = []) => {
+  const m = new Map();
+  for (const inv of invites || []) {
+    const e = (inv.email || inv.id || "").toLowerCase();
+    if (e.includes("@")) m.set(e, { email: e, role: inv.role || "player" });
+  }
+  for (const u of allUsers || []) {
+    const e = (u.email || "").toLowerCase();
+    if (e) m.set(e, { email: e, role: u.role || "player" });
+  }
+  return [...m.values()];
+};
+// Is this account inside an audience (["*"] = everyone)?
+export const inAudienceKeys = (keys, u) => {
+  if (!Array.isArray(keys) || !keys.length || keys.includes("*")) return true;
+  return keys.includes("uid:" + u.id) || (!!u.email && keys.includes("email:" + u.email.toLowerCase()));
+};
 export const audienceKeysFor = (visibleTo, groupsList = []) => {
   const v = visibleTo || {};
   const direct = [...(v.uids || []), ...(v.emails || [])];

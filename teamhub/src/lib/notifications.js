@@ -9,7 +9,7 @@
 // and enablePushNotifications throws a clear error.
 
 import { getToken, onMessage } from "firebase/messaging";
-import { addDoc, collection, doc, getDoc, onSnapshot, serverTimestamp, updateDoc, arrayUnion, arrayRemove } from "firebase/firestore";
+import { addDoc, collection, deleteField, doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc, arrayUnion, arrayRemove } from "firebase/firestore";
 import { messaging, db } from "../firebase";
 
 // Push key: the project's own web-push key (VITE_FIREBASE_VAPID_KEY, from
@@ -20,6 +20,19 @@ import { messaging, db } from "../firebase";
 // functions' account missing FCM send permission, not this key.
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY || "";
 const tokenOptions = (registration) => ({ vapidKey: VAPID_KEY, serviceWorkerRegistration: registration });
+
+// Push tokens live in userTokens/{uid} (only the owner and the server can
+// read it) — NOT on the profile, which teammates can read. Saving a token
+// also clears the old copy from the profile (security review 2026-12-03).
+const tokenDoc = (uid) => doc(db, "userTokens", uid);
+async function saveToken(uid, token) {
+  await setDoc(tokenDoc(uid), { tokens: arrayUnion(token), updatedAt: new Date().toISOString() }, { merge: true });
+  updateDoc(doc(db, "users", uid), { fcmTokens: deleteField(), notificationsEnabledAt: new Date().toISOString() }).catch(() => {});
+}
+async function removeToken(uid, token) {
+  await setDoc(tokenDoc(uid), { tokens: arrayRemove(token) }, { merge: true });
+  updateDoc(doc(db, "users", uid), { fcmTokens: arrayRemove(token) }).catch(() => {}); // legacy copy
+}
 
 export const notificationsSupported = () =>
   typeof window !== "undefined"
@@ -49,10 +62,7 @@ export async function enablePushNotifications(uid) {
   const token = await getToken(messaging, tokenOptions(registration));
   if (!token) throw new Error("Couldn't get a push token from FCM.");
 
-  await updateDoc(doc(db, "users", uid), {
-    fcmTokens: arrayUnion(token),
-    notificationsEnabledAt: new Date().toISOString(),
-  });
+  await saveToken(uid, token);
   rememberDeviceToken(token);
   try { localStorage.removeItem(PUSH_OFF_KEY); } catch { /* private mode */ }
 
@@ -64,7 +74,7 @@ export async function enablePushNotifications(uid) {
 const PUSH_OFF_KEY = "brophy_push_off";
 // Bump to make every phone re-register once on its next open (v2: switch to
 // Firebase's default push key, 2026-11-30).
-const PUSH_REGISTRATION_VERSION = "4"; // v4: back to the project's own web-push key (iPhone needs it), 2026-11-30
+const PUSH_REGISTRATION_VERSION = "5"; // v5: tokens move to the private userTokens/{uid} doc (2026-12-03)
 const PUSH_VERSION_KEY = "brophy_push_version";
 
 // This device's FCM token, remembered at enable time so "Turn off" and
@@ -95,7 +105,7 @@ export async function disablePushOnThisDevice(uid, { userChoice = false } = {}) 
   forgetDeviceToken();
   if (userChoice) { try { localStorage.setItem(PUSH_OFF_KEY, "1"); } catch { /* private mode */ } }
   if (!uid || !token) return;
-  await updateDoc(doc(db, "users", uid), { fcmTokens: arrayRemove(token) });
+  await removeToken(uid, token);
 }
 
 // Keep this device's push token fresh. FCM can rotate a token (browser or
@@ -120,9 +130,8 @@ export async function refreshPushToken(uid) {
     let ver = "";
     try { ver = localStorage.getItem(PUSH_VERSION_KEY) || ""; } catch { /* private mode */ }
     if (token === old && ver === PUSH_REGISTRATION_VERSION && Date.now() - last < 24 * 3600 * 1000) return;
-    const patch = { fcmTokens: arrayUnion(token) };
-    await updateDoc(doc(db, "users", uid), patch);
-    if (old && old !== token) await updateDoc(doc(db, "users", uid), { fcmTokens: arrayRemove(old) });
+    await saveToken(uid, token);
+    if (old && old !== token) await removeToken(uid, old);
     rememberDeviceToken(token);
     try { localStorage.setItem(LAST_SYNC_KEY, String(Date.now())); localStorage.setItem(PUSH_VERSION_KEY, PUSH_REGISTRATION_VERSION); } catch { /* private mode */ }
   } catch (e) {
@@ -206,9 +215,9 @@ export async function pushDiagnostics(uid) {
   if (!add("This phone registered for push", Boolean(token && sub !== null))) return checks;
   // Make sure the account has this phone's token (repairs a lost save).
   try {
-    const d = await getDoc(doc(db, "users", uid));
-    if (!(d.data()?.fcmTokens || []).includes(token)) {
-      await updateDoc(doc(db, "users", uid), { fcmTokens: arrayUnion(token), notificationsEnabledAt: new Date().toISOString() });
+    const d = await getDoc(tokenDoc(uid));
+    if (!(d.data()?.tokens || []).includes(token)) {
+      await saveToken(uid, token);
       rememberDeviceToken(token);
       add("Phone linked to your account", true, "Was missing — fixed now.");
     } else {

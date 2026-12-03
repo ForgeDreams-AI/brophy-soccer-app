@@ -116,7 +116,10 @@ service cloud.firestore {
         && msgKeys.hasOnly(chKeys)
         && msgKeys.hasAny(mine)
         && msg.get('isCoach', false) == false
-        && msg.get('pinned', false) == false; // only coaches pin
+        && msg.get('pinned', false) == false // only coaches pin
+        // The name shown on the message (and in its push) must be the
+        // poster's own profile name — no posting as "Coach".
+        && (me().get('name', '') == '' || msg.get('sender', '') == me().get('name', ''));
     }
 
     // Teams: the three Brophy teams. Coaches may create their own team's doc
@@ -201,8 +204,17 @@ service cloud.firestore {
       allow update: if isOrgAdmin()
         || (isOwner(uid)
             && request.resource.data.diff(resource.data).affectedKeys()
-                 .hasOnly(['fcmTokens', 'notificationsEnabledAt', 'name', 'initials', 'photoURL', 'photoPath', 'notifPrefs']));
+                 .hasOnly(['fcmTokens', 'notificationsEnabledAt', 'name', 'initials', 'photoURL', 'photoPath', 'notifPrefs', 'inviteCode'])
+            // inviteCode can only be REMOVED by its owner (it's cleared right
+            // after sign-up so teammates can't read it off the profile).
+            && !request.resource.data.keys().hasAny(['inviteCode']));
       allow delete: if isOrgAdmin() && uid != request.auth.uid;
+    }
+
+    // Push tokens: private to their owner (the server reads them with the
+    // admin SDK). They used to sit on the profile, readable by teammates.
+    match /userTokens/{uid} {
+      allow read, write: if isOwner(uid) && hasProfile();
     }
 
     // Training maxes (F47): users/{uid}/maxes/{exerciseId} = { value, unit,
@@ -460,7 +472,10 @@ service cloud.firestore {
       allow read:   if isTeamCoachOf(rTeam()) || isOrgAdmin() || (signedIn() && resource.data.threadId == request.auth.uid && isMemberOf(rTeam()));
       allow create: if signedIn() && request.resource.data.senderUid == request.auth.uid
                     && isMemberOf(wTeam())
-                    && (isTeamCoachOf(wTeam()) || isOrgAdmin() || request.resource.data.threadId == request.auth.uid);
+                    && (isTeamCoachOf(wTeam()) || isOrgAdmin()
+                        || (request.resource.data.threadId == request.auth.uid
+                            && request.resource.data.get('isCoach', false) == false
+                            && (me().get('name', '') == '' || request.resource.data.get('senderName', '') == me().get('name', ''))));
       // Nobody can move a DM to another team / thread or change who sent it.
       allow update: if ((isTeamCoachOf(rTeam()) || isOrgAdmin()) && teamUnchanged()
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['threadId', 'senderUid']))
@@ -539,7 +554,9 @@ service cloud.firestore {
       // message any more (see votes/ below): players see totals only.
       allow update: if coachUpdate()
         || (isMemberOf(rTeam()) && inAudience() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']))
-        || (isMemberOf(rTeam()) && inAudience() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']));
+        // …and a reaction change may only touch the caller's own reaction.
+        || (isMemberOf(rTeam()) && inAudience() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+            && request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid]));
       allow delete: if coachDelete();
 
       // Poll votes, one private doc per voter (decision 2026-11-21: players

@@ -33,6 +33,12 @@ service firebase.storage {
       return request.auth != null
         && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid));
     }
+    // A team-app account (player, team manager, coach or program admin) —
+    // NOT a drill-library-only builder. Used for the shared library and the
+    // legacy pre-team files.
+    function hasTeamRole() {
+      return hasProfile() && myRole() in ['player', 'statistician', 'admin', 'orgAdmin'];
+    }
     // A coach of this team: the org admin (coaches all three) or a per-team
     // coach (role admin with this team in teamIds).
     function isTeamCoach(teamId) {
@@ -99,11 +105,14 @@ service firebase.storage {
     // Legacy chat images uploaded before team-scoped paths existed
     // (chat/{channel}/{uid}/{filename} and chat/{uid}/{filename}).
     // Read-only for anyone with a profile; no new writes.
+    // These predate teams, so they can't be scoped to one; they are limited
+    // to team-app accounts and can no longer be LISTED (only opened by the
+    // exact link a chat message already holds).
     match /chat/{channel}/{uid}/{filename} {
-      allow read: if hasProfile();
+      allow get: if hasTeamRole();
     }
     match /chat/{uid}/{filename} {
-      allow read: if hasProfile();
+      allow get: if hasTeamRole();
     }
 
     // Profile photos. Path shape: avatars/{uid}/{filename}. Readable by the
@@ -181,7 +190,7 @@ service firebase.storage {
     // Write: a coach (any coach for 'all', that team's coach otherwise),
     // into their own folder; documents/images/text up to 50 MB.
     match /library/{scope}/{uid}/{filename} {
-      allow read: if request.auth != null && hasProfile()
+      allow read: if request.auth != null && hasTeamRole()
         && (scope == 'all' || isMemberOfTeam(scope));
       allow write: if request.auth != null
         && request.auth.uid == uid
@@ -208,7 +217,7 @@ service firebase.storage {
     // Legacy team documents uploaded before team-scoped paths existed
     // (documents/{uid}/{filename}). Read-only for anyone with a profile; no new writes.
     match /documents/{uid}/{filename} {
-      allow read: if hasProfile();
+      allow get: if hasTeamRole();
     }
   }
 }

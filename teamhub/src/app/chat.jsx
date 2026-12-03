@@ -10,7 +10,7 @@ import { clearChatNotifications, isChatMuted, mutedLabel } from "../lib/notifica
 import { toast } from "../lib/toast";
 import { getTeam } from "../data/teams";
 import { LoadingNote } from "./home";
-import { AutoGrowTextarea, Avatar, COLORS, audienceKeysFor, formatDateHeader, formatDayKey, formatTime, isStaffRole, reportError } from "./shared";
+import { teamPeopleOf, inAudienceKeys, AutoGrowTextarea, Avatar, COLORS, audienceKeysFor, formatDateHeader, formatDayKey, formatTime, isStaffRole, reportError } from "./shared";
 
 
 /* ─── CHAT (pin + shared media/links + threads + polls + read receipts + photos) ─── */
@@ -989,24 +989,14 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
   // Everyone on the team for the group-chat picker: roster invites plus
   // signed-in accounts (coaches, invite-link joiners, team managers), one per
   // email, with the account's role when they've signed in.
-  const teamPeople = useMemo(() => {
-    const m = new Map();
-    for (const inv of invites || []) {
-      const e = (inv.email || inv.id || "").toLowerCase();
-      if (e.includes("@")) m.set(e, { email: e, role: inv.role || "player" });
-    }
-    for (const u of allUsers || []) {
-      const e = (u.email || "").toLowerCase();
-      if (e) m.set(e, { email: e, role: u.role || "player" });
-    }
-    return [...m.values()];
-  }, [invites, allUsers]);
+  const teamPeople = useMemo(() => teamPeopleOf(invites, allUsers), [invites, allUsers]);
   const rosterPlayers = useMemo(() => (allUsers || []).filter((u) => !isStaffRole(u.role)), [allUsers]);
   const openSeen = (m) => {
     const seenUids = Object.keys(m.readBy || {}).filter((uid) => uid !== m.senderUid);
     const seenSet = new Set(seenUids);
     const seenNames = seenUids.map((uid) => nameByUid[uid] || "Member").sort();
-    const notSeen = rosterPlayers.filter((pp) => pp.id !== m.senderUid && !seenSet.has(pp.id)).map((pp) => pp.name || pp.email).sort();
+    // Only people the message was actually sent to (private groups).
+    const notSeen = rosterPlayers.filter((pp) => inAudienceKeys(m.audienceKeys, pp) && pp.id !== m.senderUid && !seenSet.has(pp.id)).map((pp) => pp.name || pp.email).sort();
     setViewer({ title: "Seen by", groups: [
       { label: `Seen · ${seenNames.length}`, names: seenNames },
       { label: `Not yet · ${notSeen.length}`, names: notSeen },
@@ -1024,7 +1014,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
       label: `${opt} · ${Object.values(votes).filter((v) => v === i).length}`,
       names: Object.entries(votes).filter(([, v]) => v === i).map(([uid]) => nameByUid[uid] || "Member").sort(),
     }));
-    const nonVoters = rosterPlayers.filter((pp) => !voterSet.has(pp.id)).map((pp) => pp.name || pp.email).sort();
+    const nonVoters = rosterPlayers.filter((pp) => inAudienceKeys(m.audienceKeys, pp) && !voterSet.has(pp.id)).map((pp) => pp.name || pp.email).sort();
     grps.push({ label: `Didn't vote · ${nonVoters.length}`, names: nonVoters });
     setViewer({ title: m.question || "Poll results", groups: grps });
   };
@@ -1496,7 +1486,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
           <ChannelModal chatGroups={chatGroups} groups={groups} roster={teamPeople} nameByEmail={nameByEmail} onCreate={addChatGroup} onDelete={deleteChatGroup} onUpdate={updateChatGroup} onClose={() => setChannelModal(false)} />
         )}
         {scheduledModal && (
-          <ScheduledModal scheduled={scheduled} onAdd={addScheduled} onDelete={deleteScheduled} chatGroups={chatGroups} groups={groups} roster={invites} nameByEmail={nameByEmail} onClose={() => setScheduledModal(false)} />
+          <ScheduledModal scheduled={scheduled} onAdd={addScheduled} onDelete={deleteScheduled} chatGroups={chatGroups} groups={groups} roster={teamPeople} nameByEmail={nameByEmail} onClose={() => setScheduledModal(false)} />
         )}
       </div>
     );

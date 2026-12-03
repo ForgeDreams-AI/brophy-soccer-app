@@ -13,7 +13,7 @@ import { getTeam, getTeamShortName } from "../data/teams";
 import QuoteOfDay from "../components/QuoteOfDay";
 import { PushNotificationModal } from "./chat";
 import { DocumentsSection } from "./documents";
-import { COLORS, Scale, VERDICTS, VERDICT_RANK, WATER_CUPS_GOAL, formatAgo, formatHourTime, readinessFor, reportError } from "./shared";
+import { teamPeopleOf, COLORS, Scale, VERDICTS, VERDICT_RANK, WATER_CUPS_GOAL, formatAgo, formatHourTime, readinessFor, reportError } from "./shared";
 
 /* Assignments were removed in the Home redo (Option A) — coaches no longer assign tasks; the assignments collection is unused. */
 
@@ -503,7 +503,7 @@ export const TrainHub = ({ onPick }) => {
 /* ─── HOME ─── */
 // Coach Home. (Players get PlayerTodayPage — this component is only mounted
 // for coaches; see the tab router in TeamHubRolesApp.)
-export const HomePage = ({ user, practices = [], announcements = [], events = [], wellness = [], wellnessLoading = false, invites = [], mealLogActivityToday = [], groups = [], addGroup, updateGroupMembers, deleteGroup, allUsers = [], pushNotifications = [], addPushNotification, deletePushNotification, sendPushNotificationNow, activeTeamId, todayQuote, addQuote }) => {
+export const HomePage = ({ user, practices = [], announcements = [], events = [], wellness: wellnessAll = [], wellnessLoading = false, invites = [], mealLogActivityToday: mealActivityAll = [], groups = [], addGroup, updateGroupMembers, deleteGroup, allUsers = [], pushNotifications = [], addPushNotification, deletePushNotification, sendPushNotificationNow, activeTeamId, todayQuote, addQuote }) => {
   const nameByEmail = useMemo(() => Object.fromEntries((allUsers || []).filter((u) => u.email).map((u) => [u.email, u.name])), [allUsers]);
   const uidByEmail = useMemo(() => Object.fromEntries((allUsers || []).filter((u) => u.email).map((u) => [u.email.toLowerCase(), u.id])), [allUsers]);
   const emailByUid = useMemo(() => Object.fromEntries((allUsers || []).filter((u) => u.email).map((u) => [u.id, u.email])), [allUsers]);
@@ -515,6 +515,12 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
     (invites || []).filter((i) => !i.role || i.role === "player").forEach((i) => keys.add((i.email || i.id).toLowerCase()));
     return keys.size;
   }, [allUsers, invites]);
+  // Team managers can check in too, but the dashboard counts players only
+  // (so "Logged 24/23" can't happen).
+  const nonPlayerUids = useMemo(() => new Set((allUsers || []).filter((u) => u.role && u.role !== "player").map((u) => u.id)), [allUsers]);
+  const wellness = useMemo(() => wellnessAll.filter((w) => !nonPlayerUids.has(w.uid || w.id)), [wellnessAll, nonPlayerUids]);
+  const mealLogActivityToday = useMemo(() => mealActivityAll.filter((a) => !nonPlayerUids.has(a.uid)), [mealActivityAll, nonPlayerUids]);
+  const teamPeople = useMemo(() => teamPeopleOf(invites, allUsers), [invites, allUsers]);
   const [openPlayer, setOpenPlayer] = useState(null);
   const [showPlayers, setShowPlayers] = useState(false);
   const [annOpen, setAnnOpen] = useState(false);
@@ -897,7 +903,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
           onDelete={deletePushNotification}
           onSendNow={sendPushNotificationNow}
           groups={groups}
-          roster={invites}
+          roster={teamPeople}
           nameByEmail={nameByEmail}
           onClose={() => setPushModalOpen(false)}
         />

@@ -99,6 +99,16 @@ describe('shared library uploads (F79)', () => {
     await assertFails(head(newbie(), 'documents/coachV/legacy.jpg'))
     await assertSucceeds(head(as(env, 'p1'), 'documents/coachV/legacy.jpg'))
   })
+  test('drill-library-only accounts cannot open team files', async () => {
+    await seedFile('documents/coachV/legacy.jpg')
+    await seedFile('chat/coachV/old.jpg')
+    await seedFile('library/all/coachV/playbook.pdf', 'application/pdf')
+    await assertFails(head(as(env, 'builder'), 'documents/coachV/legacy.jpg'))
+    await assertFails(head(as(env, 'builder'), 'chat/coachV/old.jpg'))
+    await assertFails(head(as(env, 'builder'), 'library/all/coachV/playbook.pdf'))
+    await assertSucceeds(head(as(env, 'p1'), 'chat/coachV/old.jpg'))
+    await assertSucceeds(head(as(env, 'p1'), 'library/all/coachV/playbook.pdf'))
+  })
 })
 
 describe('shared documents library (Train → Documents)', () => {

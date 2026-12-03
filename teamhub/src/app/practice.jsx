@@ -1122,16 +1122,19 @@ export const AssignProgramModal = ({ program, practices, importEvents, onClose }
   const setDay = (i, field, value) => setDays(days.map((d, j) => (j === i ? { ...d, [field]: value } : d)));
   const practiceById = (id) => practices.find((p) => p.id === id);
   const confirmAssign = async () => {
+    // Rest days (no session picked) stay off the calendar.
     const rows = program.days.map((day, i) => {
+      if (!day.practiceId) return null;
       const practice = practiceById(day.practiceId);
       return {
         title: `${program.name}: ${day.label || `Day ${i + 1}`}${practice ? ` — ${practice.name}` : ""}`,
         date: days[i]?.date || todayStr,
         start: days[i]?.start || "15:00", end: days[i]?.end || "17:00",
         location: "", type: "Practice",
-        programId: program.id, practiceId: day.practiceId || "",
+        programId: program.id, practiceId: day.practiceId,
       };
-    });
+    }).filter(Boolean);
+    if (!rows.length) { toast("This program has no sessions to schedule yet."); return; }
     setBusy(true);
     try { await importEvents(rows, { notify: false }); toast(`Added ${rows.length} session${rows.length === 1 ? "" : "s"} to the calendar.`); onClose(); }
     catch (e) { toast("Couldn't assign — " + (e.message || "check rules.")); }
@@ -1150,8 +1153,8 @@ export const AssignProgramModal = ({ program, practices, importEvents, onClose }
             const p = practiceById(day.practiceId);
             return (
               <div key={i} className="bg-slate-50 rounded-2xl p-3 border border-slate-100 space-y-2">
-                <div className="text-sm font-bold text-slate-900">{day.label || `Day ${i + 1}`}{p ? ` — ${p.name}` : " — Rest / unassigned"}</div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="text-sm font-bold text-slate-900">{day.label || `Day ${i + 1}`}{p ? ` — ${p.name}` : " — Rest day (not added to the calendar)"}</div>
+                <div className={p ? "grid grid-cols-3 gap-2" : "hidden"}>
                   <input type="date" value={days[i]?.date || ""} onChange={(e) => setDay(i, "date", e.target.value)} aria-label="Date" className="border border-slate-200 rounded-lg px-2 py-2 text-xs bg-white" />
                   <input type="time" value={days[i]?.start || ""} onChange={(e) => setDay(i, "start", e.target.value)} aria-label="Start time" className="border border-slate-200 rounded-lg px-2 py-2 text-xs bg-white" />
                   <input type="time" value={days[i]?.end || ""} onChange={(e) => setDay(i, "end", e.target.value)} aria-label="End time" className="border border-slate-200 rounded-lg px-2 py-2 text-xs bg-white" />
@@ -1161,7 +1164,7 @@ export const AssignProgramModal = ({ program, practices, importEvents, onClose }
           })}
           <div className="flex gap-2 pt-1">
             <button onClick={onClose} className="flex-1 py-2.5 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Cancel</button>
-            <button onClick={confirmAssign} disabled={busy} className="flex-1 py-2.5 rounded-full text-xs font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Adding…" : `Add ${program.days.length} session${program.days.length === 1 ? "" : "s"} to calendar`}</button>
+            <button onClick={confirmAssign} disabled={busy} className="flex-1 py-2.5 rounded-full text-xs font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Adding…" : `Add ${program.days.filter((d) => d.practiceId).length} session${program.days.filter((d) => d.practiceId).length === 1 ? "" : "s"}`}</button>
           </div>
         </div>
       </div>
