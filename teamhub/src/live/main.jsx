@@ -117,13 +117,29 @@ const StatRow = ({ label, us, them, pct }) => {
 // Top row on every gamecast screen: a back button and a way into the team
 // app. (Opened from the installed app there is no browser bar, so without
 // these there would be no way out.)
-const goBack = () => { if (window.history.length > 1 && document.referrer) window.history.back(); else window.location.href = "/"; };
-const TopBar = ({ onBack = null, backLabel = "Back" }) => (
-  <div className="flex items-center justify-between px-3 py-2" style={{ backgroundColor: "#0b1220", paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
-    <button onClick={onBack || goBack} className="h-9 px-3 rounded-full bg-slate-800 text-xs font-bold text-slate-100 active:bg-slate-700">← {backLabel}</button>
-    <a href="/" className="h-9 px-3 rounded-full bg-slate-800 text-xs font-bold text-slate-100 flex items-center active:bg-slate-700">Team app →</a>
-  </div>
-);
+// Did this page open from the team app (its "Open" link, the installed app,
+// or a link tapped inside it)? Only then are the app buttons shown — parents
+// on a shared link never see them. Remembered for this browser tab.
+const FROM_APP = (() => {
+  try {
+    const hit = new URLSearchParams(window.location.search).get("app") === "1"
+      || window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator.standalone === true
+      || (document.referrer && new URL(document.referrer).origin === window.location.origin && !new URL(document.referrer).pathname.startsWith("/live"));
+    if (hit) window.sessionStorage.setItem("gc_from_app", "1");
+    return hit || window.sessionStorage.getItem("gc_from_app") === "1";
+  } catch { return false; }
+})();
+const TopBar = ({ onBack = null, backLabel = "Back" }) => {
+  // Back: to the games list when there is one, else (from the app) to the app.
+  const back = onBack || (FROM_APP ? () => { window.location.href = "/"; } : null);
+  if (!back && !FROM_APP) return <div style={{ paddingTop: "env(safe-area-inset-top)", backgroundColor: "#0b1220" }} />;
+  return (
+    <div className="flex items-center justify-between px-3 py-2" style={{ backgroundColor: "#0b1220", paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
+      {back ? <button onClick={back} className="h-9 px-3 rounded-full bg-slate-800 text-xs font-bold text-slate-100 active:bg-slate-700">← {onBack ? backLabel : "Back to app"}</button> : <span />}
+      {FROM_APP && onBack && <a href="/" className="h-9 px-3 rounded-full bg-slate-800 text-xs font-bold text-slate-100 flex items-center active:bg-slate-700">Team app →</a>}
+    </div>
+  );
+};
 
 const shareResult = async (text) => {
   const url = window.location.href;

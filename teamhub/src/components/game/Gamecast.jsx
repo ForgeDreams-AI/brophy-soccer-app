@@ -112,7 +112,7 @@ export function GamecastCard({ game, events, playerById }) {
           <div className="grid grid-cols-3 gap-2">
             <button onClick={() => shareGamecast(game)} className="h-11 rounded-xl text-white text-xs font-black" style={{ backgroundColor: RED }}>Share link</button>
             <button onClick={() => copyText(gamecastUrl(game.shareId))} className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">Copy</button>
-            <a href={gamecastUrl(game.shareId)} target="_blank" rel="noopener noreferrer" className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center">Open</a>
+            <a href={`${gamecastUrl(game.shareId)}?app=1`} target="_blank" rel="noopener noreferrer" className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center">Open</a>
           </div>
           <button onClick={stop} disabled={busy} className="w-full mt-2 text-xs font-bold text-slate-500 py-1.5">Stop sharing</button>
         </>
@@ -208,6 +208,7 @@ export function SeasonCastCard({ teamId, games, eventsByGame, playerById, ready 
             <button onClick={() => copyText(seasonUrl(seasonId))} className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">Copy</button>
             {qr ? <a href={qr} download="brophy-gamecast-qr.png" className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center">Save QR</a> : <span />}
           </div>
+          <a href={`${seasonUrl(seasonId)}?app=1`} target="_blank" rel="noopener noreferrer" className="mt-2 h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center">Open the season page</a>
           <button onClick={stop} disabled={busy} className="w-full mt-2 text-xs font-bold text-slate-500 py-1.5">Turn off the season link</button>
         </>
       ))}
