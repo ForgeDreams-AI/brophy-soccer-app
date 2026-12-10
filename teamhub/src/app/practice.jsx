@@ -888,8 +888,30 @@ export const ProgramCard = ({ program, onOpen, onCopy }) => (
   </div>
 );
 
+// One day of a program: tap it to open that day's training session.
+const sessionSummary = (p) => {
+  const blocks = p?.blocks || [];
+  const min = blocks.reduce((t, b) => t + parseBlockMin(b.dur), 0);
+  return { count: blocks.length, min, names: blocks.slice(0, 3).map((b) => b.name).filter(Boolean).join(" · ") + (blocks.length > 3 ? ` +${blocks.length - 3} more` : "") };
+};
+const DaySession = ({ p, missing, loading, onOpen }) => {
+  if (!p) return <div className="text-[12px] text-slate-500 py-1">{loading ? "Loading…" : missing ? "This day's session was deleted." : "Rest day — no session."}</div>;
+  const s = sessionSummary(p);
+  return (
+    <button onClick={onOpen} className="w-full text-left rounded-xl border border-slate-200 bg-slate-50 active:bg-slate-100 px-3 py-2.5 flex items-center gap-3">
+      <Layers className="w-4 h-4 flex-shrink-0" style={{ color: COLORS.accent }} />
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-bold text-slate-900 truncate">{p.name || "Training session"}</span>
+        <span className="block text-[11px] text-slate-500">{s.count} drill{s.count === 1 ? "" : "s"}{s.min ? ` · ${s.min} min` : ""}</span>
+        {s.names && <span className="block text-[11px] text-slate-400 truncate">{s.names}</span>}
+      </span>
+      <span className="text-[11px] font-bold flex items-center flex-shrink-0" style={{ color: COLORS.primary }}>Open <ChevronRight className="w-3.5 h-3.5" /></span>
+    </button>
+  );
+};
+
 // Build/view a program — an ordered sequence of days, each pointing to a practice.
-export const ProgramDetail = ({ program, practices, canEdit, onSave, onDelete, onBack, onAssign, user }) => {
+export const ProgramDetail = ({ program, practices, drills = [], updatePractice, deletePractice, canEdit, onSave, onDelete, onBack, onAssign, user }) => {
   const [name, setName] = useState(program.name || "");
   const [desc, setDesc] = useState(program.desc || "");
   const [days, setDays] = useState(program.days || []);
@@ -898,6 +920,7 @@ export const ProgramDetail = ({ program, practices, canEdit, onSave, onDelete, o
   const [dirty, setDirty] = useState(false);
   const [saveErr, setSaveErr] = useState("");
   const [pickFor, setPickFor] = useState(null); // index of day choosing a practice
+  const [sessionId, setSessionId] = useState(null); // the day's session being viewed
 
   useEffect(() => {
     if (!dirty || !canEdit) return;
@@ -925,6 +948,11 @@ export const ProgramDetail = ({ program, practices, canEdit, onSave, onDelete, o
   const confirmDelete = async () => { if (!confirm(`Delete "${program.name}"?`)) return; try { await onDelete(); } catch (e) { toast("Couldn't delete — " + e.message); } };
   const practiceById = (id) => practices.find((p) => p.id === id);
 
+  const session = sessionId ? practiceById(sessionId) : null;
+  if (session) {
+    return <PracticeDetail key={session.id} practice={session} drills={drills} canEdit={canEdit && Boolean(updatePractice)} onSave={(d) => updatePractice(session.id, d)} onDelete={async () => { await deletePractice(session.id); setSessionId(null); }} onBack={() => setSessionId(null)} />;
+  }
+
   return (
     <div className="px-5 pb-4 space-y-4">
       <button onClick={handleBack} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Back</button>
@@ -945,7 +973,7 @@ export const ProgramDetail = ({ program, practices, canEdit, onSave, onDelete, o
           {days.map((day, i) => {
             const p = practiceById(day.practiceId);
             return (
-              <li key={i} className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100">
+              <li key={i} className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2">
                 <div className="flex items-center gap-2.5">
                   <span className="flex-shrink-0 w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center text-white" style={{ backgroundColor: COLORS.primary }}>{i + 1}</span>
                   {canEdit
@@ -953,22 +981,21 @@ export const ProgramDetail = ({ program, practices, canEdit, onSave, onDelete, o
                     : <span className="flex-1 min-w-0 text-sm font-semibold text-slate-900 truncate">{day.label || `Day ${i + 1}`}</span>}
                   {canEdit && (
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <button onClick={() => moveDay(i, -1)} disabled={i === 0} className="text-slate-300 hover:text-slate-600 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
-                      <button onClick={() => moveDay(i, 1)} disabled={i === days.length - 1} className="text-slate-300 hover:text-slate-600 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
-                      <button onClick={() => removeDay(i)} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                      <button onClick={() => moveDay(i, -1)} disabled={i === 0} aria-label="Move day up" className="text-slate-300 hover:text-slate-600 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
+                      <button onClick={() => moveDay(i, 1)} disabled={i === days.length - 1} aria-label="Move day down" className="text-slate-300 hover:text-slate-600 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
+                      <button onClick={() => removeDay(i)} aria-label="Remove day" className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   )}
                 </div>
-                <div className="mt-2 pl-[34px]">
-                  {canEdit ? (
-                    <button onClick={() => setPickFor(i)} className="text-xs font-semibold px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 flex items-center gap-1.5">
-                      <Layers className="w-3 h-3" style={{ color: COLORS.accent }} /> {p ? p.name : "Pick practice"}
-                    </button>
-                  ) : (
-                    <div className="text-[11px] text-slate-600 flex items-center gap-1.5"><Layers className="w-3 h-3" style={{ color: COLORS.accent }} /> {p ? p.name : "Rest / unassigned"}</div>
+                <div className="pl-[34px] space-y-1.5">
+                  <DaySession p={p} missing={Boolean(day.practiceId)} onOpen={() => setSessionId(p.id)} />
+                  {day.note && !canEdit && <div className="text-[11px] text-slate-500">{day.note}</div>}
+                  {canEdit && (
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => setPickFor(i)} className="text-[11px] font-semibold px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 flex-shrink-0">{p ? "Change session" : "Pick session"}</button>
+                      <input value={day.note} onChange={(e) => setDay(i, "note", e.target.value)} placeholder="Note (optional)" className="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-xs" />
+                    </div>
                   )}
-                  {day.note && !canEdit && <div className="text-[11px] text-slate-500 mt-1">{day.note}</div>}
-                  {canEdit && <input value={day.note} onChange={(e) => setDay(i, "note", e.target.value)} placeholder="Note (optional)" className="w-full mt-1.5 border border-slate-200 rounded-lg px-2 py-1.5 text-xs" />}
                 </div>
               </li>
             );
@@ -1002,8 +1029,9 @@ export const ProgramDetail = ({ program, practices, canEdit, onSave, onDelete, o
 
 // Read-only look at another team's shared program before copying it: each
 // day, its practice plan and the drills in it.
-const SharedProgramPreview = ({ program, loadPlans, onCopy, onBack }) => {
+const SharedProgramPreview = ({ program, loadPlans, drills = [], onCopy, onBack }) => {
   const [plans, setPlans] = useState(null);
+  const [sessionId, setSessionId] = useState(null);
   useEffect(() => {
     let live = true;
     Promise.resolve(loadPlans?.((program.days || []).map((d) => d.practiceId)) || []).then((p) => live && setPlans(p), () => live && setPlans([]));
@@ -1011,6 +1039,8 @@ const SharedProgramPreview = ({ program, loadPlans, onCopy, onBack }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [program.id]);
   const days = program.days || [];
+  const session = sessionId && (plans || []).find((x) => x.id === sessionId);
+  if (session) return <PracticeDetail key={session.id} practice={session} drills={drills} canEdit={false} onBack={() => setSessionId(null)} />;
   return (
     <div className="px-5 pb-4 space-y-4">
       <button onClick={onBack} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Back</button>
@@ -1030,10 +1060,9 @@ const SharedProgramPreview = ({ program, loadPlans, onCopy, onBack }) => {
                   <span className="flex-shrink-0 w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center text-white" style={{ backgroundColor: COLORS.primary }}>{i + 1}</span>
                   <span className="flex-1 min-w-0 text-sm font-semibold text-slate-900 truncate">{day.label || `Day ${i + 1}`}</span>
                 </div>
-                <div className="mt-2 pl-[34px]">
-                  <div className="text-[11px] text-slate-600 flex items-center gap-1.5"><Layers className="w-3 h-3" style={{ color: COLORS.accent }} /> {p ? p.name || "Practice" : plans === null && day.practiceId ? "Loading…" : "Rest / unassigned"}</div>
-                  {p && (p.blocks || []).length > 0 && <ul className="mt-1 space-y-0.5">{p.blocks.map((b, j) => <li key={j} className="text-[11px] text-slate-500">{j + 1}. {b.name}{b.dur ? ` · ${b.dur}` : ""}</li>)}</ul>}
-                  {day.note && <div className="text-[11px] text-slate-500 mt-1">{day.note}</div>}
+                <div className="mt-2 pl-[34px] space-y-1.5">
+                  <DaySession p={p} missing={Boolean(day.practiceId) && plans !== null} loading={plans === null && Boolean(day.practiceId)} onOpen={() => setSessionId(p.id)} />
+                  {day.note && <div className="text-[11px] text-slate-500">{day.note}</div>}
                 </div>
               </li>
             );
@@ -1044,7 +1073,7 @@ const SharedProgramPreview = ({ program, loadPlans, onCopy, onBack }) => {
   );
 };
 
-export const ProgramsView = ({ programs, otherTeams = [], loadPlans, practices, canEdit, add, update, del, onAssign, onCopy, user, startCreating = false }) => {
+export const ProgramsView = ({ programs, otherTeams = [], loadPlans, practices, drills = [], updatePractice, deletePractice, canEdit, add, update, del, onAssign, onCopy, user, startCreating = false }) => {
   const [openId, setOpenId] = useState(null);
   const [creating, setCreating] = useState(startCreating);
   const [newName, setNewName] = useState("");
@@ -1055,9 +1084,9 @@ export const ProgramsView = ({ programs, otherTeams = [], loadPlans, practices, 
   const sharedPrograms = [...programs.filter((p) => p.shared), ...foreign];
   const [previewId, setPreviewId] = useState(null);
   const preview = foreign.find((p) => p.id === previewId);
-  if (preview) return <SharedProgramPreview key={preview.id} program={preview} loadPlans={loadPlans} onCopy={() => onCopy?.(preview)} onBack={() => setPreviewId(null)} />;
+  if (preview) return <SharedProgramPreview key={preview.id} program={preview} loadPlans={loadPlans} drills={drills} onCopy={() => onCopy?.(preview)} onBack={() => setPreviewId(null)} />;
   const myPrograms = programs.filter((p) => !p.shared);
-  if (open) return <ProgramDetail key={open.id} program={open} practices={practices} canEdit={canEdit} onSave={(d) => update(open.id, d)} onDelete={async () => { await del(open.id); setOpenId(null); }} onBack={() => setOpenId(null)} onAssign={onAssign} user={user} />;
+  if (open) return <ProgramDetail key={open.id} program={open} practices={practices} drills={drills} updatePractice={updatePractice} deletePractice={deletePractice} canEdit={canEdit} onSave={(d) => update(open.id, d)} onDelete={async () => { await del(open.id); setOpenId(null); }} onBack={() => setOpenId(null)} onAssign={onAssign} user={user} />;
   const create = async () => {
     if (!newName.trim()) return;
     try { const ref = await add(newName); setNewName(""); setCreating(false); if (ref?.id) setOpenId(ref.id); }
@@ -1305,7 +1334,7 @@ export const PracticePage = ({ user, drills, addDrill, updateDrill, deleteDrill,
       {nav.section === "drills" && <DrillsPage user={user} drills={drills} addDrill={addDrill} updateDrill={updateDrill} deleteDrill={deleteDrill} startCreating={nav.mode === "create"} />}
       {nav.section === "practices" && nav.mode === "create" && <NewPracticeChooser practices={practices} onCreate={createPracticeFrom} />}
       {nav.section === "practices" && nav.mode === "library" && <PracticesView practices={practices} drills={drills} canEdit={isAdmin} add={addPractice} update={updatePractice} del={deletePractice} initialOpenId={nav.openId} />}
-      {nav.section === "programs" && <ProgramsView user={user} programs={programs} otherTeams={sharedPrograms} loadPlans={loadPlans} practices={practices} canEdit={isAdmin} add={addProgram} update={updateProgram} del={deleteProgram} onAssign={openAssign} onCopy={copyProgram} startCreating={nav.mode === "create"} />}
+      {nav.section === "programs" && <ProgramsView user={user} programs={programs} otherTeams={sharedPrograms} loadPlans={loadPlans} practices={practices} drills={drills} updatePractice={updatePractice} deletePractice={deletePractice} canEdit={isAdmin} add={addProgram} update={updateProgram} del={deleteProgram} onAssign={openAssign} onCopy={copyProgram} startCreating={nav.mode === "create"} />}
       {assignTarget && <AssignProgramModal program={assignTarget} practices={practices} importEvents={importEvents} onClose={() => setAssignTarget(null)} />}
     </div>
   );

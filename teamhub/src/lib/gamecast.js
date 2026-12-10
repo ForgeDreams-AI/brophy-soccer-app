@@ -50,6 +50,16 @@ export function buildPublicGame(game, events = [], person = () => ({}), now = Da
   }
   const carrier = owner.side === "us" && owner.uid ? who(owner.uid) : null;
 
+  // Box score for the season leaders: names + numbers only, no account ids.
+  const tally = {};
+  const bump = (uid, k) => { if (!uid || uid === "__none__") return; const w = who(uid); const key = `${w.num}|${w.name}`; tally[key] = tally[key] || { n: w.name, j: w.num, g: 0, a: 0, sh: 0, sv: 0 }; tally[key][k] += 1; };
+  for (const e of ev) {
+    if (e.type === "goal" && e.how !== "own") { bump(e.uid, "g"); bump(e.uid, "sh"); }
+    else if (e.type === "shot_on" || e.type === "shot_off") bump(e.uid, "sh");
+    else if (e.type === "assist") bump(e.uid, "a");
+    else if (e.type === "save") bump(e.uid, "sv");
+  }
+
   return {
     v: 1,
     teamId: game.teamId || "",
@@ -67,13 +77,64 @@ export function buildPublicGame(game, events = [], person = () => ({}), now = Da
     ball: { side: owner.side || "", slot: ballSlot, name: carrier?.name || "", num: carrier?.num || "" },
     shots: ev.filter((e) => ["goal", "shot_on", "shot_off"].includes(e.type) && e.x != null && e.y != null).map((e) => ({ x: e.x, y: e.y, t: e.type })),
     feed: feed.slice(-FEED_MAX),
+    box: Object.values(tally),
     updatedAt: now,
   };
 }
 
 // One line of a game for the season page (publicTeams/{seasonId}.games[shareId]).
 export function publicGameSummary(pub) {
-  return { opponent: pub.opponent, date: pub.date, homeAway: pub.homeAway, status: pub.status, us: pub.score?.us || 0, them: pub.score?.them || 0, ...(pub.pens ? { pens: pub.pens } : {}) };
+  return { opponent: pub.opponent, date: pub.date, homeAway: pub.homeAway, status: pub.status, us: pub.score?.us || 0, them: pub.score?.them || 0, ...(pub.pens ? { pens: pub.pens } : {}), ...(pub.box ? { box: pub.box } : {}) };
+}
+
+// Box score from an older public game that has only the play-by-play.
+export function boxFromFeed(feed = []) {
+  const t = {};
+  const bump = (p, k) => { if (!p?.name) return; const key = `${p.num || ""}|${p.name}`; t[key] = t[key] || { n: p.name, j: p.num || "", g: 0, a: 0, sh: 0, sv: 0 }; t[key][k] += 1; };
+  for (const r of feed) {
+    if (r.t === "goal" && r.how !== "own") { bump(r.p, "g"); bump(r.p, "sh"); if (r.a) bump(r.a, "a"); }
+    else if (r.t === "shot_on" || r.t === "shot_off") bump(r.p, "sh");
+    else if (r.t === "save") bump(r.p, "sv");
+  }
+  return Object.values(t);
+}
+
+// Season leaders from each game's box score: five categories, top `top`.
+// Points = 2 per goal + 1 per assist (the usual high school count).
+export const LEADER_CATS = [
+  { k: "g", label: "Goals" }, { k: "a", label: "Assists" }, { k: "pts", label: "Points", hint: "2 per goal, 1 per assist" },
+  { k: "sh", label: "Shots" }, { k: "sv", label: "Saves" },
+];
+export function seasonLeaders(boxes = [], top = 5) {
+  const all = {};
+  for (const box of boxes) for (const r of box || []) {
+    const key = `${r.j || ""}|${r.n}`;
+    const a = all[key] = all[key] || { name: r.n, num: r.j || "", g: 0, a: 0, sh: 0, sv: 0, gp: 0 };
+    a.g += r.g || 0; a.a += r.a || 0; a.sh += r.sh || 0; a.sv += r.sv || 0;
+  }
+  const rows = Object.values(all).map((r) => ({ ...r, pts: r.g * 2 + r.a }));
+  return Object.fromEntries(LEADER_CATS.map(({ k }) => [k, rows.filter((r) => r[k] > 0).sort((x, y) => y[k] - x[k] || x.name.localeCompare(y.name)).slice(0, top)]));
+}
+
+// Win / draw / loss for a season-page line (a shootout decides a level game).
+export function summaryResult(g) {
+  if (g.status === "live") return "LIVE";
+  const pk = g.pens && g.us === g.them ? g.pens.us - g.pens.them : 0;
+  return g.us > g.them || pk > 0 ? "W" : g.us < g.them || pk < 0 ? "L" : "D";
+}
+export function seasonRecord(list = []) {
+  const r = { w: 0, d: 0, l: 0, gf: 0, ga: 0 };
+  for (const g of list) {
+    if (g.status === "live") continue;
+    r[summaryResult(g).toLowerCase()] += 1; r.gf += g.us || 0; r.ga += g.them || 0;
+  }
+  return r;
+}
+// Upcoming games from the team schedule: from today on, minus any day that
+// already has a result. schedule = [{ date, start, title, location }].
+export function upcomingGames(schedule = [], list = [], today = "") {
+  const played = new Set(list.map((g) => g.date));
+  return schedule.filter((e) => e.date >= today && !played.has(e.date)).sort((a, b) => (a.date + (a.start || "")).localeCompare(b.date + (b.start || "")));
 }
 // Which game the season link shows: the live one (newest), else none.
 // games = { shareId: summary }. Returns { liveId, list (newest first) }.

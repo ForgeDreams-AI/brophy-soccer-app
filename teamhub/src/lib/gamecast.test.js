@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPublicGame, feedText, newShareId } from "./gamecast.js";
+import { buildPublicGame, feedText, newShareId, boxFromFeed, seasonLeaders, seasonRecord, upcomingGames, summaryResult } from "./gamecast.js";
 
 const people = { a: { name: "Conor Byers", num: "11" }, b: { name: "Will Osborne", num: "7" }, s: { name: "Jonah Geist", num: "31" } };
 const game = {
@@ -62,5 +62,39 @@ describe("season page helpers", () => {
     expect(recapGoals([{ t: "goal", min: 12, p: { name: "Sam Lee", num: "9" }, a: { name: "Al Diaz" } }, { t: "opp_goal", min: 40 }, { t: "foul", min: 41 }], "Xavier"))
       .toEqual([{ min: 12, us: true, name: "Sam Lee", num: "9", assist: "Al Diaz" }, { min: 40, us: false, name: "Xavier", num: "", assist: "" }]);
     expect(publicGameSummary({ opponent: "X", date: "d", homeAway: "home", status: "live", score: { us: 1, them: 0 } })).toEqual({ opponent: "X", date: "d", homeAway: "home", status: "live", us: 1, them: 0 });
+  });
+});
+
+describe("season page: leaders, record, schedule", () => {
+  it("box score from the full game, names and numbers only", () => {
+    const pub = buildPublicGame({ teamId: "varsity", status: "final" }, [
+      { type: "goal", uid: "u1", ms: 1000 }, { type: "assist", uid: "u2", ms: 1001 },
+      { type: "shot_on", uid: "u1", ms: 2000 }, { type: "save", uid: "k", ms: 3000 },
+      { type: "goal", how: "own", ms: 4000 },
+    ], (u) => ({ u1: { name: "Ann A", num: "9" }, u2: { name: "Bo B", num: "7" }, k: { name: "Kip K", num: "1" } })[u], 0);
+    const by = Object.fromEntries(pub.box.map((r) => [r.n, r]));
+    expect(by["Ann A"]).toMatchObject({ j: "9", g: 1, sh: 2, a: 0 });
+    expect(by["Bo B"].a).toBe(1);
+    expect(by["Kip K"].sv).toBe(1);
+    expect(JSON.stringify(pub.box)).not.toContain("u1");
+  });
+  it("leaders add up across games; points are 2 per goal + 1 per assist", () => {
+    const l = seasonLeaders([[{ n: "Ann", j: "9", g: 2, a: 0, sh: 4, sv: 0 }], [{ n: "Ann", j: "9", g: 1, a: 1, sh: 2, sv: 0 }, { n: "Bo", j: "7", g: 0, a: 3, sh: 1, sv: 0 }]]);
+    expect(l.g[0]).toMatchObject({ name: "Ann", g: 3 });
+    expect(l.a[0]).toMatchObject({ name: "Bo", a: 3 });
+    expect(l.pts.map((r) => [r.name, r.pts])).toEqual([["Ann", 7], ["Bo", 3]]);
+    expect(l.sv).toEqual([]);
+  });
+  it("older games: box from the play-by-play", () => {
+    const b = boxFromFeed([{ t: "goal", p: { name: "Ann", num: "9" }, a: { name: "Bo", num: "7" } }, { t: "save", p: { name: "Kip", num: "1" } }]);
+    expect(b.find((r) => r.n === "Ann").g).toBe(1);
+    expect(b.find((r) => r.n === "Bo").a).toBe(1);
+  });
+  it("record counts a shootout win; upcoming skips days already played", () => {
+    const list = [{ status: "final", us: 2, them: 0 }, { status: "final", us: 1, them: 1, pens: { us: 4, them: 3 } }, { status: "final", us: 0, them: 1 }, { status: "live", us: 0, them: 0 }];
+    expect(summaryResult(list[1])).toBe("W");
+    expect(seasonRecord(list)).toEqual({ w: 2, d: 0, l: 1, gf: 3, ga: 2 });
+    const sched = [{ date: "2026-12-01", title: "old" }, { date: "2026-12-12", title: "played", start: "15:00" }, { date: "2026-12-20", title: "next", start: "18:00" }, { date: "2026-12-15", title: "sooner" }];
+    expect(upcomingGames(sched, [{ date: "2026-12-12" }], "2026-12-10").map((e) => e.title)).toEqual(["sooner", "next"]);
   });
 });

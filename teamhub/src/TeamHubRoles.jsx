@@ -17,6 +17,7 @@ import { useAppUpdate } from "./hooks/useAppUpdate";
 import { useFirestoreResync, useFirestoreStale } from "./hooks/useFirestoreResync";
 import { UpdateBanner } from "./components/UpdateUI";
 import { LatestGameCard } from "./components/GameStats";
+import { useSeasonCast } from "./components/game/Gamecast";
 import { isLockedOutRole } from "./lib/teamRoles";
 import { MessagesPage } from "./app/chat";
 import { SIGN_CONSENT_VERSION, sha256Hex } from "./app/documents";
@@ -336,6 +337,28 @@ export default function TeamHubRolesApp() {
 
   const eventsRaw = useAudienceCollection(noData ? null : ("events"), user, null, activeTeamId);
   const groupsList = useCollection(noData ? null : ("groups"), where("teamId", "==", activeTeamId), orderBy("name"));
+  // Public season page (gamecast link): keep its schedule in step with the
+  // team calendar. Only team-wide "Game" events, and only what a fan needs:
+  // date, time, title and place. Written by a coach's phone when it changes.
+  const castSeasonId = useSeasonCast(isCoach && !noData ? activeTeamId : "");
+  const publishedSchedule = useRef("");
+  useEffect(() => {
+    if (!castSeasonId || isLoading(eventsRaw)) return;
+    const from = teamDateKey(new Date(Date.now() - 200 * 86400000));
+    const schedule = eventsRaw
+      .filter((e) => e.type === "Game" && !e.isPrivate && !(e.visibleTo?.groupIds?.length || e.visibleTo?.uids?.length) && (e.date || "") >= from)
+      .map((e) => ({ date: e.date, start: e.start || "", title: (e.title || "Game").slice(0, 80), location: (e.location || "").slice(0, 120) }))
+      .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
+      .slice(0, 60);
+    const key = castSeasonId + JSON.stringify(schedule);
+    if (key === publishedSchedule.current) return;
+    const t = setTimeout(() => {
+      updateDoc(doc(db, "publicTeams", castSeasonId), { schedule, updatedAt: Date.now() })
+        .then(() => { publishedSchedule.current = key; })
+        .catch((e) => console.warn("season schedule not published", e?.code || e));
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [castSeasonId, eventsRaw]);
   // Admin-only view of signed-in players for the Groups picker. Defer the
   // listener until the user is known + actually an admin (rules deny otherwise).
   // Roster for the active team only (a coach picks players from their own
