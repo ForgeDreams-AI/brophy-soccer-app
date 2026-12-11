@@ -24,6 +24,9 @@ export const TEAM_ACTIONS = [
   { id: "opp_shot", label: "Opponent shot" },
   { id: "corner", label: "Our corner" },
   { id: "opp_corner", label: "Their corner" },
+  { id: "opp_foul", label: "Their foul" },
+  { id: "opp_yellow", label: "Their yellow card" },
+  { id: "opp_red", label: "Their red card" },
 ];
 export const ACTION_LABEL = Object.fromEntries([...PLAYER_ACTIONS, ...TEAM_ACTIONS, { id: "sub", label: "Substitution" }, { id: "pass", label: "Pass" }, { id: "move", label: "Position change" }, { id: "shape", label: "Positions fixed" }].map((a) => [a.id, a.label]));
 
@@ -222,7 +225,7 @@ export function playerLines(game, events, now = Date.now()) {
 export function teamTotals(game, events, now = Date.now()) {
   // A save IS an opponent shot on target, so opponent shots = their goals +
   // our saves + "Opponent shot" taps (missed / blocked ones).
-  const t = { goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, oppShotsOn: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, passes: 0, turnovers: 0 };
+  const t = { goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, oppShotsOn: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, oppFouls: 0, oppYellow: 0, oppRed: 0, passes: 0, turnovers: 0 };
   for (const e of events) {
     if (e.type === "goal") { t.goals += 1; if (!isOwnGoal(e)) { t.shots += 1; t.shotsOn += 1; } }
     else if (e.type === "shot_on") { t.shots += 1; t.shotsOn += 1; }
@@ -235,6 +238,9 @@ export function teamTotals(game, events, now = Date.now()) {
     else if (e.type === "foul") t.fouls += 1;
     else if (e.type === "yellow") t.yellow += 1;
     else if (e.type === "red") t.red += 1;
+    else if (e.type === "opp_foul") t.oppFouls += 1;
+    else if (e.type === "opp_yellow") t.oppYellow += 1;
+    else if (e.type === "opp_red") t.oppRed += 1;
     else if (e.type === "pass") t.passes += 1;
     else if (e.type === "lost") t.turnovers += 1;
   }

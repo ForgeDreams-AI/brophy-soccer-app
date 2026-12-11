@@ -7,7 +7,7 @@ import { score, teamTotals, clockMs, minuteOf, ballOwner, possessionTotals, shoo
 import { slotTimeline } from "./formations.js";
 
 // What appears in the play-by-play (passes / won / lost are left out).
-const FEED_TYPES = new Set(["goal", "shot_on", "shot_off", "save", "corner", "opp_corner", "opp_goal", "opp_shot", "yellow", "red", "sub", "foul"]);
+const FEED_TYPES = new Set(["goal", "shot_on", "shot_off", "save", "corner", "opp_corner", "opp_goal", "opp_shot", "yellow", "red", "sub", "foul", "opp_foul", "opp_yellow", "opp_red"]);
 const FEED_MAX = 150;
 
 // person(uid) → { name, num }. Returns a plain JSON-safe object.
@@ -71,7 +71,7 @@ export function buildPublicGame(game, events = [], person = () => ({}), now = Da
     ms: Math.round(ms),
     score: sc,
     ...(shootoutScore(game) ? { pens: { us: shootoutScore(game).us, them: shootoutScore(game).them } } : {}),
-    stats: { possession: poss.usPct, shots: t.shots, shotsOn: t.shotsOn, oppShots: t.oppShots, oppShotsOn: t.oppShotsOn, corners: t.corners, oppCorners: t.oppCorners, fouls: t.fouls, yellow: t.yellow, red: t.red },
+    stats: { possession: poss.usPct, shots: t.shots, shotsOn: t.shotsOn, oppShots: t.oppShots, oppShotsOn: t.oppShotsOn, corners: t.corners, oppCorners: t.oppCorners, fouls: t.fouls, yellow: t.yellow, red: t.red, oppFouls: t.oppFouls, oppYellow: t.oppYellow, oppRed: t.oppRed },
     formation: hasSlots ? game.formation || "" : "",
     slots,
     ball: { side: owner.side || "", slot: ballSlot, name: carrier?.name || "", num: carrier?.num || "" },
@@ -171,6 +171,9 @@ export function feedText(r, opponent = "Opponent") {
     case "yellow": return `Yellow card — ${nm(r.p)}`;
     case "red": return `Red card — ${nm(r.p)}`;
     case "foul": return `Foul — ${nm(r.p)}`;
+    case "opp_foul": return `Foul by ${opponent}`;
+    case "opp_yellow": return `Yellow card — ${opponent}`;
+    case "opp_red": return `Red card — ${opponent}`;
     case "sub": return `Sub: ${nm(r.on)} on${r.off ? ` for ${nm(r.off)}` : ""}`;
     default: return "";
   }

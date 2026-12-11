@@ -359,12 +359,12 @@ export function teamSeason(games, eventsByGame, keeperIds = []) {
 // Season totals for the team, us next to the opponent where we record both.
 export function seasonTotals(games, eventsByGame) {
   const fin = finals(games);
-  const t = { games: fin.length, goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, oppShotsOn: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, passes: 0, turnovers: 0, won: 0, assists: 0, saves: 0 };
+  const t = { games: fin.length, goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, oppShotsOn: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, oppFouls: 0, oppYellow: 0, oppRed: 0, passes: 0, turnovers: 0, won: 0, assists: 0, saves: 0 };
   const poss = [];
   for (const g of fin) {
     const ev = eventsByGame[g.id] || [];
     const x = teamTotals(g, ev);
-    for (const k of ["goals", "oppGoals", "shots", "shotsOn", "oppShots", "oppShotsOn", "corners", "oppCorners", "fouls", "yellow", "red", "passes", "turnovers"]) t[k] += x[k] || 0;
+    for (const k of ["goals", "oppGoals", "shots", "shotsOn", "oppShots", "oppShotsOn", "corners", "oppCorners", "fouls", "yellow", "red", "oppFouls", "oppYellow", "oppRed", "passes", "turnovers"]) t[k] += x[k] || 0;
     for (const e of ev) { if (e.type === "won") t.won += 1; else if (e.type === "assist") t.assists += 1; else if (e.type === "save") t.saves += 1; }
     if (x.possession != null) poss.push(x.possession);
   }

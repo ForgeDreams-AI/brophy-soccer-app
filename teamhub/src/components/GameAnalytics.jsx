@@ -280,7 +280,7 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
               <Row label="Assists" value={tot.assists} />
               <Row label="Won the ball / lost it" value={`${tot.won} / ${tot.turnovers}`} />
               <Row label="Saves" value={tot.saves} sub={tot.savePct != null ? `${tot.savePct}% of their shots on target saved` : ""} />
-              <Row label="Fouls · cards" value={`${tot.fouls} · ${tot.yellow}Y ${tot.red}R`} />
+              <Row label="Fouls · cards" value={`${tot.fouls} · ${tot.yellow}Y ${tot.red}R`} sub={`Opponents: ${tot.oppFouls || 0} fouls · ${tot.oppYellow || 0}Y ${tot.oppRed || 0}R`} />
             </div>
           </Card>
         )}

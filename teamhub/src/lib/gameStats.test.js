@@ -287,3 +287,11 @@ describe("shootout decides a level game", () => {
     expect(rec([won, lost, { id: "c", status: "final" }], {})).toEqual({ w: 1, d: 1, l: 1 });
   });
 });
+
+describe("opponent fouls and cards", () => {
+  it("count on their side only", async () => {
+    const { teamTotals: tot } = await import("./gameStats");
+    const t = tot({}, [{ type: "opp_foul" }, { type: "opp_foul" }, { type: "opp_yellow" }, { type: "opp_red" }, { type: "foul", uid: "u" }]);
+    expect(t).toMatchObject({ fouls: 1, yellow: 0, red: 0, oppFouls: 2, oppYellow: 1, oppRed: 1 });
+  });
+});

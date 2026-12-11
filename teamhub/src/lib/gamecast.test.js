@@ -98,3 +98,11 @@ describe("season page: leaders, record, schedule", () => {
     expect(upcomingGames(sched, [{ date: "2026-12-12" }], "2026-12-10").map((e) => e.title)).toEqual(["sooner", "next"]);
   });
 });
+
+describe("opponent fouls and cards on the gamecast", () => {
+  it("appear in the stats and the play-by-play", () => {
+    const pub = buildPublicGame({ opponent: "Jesuit" }, [{ id: "a", type: "opp_foul", ms: 60000 }, { id: "b", type: "opp_yellow", ms: 61000 }], () => ({}), 0);
+    expect(pub.stats).toMatchObject({ oppFouls: 1, oppYellow: 1, oppRed: 0 });
+    expect(pub.feed.map((r) => feedText(r, "Jesuit"))).toEqual(["Foul by Jesuit", "Yellow card — Jesuit"]);
+  });
+});

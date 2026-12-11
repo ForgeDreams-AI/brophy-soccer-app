@@ -697,6 +697,11 @@ function LiveTracker({ game, events, players, playerById, gkIds = [], user, onCl
             <button onClick={() => { setMoreOpen(false); setPickFor("stat"); }} className="col-span-2 h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Stat for any player (foul, card, save…)</button>
             <button onClick={() => { add("corner"); setMoreOpen(false); }} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Our corner</button>
             <button onClick={() => { add("opp_corner"); setMoreOpen(false); }} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Their corner</button>
+            <div className="col-span-2 grid grid-cols-3 gap-2">
+              <button onClick={() => { add("opp_foul"); setMoreOpen(false); toast(`${game.opponent || "Opponent"} foul`, "success"); }} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">Their foul</button>
+              <button onClick={() => { add("opp_yellow"); setMoreOpen(false); toast(`${game.opponent || "Opponent"} yellow card`, "success"); }} className="h-12 rounded-2xl text-sm font-bold bg-yellow-100 text-yellow-900 border border-yellow-300">Their 🟨</button>
+              <button onClick={() => { add("opp_red"); setMoreOpen(false); toast(`${game.opponent || "Opponent"} red card`, "success"); }} className="h-12 rounded-2xl text-sm font-bold bg-red-100 text-red-800 border border-red-300">Their 🟥</button>
+            </div>
             <button onClick={() => { oppShot(); setMoreOpen(false); }} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700 leading-tight">Opponent shot<span className="block text-[10px] font-semibold text-slate-500">missed or blocked (a Save counts itself)</span></button>
             <button onClick={() => { setMoreOpen(false); oppGoal(); }} className="h-12 rounded-2xl bg-slate-800 text-sm font-bold text-white">Opponent goal</button>
             <button onClick={ownGoalForUs} className="h-12 rounded-2xl bg-slate-100 text-sm font-bold text-slate-700 leading-tight">Own goal by them<span className="block text-[10px] font-semibold text-slate-500">counts for Brophy</span></button>
@@ -911,7 +916,7 @@ function GameReportSheet({ game, events, playerById, highlightUid, isCoach = fal
               <h4 className="text-xs font-black tracking-wider text-slate-500 mb-1">TEAM</h4>
               <table className="w-full text-sm tabular-nums">
                 <tbody>
-                  {[["Possession", t.possession == null ? "–" : `${t.possession}%`, t.possession == null ? "–" : `${100 - t.possession}%`], ["Shots", t.shots, t.oppShots], ["On target", t.shotsOn, t.oppShotsOn], ["Corners", t.corners, t.oppCorners], ["Fouls", t.fouls, ""], ["Cards", `${t.yellow}Y ${t.red}R`, ""]].map(([k, a, b]) => (
+                  {[["Possession", t.possession == null ? "–" : `${t.possession}%`, t.possession == null ? "–" : `${100 - t.possession}%`], ["Shots", t.shots, t.oppShots], ["On target", t.shotsOn, t.oppShotsOn], ["Corners", t.corners, t.oppCorners], ["Fouls", t.fouls, t.oppFouls], ["Cards", `${t.yellow}Y ${t.red}R`, `${t.oppYellow}Y ${t.oppRed}R`]].map(([k, a, b]) => (
                     <tr key={k} className="border-b border-slate-100"><td className="py-1 text-slate-600">{k}</td><td className="py-1 text-right font-bold">{a}</td><td className="py-1 text-right text-slate-500 w-14">{b}</td></tr>
                   ))}
                 </tbody>

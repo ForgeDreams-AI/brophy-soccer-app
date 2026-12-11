@@ -28,7 +28,7 @@ const shareIdFromUrl = () => (seasonIdFromUrl() ? "" : (window.location.pathname
 const fmt = (ms) => { const s = Math.floor(Math.max(0, ms) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const lastName = (n = "") => { const p = String(n).trim().split(/\s+/); return p.length > 1 ? p.slice(1).join(" ") : p[0] || ""; };
 
-const FEED_ICON = { goal: "⚽", opp_goal: "⚽", shot_on: "🎯", shot_off: "↗", opp_shot: "↘", save: "🧤", corner: "⛳", opp_corner: "⛳", yellow: "🟨", red: "🟥", foul: "✋", sub: "🔁" };
+const FEED_ICON = { goal: "⚽", opp_goal: "⚽", shot_on: "🎯", shot_off: "↗", opp_shot: "↘", save: "🧤", corner: "⛳", opp_corner: "⛳", yellow: "🟨", red: "🟥", foul: "✋", opp_foul: "✋", opp_yellow: "🟨", opp_red: "🟥", sub: "🔁" };
 
 function useGame(shareId, coll = "publicGames") {
   const [state, setState] = useState({ loading: Boolean(shareId), game: null });
@@ -110,7 +110,7 @@ const StatRow = ({ label, us, them, pct }) => {
   return (
     <div className="py-1.5">
       <div className="flex justify-between text-sm font-black tabular-nums"><span>{us ?? "–"}{pct && us != null ? "%" : ""}</span><span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</span><span>{them ?? "–"}{pct && them != null ? "%" : ""}</span></div>
-      {us != null && them != null && <div className="flex h-1.5 rounded-full overflow-hidden bg-slate-700 mt-1"><div style={{ width: `${w}%`, backgroundColor: RED }} /><div className="flex-1 bg-slate-300" /></div>}
+      {typeof us === "number" && typeof them === "number" && <div className="flex h-1.5 rounded-full overflow-hidden bg-slate-700 mt-1"><div style={{ width: `${w}%`, backgroundColor: RED }} /><div className="flex-1 bg-slate-300" /></div>}
     </div>
   );
 };
@@ -444,7 +444,8 @@ function Gamecast({ shareId = shareIdFromUrl(), onBack = null, backLabel = "Back
           <StatRow label="Shots" us={s.shots} them={s.oppShots} />
           <StatRow label="On target" us={s.shotsOn} them={s.oppShotsOn ?? null} />
           <StatRow label="Corners" us={s.corners} them={s.oppCorners} />
-          {(s.fouls > 0 || s.yellow > 0 || s.red > 0) && <p className="text-[11px] text-slate-400 mt-1">Brophy: {s.fouls} fouls · {s.yellow} 🟨 · {s.red} 🟥</p>}
+          <StatRow label="Fouls" us={s.fouls} them={s.oppFouls ?? null} />
+          {(s.yellow > 0 || s.red > 0 || s.oppYellow > 0 || s.oppRed > 0) && <StatRow label="Cards" us={`${s.yellow || 0}🟨 ${s.red || 0}🟥`} them={s.oppYellow == null ? null : `${s.oppYellow}🟨 ${s.oppRed}🟥`} />}
         </div>
 
         <div className="bg-slate-800 rounded-2xl p-4">

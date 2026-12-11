@@ -174,7 +174,11 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
   add("Subs", subLines);
 
   // Discipline — team totals only.
-  if (t.fouls || t.yellow || t.red) add("Discipline", [`${join([t.fouls && plural(t.fouls, "foul"), t.yellow && plural(t.yellow, "yellow card"), t.red && plural(t.red, "red card")])}.`]);
+  const disc = (f, y, r) => join([f && plural(f, "foul"), y && plural(y, "yellow card"), r && plural(r, "red card")]);
+  add("Discipline", [
+    (t.fouls || t.yellow || t.red) && `Brophy: ${disc(t.fouls, t.yellow, t.red)}.`,
+    (t.oppFouls || t.oppYellow || t.oppRed) && `${opp}: ${disc(t.oppFouls, t.oppYellow, t.oppRed)}.`,
+  ]);
 
   // Compared with the season: this game vs the average of the other finished games.
   const others = (context.others || []).filter((o) => o.game?.status === "final" && o.game.id !== game.id);

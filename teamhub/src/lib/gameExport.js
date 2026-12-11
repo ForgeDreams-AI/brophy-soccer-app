@@ -33,7 +33,8 @@ export function gameCsv(game, events, playerById) {
   const rows = [
     ["Game", gameTitle(game)], ["Date", game.date || ""], ["Result", `${resultLetter(s, game)} ${s.us}-${s.them}${pensText(game) ? ` (${pensText(game)})` : ""}`],
     ["Possession %", t.possession ?? ""], ["Shots", t.shots], ["Shots on target", t.shotsOn], ["Opponent shots", t.oppShots],
-    ["Passes", t.passes], ["Turnovers", t.turnovers], ["Corners", t.corners], ["Opponent corners", t.oppCorners], [],
+    ["Passes", t.passes], ["Turnovers", t.turnovers], ["Corners", t.corners], ["Opponent corners", t.oppCorners],
+    ["Fouls", t.fouls], ["Opponent fouls", t.oppFouls], ["Cards", `${t.yellow}Y ${t.red}R`], ["Opponent cards", `${t.oppYellow}Y ${t.oppRed}R`], [],
     ["Player", ...STAT_COLUMNS.map(([, label]) => label)],
     ...sortRows(lines, playerById).map(([uid, l]) => [nameOf(playerById, uid), ...STAT_COLUMNS.map(([k]) => l[k])]),
     [], ["Minute", "Event", "Player"],
@@ -58,7 +59,7 @@ export function seasonCsv(games, eventsByGame, playerById) {
     ["Goals", t.goals, t.oppGoals], ["Shots", t.shots, t.oppShots], ["Shots on target", t.shotsOn, t.oppShotsOn],
     ["Possession % (average)", t.possession ?? "", t.possession == null ? "" : 100 - t.possession], ["Corners", t.corners, t.oppCorners],
     ["Passes", t.passes], ["Balls lost", t.turnovers], ["Balls won", t.won], ["Assists", t.assists], ["Saves", t.saves],
-    ["Fouls", t.fouls], ["Yellow cards", t.yellow], ["Red cards", t.red], [],
+    ["Fouls", t.fouls, t.oppFouls], ["Yellow cards", t.yellow, t.oppYellow], ["Red cards", t.red, t.oppRed], [],
     ["Player", "Games", ...STAT_COLUMNS.map(([, label]) => label)],
     ...sortRows(lines, playerById).map(([uid, l]) => [nameOf(playerById, uid), l.games, ...STAT_COLUMNS.map(([k]) => l[k])]),
     [], ["Date", "Opponent", "Home/Away", "Result", "Score", "Status"],
