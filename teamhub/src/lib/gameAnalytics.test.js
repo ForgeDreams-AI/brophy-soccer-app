@@ -142,3 +142,44 @@ describe("season totals and red cards", () => {
     expect(ofn(["a", "b"], ev)).toEqual(["b"]);
   });
 });
+
+import { statSections } from "./gameAnalytics";
+describe("FotMob-style stat sections", () => {
+  const game = { possession: { holder: null, byHalf: { 1: { us: 60000, them: 40000 }, 2: { us: 30000, them: 70000 } }, usMs: 90000, themMs: 110000 } };
+  const ev = [
+    { type: "goal", uid: "a", how: "corner" }, { type: "goal", uid: "b", how: "open" },
+    { type: "shot_on", uid: "a" }, { type: "shot_off", uid: "b" }, { type: "shot_off", uid: "a" },
+    { type: "opp_goal", how: "open" }, { type: "save", uid: "gk" }, { type: "opp_shot" },
+    { type: "corner" }, { type: "corner" }, { type: "opp_corner" },
+    { type: "foul", uid: "a" }, { type: "opp_foul" }, { type: "opp_foul" },
+    { type: "yellow", uid: "b" }, { type: "opp_red" },
+    { type: "pass", uid: "a", toUid: "b" }, { type: "pass", uid: "b", toUid: "a" },
+    { type: "lost", uid: "a" }, { type: "key_pass", uid: "a" }, { type: "assist", uid: "b" }, { type: "won", uid: "b" },
+  ];
+  const secs = statSections(game, ev);
+  const row = (title, label) => secs.find((s) => s.title === title).rows.find((r) => r.label === label);
+  it("top stats carry both sides", () => {
+    expect(row("Top stats", "Ball possession")).toMatchObject({ us: 45, them: 55, pct: true });
+    expect(row("Top stats", "Total shots")).toMatchObject({ us: 5, them: 3 });
+    expect(row("Top stats", "Red cards")).toMatchObject({ us: 0, them: 1, lowerBetter: true });
+  });
+  it("shots section derives off target and accuracy, saves have no opponent side", () => {
+    expect(row("Shots", "Shots off target")).toMatchObject({ us: 2, them: 1 });
+    expect(row("Shots", "Shot accuracy")).toMatchObject({ us: 60, them: 67, pct: true });
+    expect(row("Shots", "Saves")).toMatchObject({ us: 1, them: null });
+  });
+  it("goals by type only lists types that happened", () => {
+    const labels = secs.find((s) => s.title === "Goals by type").rows.map((r) => r.label);
+    expect(labels).toEqual(["Open play", "From a corner"]);
+  });
+  it("passes section is Brophy only and drops empty rows", () => {
+    expect(row("Passes and ball", "Pass completion")).toMatchObject({ us: 67, them: null });
+    const empty = statSections({}, [{ type: "goal", uid: "a" }]);
+    expect(empty.find((s) => s.title === "Passes and ball")).toBeUndefined();
+    expect(empty.find((s) => s.title === "Possession by half")).toBeUndefined();
+  });
+  it("possession by half splits each half", () => {
+    expect(row("Possession by half", "1st half")).toMatchObject({ us: 60, them: 40 });
+    expect(row("Possession by half", "2nd half")).toMatchObject({ us: 30, them: 70 });
+  });
+});

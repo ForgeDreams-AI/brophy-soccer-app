@@ -1,7 +1,7 @@
 // ─── Game analytics (derived only) ─────────────────────────────────────────
 // Deeper numbers worked out from the same game + event docs the tracker
 // already records. Nothing here needs a new tap.
-import { score, onFieldSpells, clockMs, minutesPlayed, NON_PLAY, teamTotals, playerLines, plusMinus, gameResult } from "./gameStats";
+import { score, onFieldSpells, clockMs, minutesPlayed, NON_PLAY, teamTotals, playerLines, plusMinus, gameResult, goalHow } from "./gameStats";
 import { passTactics } from "./formations";
 
 const MIN = 60000;
@@ -101,6 +101,68 @@ export function passCompletion(events) {
     by.all[k] += 1; by[e.half >= 2 ? 2 : 1][k] += 1; // overtime counts with the 2nd half
   }
   return { all: pct(by.all.p, by.all.p + by.all.l), half1: pct(by[1].p, by[1].p + by[1].l), half2: pct(by[2].p, by[2].p + by[2].l), passes: by.all.p, lost: by.all.l };
+}
+
+// FotMob-style match stats sections, built only from stats the tracker
+// actually logs. Each row: { label, us, them, pct?, lowerBetter? }.
+// them = null means we do not track it for the opponent (shown as a dash,
+// no bar). Sections with no rows are dropped.
+export function statSections(game, events, now = Date.now()) {
+  const t = teamTotals(game, events, now);
+  const count = (type) => events.filter((e) => e.type === type).length;
+  const saves = count("save");
+  const keyPasses = count("key_pass");
+  const assists = count("assist");
+  const won = count("won");
+  const gh = goalHow(events);
+  const ph = possessionByHalf(game, now);
+  const pc = passCompletion(events);
+  const row = (label, us, them, extra = {}) => ({ label, us, them, ...extra });
+  const sections = [
+    { title: "Top stats", rows: [
+      ...(t.possession != null ? [row("Ball possession", t.possession, 100 - t.possession, { pct: true })] : []),
+      row("Total shots", t.shots, t.oppShots),
+      row("Shots on target", t.shotsOn, t.oppShotsOn),
+      row("Corners", t.corners, t.oppCorners),
+      row("Fouls", t.fouls, t.oppFouls, { lowerBetter: true }),
+      row("Yellow cards", t.yellow, t.oppYellow, { lowerBetter: true }),
+      row("Red cards", t.red, t.oppRed, { lowerBetter: true }),
+    ] },
+    { title: "Shots", rows: [
+      row("Goals", t.goals, t.oppGoals),
+      row("Total shots", t.shots, t.oppShots),
+      row("Shots on target", t.shotsOn, t.oppShotsOn),
+      row("Shots off target", t.shots - t.shotsOn, t.oppShots - t.oppShotsOn),
+      ...(pct(t.shotsOn, t.shots) != null || pct(t.oppShotsOn, t.oppShots) != null
+        ? [row("Shot accuracy", pct(t.shotsOn, t.shots), pct(t.oppShotsOn, t.oppShots), { pct: true })] : []),
+      row("Saves", saves, null),
+    ] },
+    { title: "Goals by type", rows: [
+      row("Open play", gh.for.open, gh.against.open),
+      row("From a corner", gh.for.corner, gh.against.corner),
+      row("From a free kick", gh.for.fk, gh.against.fk),
+      row("Penalties", gh.for.pen, gh.against.pen),
+      row("Own goals", gh.for.own, gh.against.own),
+    ].filter((r) => r.us || r.them) },
+    { title: "Passes and ball", note: "Brophy only. We do not log these for the other team.", rows: [
+      row("Passes", t.passes, null),
+      ...(pc.all != null ? [row("Pass completion", pc.all, null, { pct: true })] : []),
+      row("Key passes", keyPasses, null),
+      row("Assists", assists, null),
+      row("Won the ball", won, null),
+      row("Lost the ball", t.turnovers, null, { lowerBetter: true }),
+    ].filter((r) => r.us) },
+    { title: "Discipline", rows: [
+      row("Fouls", t.fouls, t.oppFouls, { lowerBetter: true }),
+      row("Yellow cards", t.yellow, t.oppYellow, { lowerBetter: true }),
+      row("Red cards", t.red, t.oppRed, { lowerBetter: true }),
+    ] },
+    { title: "Possession by half", rows: [
+      ...(ph["1"] != null ? [row("1st half", ph["1"], 100 - ph["1"], { pct: true })] : []),
+      ...(ph["2"] != null ? [row("2nd half", ph["2"], 100 - ph["2"], { pct: true })] : []),
+    ] },
+  ];
+  return sections.filter((s) => s.rows.length);
 }
 
 // Who passes to whom: [{ from, to, n }] most first.

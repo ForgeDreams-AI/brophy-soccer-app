@@ -25,7 +25,7 @@ import { teamDateKey } from "../lib/dates";
 import { buildGameAnalysis } from "../lib/gameAnalysis";
 import { drillsForWorkOn, practiceBlockFor } from "../lib/workOnDrills";
 import { normalizeDrillDoc } from "../lib/drillDoc";
-import { possessionByHalf } from "../lib/gameAnalytics";
+import { possessionByHalf, statSections } from "../lib/gameAnalytics";
 import { FORMATIONS, formationSlots, slotsFromLineup, assignStarters, slotTimeline, arrangementAt } from "../lib/formations";
 import { groupByPosition, notJoinedPlayers, sheetAliases, jerseyFor } from "../data/rosterPositions";
 import { newShareId } from "../lib/gamecast";
@@ -814,16 +814,60 @@ function StatsTable({ lines, playerById, season = false, highlightUid = null, pr
   );
 }
 
-const Bar = ({ label, us, them, pct = false }) => {
+// FotMob-style stat row: Brophy value left, label center, opponent right,
+// dual split bar underneath. The leading side gets the strong color
+// (Brophy red on the left, dark slate on the right). them = null means we
+// do not track it for the opponent, so it shows a dash and no right bar.
+const StatRow = ({ label, us, them, pct = false, lowerBetter = false }) => {
+  const fmt = (v) => (v == null ? "–" : pct ? `${v}%` : v);
+  const hasBar = us != null && them != null;
   const total = (us || 0) + (them || 0);
-  const w = pct ? us : total ? Math.round((us / total) * 100) : 50;
+  const share = pct ? (us || 0) : total ? Math.round(((us || 0) / total) * 100) : 50;
+  const usLead = hasBar && us !== them && (lowerBetter ? us < them : us > them);
+  const themLead = hasBar && us !== them && !usLead;
   return (
-    <div className="py-1.5">
-      <div className="flex justify-between text-sm font-bold text-slate-800 tabular-nums"><span>{pct ? `${us}%` : us}</span><span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{label}</span><span>{pct ? `${100 - us}%` : them}</span></div>
-      <div className="h-1.5 rounded-full bg-slate-200 mt-1 overflow-hidden"><div className="h-full" style={{ width: `${w}%`, backgroundColor: RED }} /></div>
+    <div className="py-2">
+      <div className="flex items-baseline tabular-nums">
+        <span className={`w-14 text-left text-[15px] ${usLead ? "font-black" : "font-bold text-slate-700"}`} style={usLead ? { color: RED } : undefined}>{fmt(us)}</span>
+        <span className="flex-1 text-center text-[13px] font-medium text-slate-600">{label}</span>
+        <span className={`w-14 text-right text-[15px] ${themLead ? "font-black text-slate-900" : "font-bold text-slate-700"}`}>{fmt(them)}</span>
+      </div>
+      {hasBar && (
+        <div className="flex items-center gap-1.5 mt-1.5" aria-hidden="true">
+          <div className="flex-1 flex justify-end">
+            <div className="h-[5px] rounded-full" style={{ width: `${Math.max(share, 2)}%`, backgroundColor: usLead ? RED : "#cbd5e1" }} />
+          </div>
+          <div className="flex-1">
+            <div className="h-[5px] rounded-full" style={{ width: `${Math.max(100 - share, 2)}%`, backgroundColor: themLead ? "#334155" : "#cbd5e1" }} />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
+
+// Match stats set up like FotMob: Top stats first, then grouped sections.
+export function MatchStats({ game, events, opponent }) {
+  const sections = statSections(game, events);
+  return (
+    <div className="space-y-4">
+      {sections.map((sec) => (
+        <div key={sec.title} className="bg-white rounded-2xl border border-slate-100 shadow-sm px-4 py-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h4 className="font-black text-[15px] text-slate-900">{sec.title}</h4>
+            {sec.title === "Top stats" && (
+              <span className="text-[11px] font-bold text-slate-400 truncate">Brophy · {opponent || "Opponent"}</span>
+            )}
+          </div>
+          {sec.note && <p className="text-[11px] text-slate-400 mt-0.5">{sec.note}</p>}
+          <div className="divide-y divide-slate-50">
+            {sec.rows.map((r) => <StatRow key={r.label} {...r} />)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // ─── Report: printable sheet (→ PDF) ───────────────────────────────────────
 // Same pipeline as practice PDFs (lib/sharePdf renders #print-sheet page by
@@ -1186,7 +1230,6 @@ function GameAnalysisCard({ game, events, playerById, userUid, userName = "", se
 
 function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, onTrack, onBack, highlightUid = null, onSendReport, people = [], userUid = "", userName = "", season = {} }) {
   const sc = score(events);
-  const t = teamTotals(game, events);
   const lines = playerLines(game, events);
   const shots = events.filter((e) => isShot(e.type) && e.x != null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -1283,12 +1326,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
         )}
         {isCoach && game.reportSentAt && <p className="col-span-2 text-[11px] text-slate-400 text-center -mt-1">Sent to team chat {new Date(game.reportSentAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>}
       </div>
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-        {t.possession != null && <Bar label="Possession" us={t.possession} pct />}
-        <Bar label="Shots" us={t.shots} them={t.oppShots} />
-        <Bar label="On target" us={t.shotsOn} them={t.oppShotsOn} />
-        <Bar label="Corners" us={t.corners} them={t.oppCorners} />
-      </div>
+      <MatchStats game={game} events={events} opponent={game.opponent} />
       <FormationCard game={game} events={events} playerById={playerById} onEdit={canRecord && people.length > 0 ? () => setFormationOpen(true) : null} />
       {canRecord && people.length > 0 && !(Array.isArray(game.slots) && game.slots.length) && (
         <button onClick={() => setFormationOpen(true)} className="w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">Set the formation & positions (for pass direction)</button>
