@@ -3,6 +3,7 @@ import {
   shotZone, shotZones, shotSources, chains, passCompletion, passNetwork, turnoverDamage, regainValue,
   possessionByHalf, goalsByPeriod, firstGoalImpact, scoreStates, pairPlusMinus, startRecords, subImpact,
   minutesLoad, teamSeason, bestXI, momentum, playerRatings, topRated, statSections,
+  eventsForHalf, seasonRowAverages, shotQuality, dangerZones, topPerformers, opponentScoutingLine,
 } from "./gameAnalytics";
 
 const M = 60000;
@@ -262,5 +263,106 @@ describe("new taps in stat sections", () => {
     expect(row("Passes and ball", "Passes").them).toBe(1);
     expect(row("Shots", "Blocked shots")).toMatchObject({ us: 1 });
     expect(row("Top stats", "Total shots").us).toBe(2); // blocked + their keeper save
+  });
+});
+
+describe("half slicing", () => {
+  const game = { possession: { holder: null, byHalf: { 1: { us: 60000, them: 40000 }, 2: { us: 30000, them: 70000 } }, usMs: 90000, themMs: 110000 } };
+  const ev = [
+    E({ type: "goal", uid: "a", ms: 10 * M, half: 1 }),
+    E({ type: "shot_on", uid: "a", ms: 20 * M, half: 1 }),
+    E({ type: "opp_goal", ms: 55 * M, half: 2 }),
+    E({ type: "shot_off", uid: "b", ms: 70 * M, half: 2 }),
+    E({ type: "corner", ms: 85 * M, half: 3 }), // overtime counts with the 2nd half
+    { type: "foul", uid: "a", ms: 15 * M }, // old event, no half field
+    { type: "foul", uid: "b", ms: 65 * M },
+  ];
+  it("slices by half field, overtime with the 2nd, clock fallback for old events", () => {
+    expect(eventsForHalf(ev, 0)).toHaveLength(ev.length);
+    expect(eventsForHalf(ev, 1).map((e) => e.type)).toEqual(["goal", "shot_on", "foul"]);
+    expect(eventsForHalf(ev, 2).map((e) => e.type)).toEqual(["opp_goal", "shot_off", "corner", "foul"]);
+  });
+  it("stat sections re-slice and possession comes from the half split", () => {
+    const first = statSections(game, eventsForHalf(ev, 1), Date.now(), { half: 1 });
+    const row = (secs, label) => secs.find((s) => s.title === "Top stats").rows.find((r) => r.label === label);
+    expect(row(first, "Ball possession")).toMatchObject({ us: 60, them: 40 });
+    expect(row(first, "Total shots")).toMatchObject({ us: 2, them: 0 });
+    expect(first.find((s) => s.title === "Possession by half")).toBeUndefined();
+    const second = statSections(game, eventsForHalf(ev, 2), Date.now(), { half: 2 });
+    expect(row(second, "Ball possession")).toMatchObject({ us: 30, them: 70 });
+    expect(row(second, "Total shots")).toMatchObject({ us: 1, them: 1 });
+  });
+  it("no possession split recorded means no possession row in a half view", () => {
+    const secs = statSections({}, eventsForHalf(ev, 1), Date.now(), { half: 1 });
+    expect(secs.find((s) => s.title === "Top stats").rows.find((r) => r.label === "Ball possession")).toBeUndefined();
+  });
+});
+
+describe("season comparison", () => {
+  const mk = (shots) => ({
+    game: { possession: { usMs: 50, themMs: 50 } },
+    events: Array.from({ length: shots }, () => ({ type: "shot_off", uid: "a" })),
+  });
+  it("averages rows across other games, hidden under 3 games", () => {
+    const avg = seasonRowAverages([mk(10), mk(12), mk(14)]);
+    expect(avg["Top stats|Total shots"]).toBe(12);
+    expect(seasonRowAverages([mk(10), mk(12)])).toEqual({});
+    expect(seasonRowAverages([])).toEqual({});
+  });
+});
+
+describe("shot quality and danger zones", () => {
+  it("close and central beats far and wide", () => {
+    expect(shotQuality(0.5, 0.05)).toBeGreaterThan(0.5);
+    expect(shotQuality(0.5, 0.5)).toBeLessThan(0.15);
+    expect(shotQuality(0.1, 0.3)).toBeLessThan(shotQuality(0.5, 0.3));
+    expect(shotQuality(null, 0.2)).toBeNull();
+  });
+  it("zones split left center right, inside and outside the box", () => {
+    const dz = dangerZones([
+      { x: 0.5, y: 0.1 }, { x: 0.25, y: 0.2 }, { x: 0.75, y: 0.25 },
+      { x: 0.5, y: 0.5 }, { x: 0.1, y: 0.6 }, { type: "shot_on" },
+    ]);
+    expect(dz.mapped).toBe(5);
+    expect(dz.grid.inside).toEqual({ left: 1, center: 1, right: 1 });
+    expect(dz.grid.outside).toEqual({ left: 1, center: 1, right: 0 });
+  });
+});
+
+describe("top performers", () => {
+  it("leaders only, empty categories left out", () => {
+    const game = { starters: ["a", "b"], clock: { elapsedMs: 80 * M } };
+    const ev = [
+      E({ type: "goal", uid: "a", ms: 10 * M }), E({ type: "goal", uid: "a", ms: 20 * M }),
+      E({ type: "key_pass", uid: "b", ms: 15 * M }), E({ type: "won", uid: "b", ms: 16 * M }),
+      E({ type: "won", uid: "b", ms: 17 * M }),
+    ];
+    const ratings = playerRatings(game, ev, {});
+    const top = topPerformers(game, ev, ratings);
+    expect(top.find((x) => x.kind === "goals")).toMatchObject({ uid: "a", value: 2 });
+    expect(top.find((x) => x.kind === "keyPasses")).toMatchObject({ uid: "b", value: 1 });
+    expect(top.find((x) => x.kind === "won")).toMatchObject({ uid: "b", value: 2 });
+    expect(topPerformers(game, [], {})).toEqual([]);
+  });
+});
+
+describe("opponent scouting line", () => {
+  it("only claims what the logged numbers support", () => {
+    const game = { opponent: "Queen Creek" };
+    const ev = [
+      E({ type: "opp_goal", how: "corner", x: 0.4, y: 0.1, ms: 10 * M }),
+      E({ type: "opp_goal", how: "corner", x: 0.55, y: 0.15, ms: 34 * M }),
+      E({ type: "save", uid: "gk", x: 0.3, y: 0.2, ms: 20 * M }),
+      E({ type: "opp_shot", x: 0.6, y: 0.25, ms: 50 * M, half: 2 }),
+      E({ type: "opp_shot", x: 0.5, y: 0.5, ms: 60 * M, half: 2 }),
+    ];
+    const line = opponentScoutingLine(game, ev);
+    expect(line).toContain("inside the box");
+    expect(line).toContain("set pieces");
+    expect(line).not.toContain("—");
+  });
+  it("stays silent with too little logged", () => {
+    expect(opponentScoutingLine({ opponent: "X" }, [E({ type: "opp_shot", x: 0.5, y: 0.2, ms: M })])).toBeNull();
+    expect(opponentScoutingLine({}, [])).toBeNull();
   });
 });

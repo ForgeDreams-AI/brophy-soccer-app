@@ -76,7 +76,7 @@ export const pensText = (game) => { const p = shootoutScore(game); return p ? `P
 // Opponent shots that have a spot, in the shot-map shape (goal / on / off).
 export const oppShotMarks = (events) => events
   .filter((e) => ["opp_goal", "save", "opp_shot"].includes(e.type) && e.x != null && e.y != null)
-  .map((e) => ({ id: e.id, x: e.x, y: e.y, type: e.type === "opp_goal" ? "goal" : e.type === "save" ? "shot_on" : "shot_off" }));
+  .map((e) => ({ id: e.id, x: e.x, y: e.y, ms: e.ms, uid: e.type === "save" ? e.uid : null, type: e.type === "opp_goal" ? "goal" : e.type === "save" ? "shot_on" : "shot_off" }));
 // How goals were scored, for and against: { for: { open, corner, fk, pen, own, unknown }, against: {…} }.
 export function goalHow(events) {
   const blank = () => ({ open: 0, corner: 0, fk: 0, pen: 0, own: 0, unknown: 0, total: 0 });

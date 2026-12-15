@@ -107,7 +107,21 @@ export function passCompletion(events) {
 // actually logs. Each row: { label, us, them, pct?, lowerBetter? }.
 // them = null means we do not track it for the opponent (shown as a dash,
 // no bar). Sections with no rows are dropped.
-export function statSections(game, events, now = Date.now()) {
+// Half slicing for the stats sheet toggle. half: 0 = full game, 1 = 1st
+// half, 2 = 2nd half and overtime. Events carry `half` from the tracker;
+// older events fall back to the clock (40 minute halves).
+export const HALF_LENGTH_MIN = 40;
+export function eventHalf(e) {
+  if (e?.half >= 2) return 2;
+  if (e?.half === 1) return 1;
+  return (e?.ms || 0) > HALF_LENGTH_MIN * MIN ? 2 : 1;
+}
+export function eventsForHalf(events, half) {
+  if (!half) return events;
+  return events.filter((e) => eventHalf(e) === half);
+}
+
+export function statSections(game, events, now = Date.now(), { half = 0 } = {}) {
   const t = teamTotals(game, events, now);
   const count = (type) => events.filter((e) => e.type === type).length;
   const saves = count("save");
@@ -119,10 +133,15 @@ export function statSections(game, events, now = Date.now()) {
   const gh = goalHow(events);
   const ph = possessionByHalf(game, now);
   const pc = passCompletion(events);
+  // In a half view, possession comes from that half's split, and pass
+  // completion from that half's taps. No split recorded means no row,
+  // never a made-up number.
+  const possUs = half ? (ph[String(half)] ?? null) : t.possession;
+  const passPctUs = half ? (half === 1 ? pc.half1 : pc.half2) : pc.all;
   const row = (label, us, them, extra = {}) => ({ label, us, them, ...extra });
   const sections = [
     { title: "Top stats", rows: [
-      ...(t.possession != null ? [row("Ball possession", t.possession, 100 - t.possession, { pct: true })] : []),
+      ...(possUs != null ? [row("Ball possession", possUs, 100 - possUs, { pct: true })] : []),
       row("Total shots", t.shots, t.oppShots),
       row("Shots on target", t.shotsOn, t.oppShotsOn),
       ...((t.bigChances || t.oppBigChances) ? [row("Big chances", t.bigChances, oppLogged(t.oppBigChances))] : []),
@@ -154,7 +173,7 @@ export function statSections(game, events, now = Date.now()) {
     ].filter((r) => r.us || r.them) },
     { title: "Passes and ball", note: (t.oppPasses || t.oppKeyPasses || t.oppWon || t.oppLost) ? undefined : "Brophy only. We do not log these for the other team.", rows: [
       row("Passes", t.passes, oppLogged(t.oppPasses)),
-      ...(pc.all != null ? [row("Pass completion", pc.all, null, { pct: true })] : []),
+      ...(passPctUs != null ? [row("Pass completion", passPctUs, null, { pct: true })] : []),
       row("Key passes", keyPasses, oppLogged(t.oppKeyPasses)),
       row("Assists", assists, null),
       ...(cnt("cross") || t.oppCrosses ? [row("Crosses", cnt("cross"), oppLogged(t.oppCrosses))] : []),
@@ -179,7 +198,7 @@ export function statSections(game, events, now = Date.now()) {
       row("Yellow cards", t.yellow, t.oppYellow, { lowerBetter: true }),
       row("Red cards", t.red, t.oppRed, { lowerBetter: true }),
     ] },
-    { title: "Possession by half", rows: [
+    { title: "Possession by half", rows: half ? [] : [
       ...(ph["1"] != null ? [row("1st half", ph["1"], 100 - ph["1"], { pct: true })] : []),
       ...(ph["2"] != null ? [row("2nd half", ph["2"], 100 - ph["2"], { pct: true })] : []),
     ] },
@@ -596,4 +615,129 @@ export function topRated(ratings) {
     .filter(([, v]) => v.eligible)
     .sort((a, b) => b[1].rating - a[1].rating || b[1].minutes - a[1].minutes);
   return list.length ? { uid: list[0][0], ...list[0][1] } : null;
+}
+
+// ── Season comparison ──────────────────────────────────────────────────────
+// Average of each stat row across other finished games, keyed by
+// "Section|Label". Needs at least 3 games with that row before it shows,
+// so one odd game never sets the baseline.
+export function seasonRowAverages(others = [], minGames = 3) {
+  const acc = {};
+  for (const { game, events } of others) {
+    for (const sec of statSections(game, events)) {
+      for (const r of sec.rows) {
+        if (r.us == null) continue;
+        const k = `${sec.title}|${r.label}`;
+        const a = (acc[k] = acc[k] || { sum: 0, n: 0 });
+        a.sum += r.us; a.n += 1;
+      }
+    }
+  }
+  const out = {};
+  for (const [k, a] of Object.entries(acc)) {
+    if (a.n >= minGames) out[k] = Math.round((a.sum / a.n) * 10) / 10;
+  }
+  return out;
+}
+
+// ── Shot quality estimate ──────────────────────────────────────────────────
+// A rough chance-quality estimate from spot alone: distance to goal and
+// the angle to the two posts. It is an estimate for sizing dots on the
+// shot map, not a trained xG model. Returns 0..1.
+export function shotQuality(x, y) {
+  if (x == null || y == null) return null;
+  // Pitch yards: goal center at (0, 0), posts 4 yards either side.
+  const px = (x - 0.5) * 74;
+  const py = Math.max(1, y * 57);
+  const dist = Math.hypot(px, py);
+  const angle = Math.abs(Math.atan2(4 - px, py) - Math.atan2(-4 - px, py)); // radians to posts
+  const logit = -1.1 + angle * 2.6 - dist * 0.055;
+  const q = 1 / (1 + Math.exp(-logit));
+  return Math.round(Math.min(0.92, Math.max(0.01, q)) * 100) / 100;
+}
+
+// ── Danger zones ───────────────────────────────────────────────────────────
+// Where shots came from: left / center / right across the pitch, inside
+// the box or outside it. Mapped shots only. side: "us" | "them" is just a
+// label for the caller; the math is the same.
+export function dangerZones(shots = []) {
+  const grid = {
+    inside: { left: 0, center: 0, right: 0 },
+    outside: { left: 0, center: 0, right: 0 },
+  };
+  let mapped = 0;
+  for (const s of shots) {
+    if (s.x == null || s.y == null) continue;
+    const { zone } = shotZone(s.x, s.y);
+    const row = zone === "outside" ? "outside" : "inside";
+    const col = s.x < 1 / 3 ? "left" : s.x > 2 / 3 ? "right" : "center";
+    grid[row][col] += 1;
+    mapped += 1;
+  }
+  return { grid, mapped };
+}
+
+// ── Top performers ─────────────────────────────────────────────────────────
+// Leaders for the strip under the score. Only real leaders: a category
+// with nobody above zero is left out.
+export function topPerformers(game, events, ratings = {}, now = Date.now()) {
+  const lines = playerLines(game, events, now);
+  const leader = (key) => {
+    const rows = Object.entries(lines)
+      .map(([uid, l]) => ({ uid, value: l[key] || 0, minutes: l.minutes || 0 }))
+      .filter((r) => r.value > 0)
+      .sort((a, b) => b.value - a.value || b.minutes - a.minutes);
+    return rows.length ? rows[0] : null;
+  };
+  const best = topRated(ratings);
+  return [
+    ...(best ? [{ kind: "rating", label: "Top rated", uid: best.uid, value: best.rating.toFixed(1) }] : []),
+    ...(leader("goal") ? [{ kind: "goals", label: "Goals", ...leader("goal") }] : []),
+    ...(leader("key_pass") ? [{ kind: "keyPasses", label: "Key passes", ...leader("key_pass") }] : []),
+    ...(leader("won") ? [{ kind: "won", label: "Ball won", ...leader("won") }] : []),
+  ];
+}
+
+// ── Opponent scouting line ─────────────────────────────────────────────────
+// One or two plain sentences from the opponent numbers we actually
+// logged. Every claim needs enough data behind it; with too little
+// logged it returns null and the card stays hidden.
+export function opponentScoutingLine(game, events) {
+  const name = game?.opponent || "They";
+  const t = teamTotals(game, events);
+  const marks = events
+    .filter((e) => ["opp_goal", "save", "opp_shot"].includes(e.type) && e.x != null && e.y != null)
+    .map((e) => ({ x: e.x, y: e.y, type: e.type === "opp_goal" ? "goal" : "shot" }));
+  const facts = [];
+  if (marks.length >= 4) {
+    const dz = dangerZones(marks);
+    const inside = dz.grid.inside.left + dz.grid.inside.center + dz.grid.inside.right;
+    const cols = ["left", "center", "right"].map((c) => [c, dz.grid.inside[c] + dz.grid.outside[c]]);
+    const [topCol, topN] = cols.sort((a, b) => b[1] - a[1])[0];
+    if (inside >= Math.ceil(marks.length / 2)) {
+      facts.push(`${name} took ${inside} of ${marks.length} mapped shots from inside the box`);
+    }
+    if (topN >= 3 && topN >= marks.length / 2 && topCol !== "center") {
+      facts.push(`${topN} of their ${marks.length} mapped shots came from the ${topCol} side`);
+    } else if (topN >= 3 && topCol === "center" && !facts.length) {
+      facts.push(`${topN} of their ${marks.length} mapped shots came through the middle`);
+    }
+  }
+  const gh = goalHow(events).against;
+  const setPiece = gh.corner + gh.fk + gh.pen;
+  if (gh.total >= 2 && setPiece === gh.total) {
+    facts.push(`all ${gh.total} of their goals came from set pieces`);
+  } else if (gh.corner >= 2) {
+    facts.push(`${gh.corner} of their goals came from corners`);
+  }
+  if (t.oppBigChances >= 3) facts.push(`they created ${t.oppBigChances} big chances`);
+  if (t.oppCorners >= 6) facts.push(`they won ${t.oppCorners} corners`);
+  if (t.oppCrosses >= 8) facts.push(`they put in ${t.oppCrosses} crosses`);
+  if (!facts.length && t.oppShots >= 8 && t.oppShotsOn / t.oppShots >= 0.6) {
+    facts.push(`${name} put ${t.oppShotsOn} of ${t.oppShots} shots on target`);
+  }
+  if (!facts.length) return null;
+  const picked = facts.slice(0, 2);
+  const sentence = picked.join(", and ");
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1) + ".";
 }
