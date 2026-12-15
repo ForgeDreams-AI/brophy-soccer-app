@@ -143,7 +143,6 @@ describe("season totals and red cards", () => {
   });
 });
 
-import { statSections } from "./gameAnalytics";
 describe("FotMob-style stat sections", () => {
   const game = { possession: { holder: null, byHalf: { 1: { us: 60000, them: 40000 }, 2: { us: 30000, them: 70000 } }, usMs: 90000, themMs: 110000 } };
   const ev = [

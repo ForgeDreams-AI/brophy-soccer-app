@@ -14,16 +14,19 @@ export const tests = {
     for (const name of STARTERS) await page.getByRole('button', { name, exact: false }).first().click()
     await page.getByRole('button', { name: 'Start tracking' }).click()
 
-    // Tracker is open: kick off with the keeper, pass to a defender.
+    // Tracker is open: two-tap combo. Tap a player, then Has the ball.
+    // Kick off with the keeper, pass to a defender the same way.
     const tracker = page.locator('[data-no-reload]')
+    const sheet = () => page.getByRole('dialog').last()
     await tracker.getByText('1st half').waitFor({ timeout: 15000 })
     await tracker.getByRole('button', { name: /Franco C\./ }).click()
+    await sheet().getByRole('button', { name: /Has the ball/ }).click()
     await tracker.getByRole('button', { name: /Austin S\./ }).click()
+    await sheet().getByRole('button', { name: /Has the ball/ }).click()
     await see(tracker, '1P') // Franco's pass is counted on his tile
 
     // Sub: Austin off, Cade on — asks for the position, defaults to Austin's.
     await tracker.getByRole('button', { name: 'Sub', exact: true }).click()
-    const sheet = () => page.getByRole('dialog').last()
     await sheet().getByRole('button', { name: /Austin S\./ }).click()
     await sheet().getByRole('button', { name: /Cade C\./ }).click()
     await see(page, 'Where does Cade C. play?')
@@ -36,9 +39,10 @@ export const tests = {
     await see(page, /Undid: Substitution/)
     await tracker.getByRole('button', { name: /Austin S\./ }).waitFor()
 
-    // A penalty goal: Goal → skip the spot → Penalty → no assist.
+    // A penalty goal: tap Austin, Goal in the combo grid, skip the spot,
+    // Penalty, no assist.
     await tracker.getByRole('button', { name: /Austin S\./ }).click()
-    await tracker.getByRole('button', { name: /Goal/ }).first().click()
+    await sheet().getByRole('button', { name: /Goal/ }).first().click()
     await sheet().getByRole('button', { name: 'Skip', exact: true }).click()
     await sheet().getByRole('button', { name: 'Penalty', exact: true }).click()
     await sheet().getByRole('button', { name: 'No assist' }).click()
