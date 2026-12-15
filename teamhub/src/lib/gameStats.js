@@ -6,17 +6,28 @@
 
 // Player actions, in the order the buttons appear.
 export const PLAYER_ACTIONS = [
-  { id: "goal", label: "Goal", short: "G", needsSpot: true, tone: "goal" },
-  { id: "shot_on", label: "Shot on target", short: "SOT", needsSpot: true, tone: "good" },
-  { id: "shot_off", label: "Shot off target", short: "Off", needsSpot: true, tone: "plain" },
-  { id: "assist", label: "Assist", short: "A", tone: "good" },
-  { id: "key_pass", label: "Key pass", short: "KP", tone: "good" },
-  { id: "won", label: "Won the ball", short: "Won", tone: "good" },
-  { id: "lost", label: "Lost the ball", short: "Lost", tone: "bad" },
-  { id: "save", label: "Save", short: "Sv", tone: "good" },
-  { id: "foul", label: "Foul", short: "F", tone: "bad" },
-  { id: "yellow", label: "Yellow card", short: "YC", tone: "yellow" },
-  { id: "red", label: "Red card", short: "RC", tone: "red" },
+  { id: "goal", label: "Goal", short: "G", needsSpot: true, tone: "goal", group: "Attacking" },
+  { id: "shot_on", label: "Shot on target", short: "SOT", needsSpot: true, tone: "good", group: "Attacking" },
+  { id: "shot_off", label: "Shot off target", short: "Off", needsSpot: true, tone: "plain", group: "Attacking" },
+  { id: "shot_blocked", label: "Shot blocked", short: "Blk", needsSpot: true, tone: "plain", group: "Attacking" },
+  { id: "big_chance", label: "Big chance created", short: "BC", tone: "good", group: "Attacking" },
+  { id: "big_chance_missed", label: "Big chance missed", short: "BCM", tone: "bad", group: "Attacking" },
+  { id: "assist", label: "Assist", short: "A", tone: "good", group: "Attacking" },
+  { id: "key_pass", label: "Key pass", short: "KP", tone: "good", group: "Attacking" },
+  { id: "cross", label: "Cross", short: "Cr", tone: "good", group: "Attacking" },
+  { id: "foul_won", label: "Foul won", short: "FW", tone: "good", group: "Attacking" },
+  { id: "offside", label: "Offside", short: "Offs", tone: "bad", group: "Attacking" },
+  { id: "won", label: "Won the ball", short: "Won", tone: "good", group: "Defending" },
+  { id: "tackle", label: "Tackle", short: "Tkl", tone: "good", group: "Defending" },
+  { id: "interception", label: "Interception", short: "Int", tone: "good", group: "Defending" },
+  { id: "clearance", label: "Clearance", short: "Clr", tone: "good", group: "Defending" },
+  { id: "duel_won", label: "Duel won", short: "Duel", tone: "good", group: "Defending" },
+  { id: "aerial_won", label: "Aerial duel won", short: "Aer", tone: "good", group: "Defending" },
+  { id: "lost", label: "Lost the ball", short: "Lost", tone: "bad", group: "Defending" },
+  { id: "save", label: "Save", short: "Sv", tone: "good", group: "Defending" },
+  { id: "foul", label: "Foul", short: "F", tone: "bad", group: "Discipline" },
+  { id: "yellow", label: "Yellow card", short: "YC", tone: "yellow", group: "Discipline" },
+  { id: "red", label: "Red card", short: "RC", tone: "red", group: "Discipline" },
 ];
 // Team-level buttons (no player).
 export const TEAM_ACTIONS = [
@@ -27,6 +38,16 @@ export const TEAM_ACTIONS = [
   { id: "opp_foul", label: "Their foul" },
   { id: "opp_yellow", label: "Their yellow card" },
   { id: "opp_red", label: "Their red card" },
+  // Their other stats, tapped as a team (no player). No opponent possession
+  // taps: possession stays the one ball-owner toggle.
+  { id: "opp_big_chance", label: "Their big chance" },
+  { id: "opp_pass", label: "Their pass" },
+  { id: "opp_key_pass", label: "Their key pass" },
+  { id: "opp_save", label: "Their keeper save" },
+  { id: "opp_won", label: "They won the ball" },
+  { id: "opp_lost", label: "They lost the ball" },
+  { id: "opp_cross", label: "Their cross" },
+  { id: "opp_offside", label: "Their offside" },
 ];
 export const ACTION_LABEL = Object.fromEntries([...PLAYER_ACTIONS, ...TEAM_ACTIONS, { id: "sub", label: "Substitution" }, { id: "pass", label: "Pass" }, { id: "move", label: "Position change" }, { id: "shape", label: "Positions fixed" }].map((a) => [a.id, a.label]));
 
@@ -68,7 +89,7 @@ export function goalHow(events) {
   return out;
 }
 
-const SHOT_TYPES = new Set(["goal", "shot_on", "shot_off"]);
+const SHOT_TYPES = new Set(["goal", "shot_on", "shot_off", "shot_blocked"]);
 // Events that record who is on the field / where — not plays. Sequence
 // stats (what came before a shot, the last pass…) must skip them.
 export const NON_PLAY = new Set(["sub", "move", "shape"]);
@@ -170,7 +191,7 @@ export function score(events) {
   return { us, them };
 }
 
-const emptyLine = () => ({ goal: 0, assist: 0, shots: 0, shot_on: 0, shot_off: 0, pass: 0, key_pass: 0, won: 0, lost: 0, save: 0, foul: 0, yellow: 0, red: 0, minutes: 0, games: 0 });
+const emptyLine = () => ({ goal: 0, assist: 0, shots: 0, shot_on: 0, shot_off: 0, shot_blocked: 0, big_chance: 0, big_chance_missed: 0, cross: 0, foul_won: 0, offside: 0, pass: 0, key_pass: 0, won: 0, lost: 0, tackle: 0, interception: 0, clearance: 0, duel_won: 0, aerial_won: 0, save: 0, foul: 0, yellow: 0, red: 0, minutes: 0, games: 0 });
 
 // Everything that takes a player off or puts one on, in clock order: subs,
 // plus a red card (sent off: off the field, nobody comes on).
@@ -225,11 +246,11 @@ export function playerLines(game, events, now = Date.now()) {
 export function teamTotals(game, events, now = Date.now()) {
   // A save IS an opponent shot on target, so opponent shots = their goals +
   // our saves + "Opponent shot" taps (missed / blocked ones).
-  const t = { goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, oppShotsOn: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, oppFouls: 0, oppYellow: 0, oppRed: 0, passes: 0, turnovers: 0 };
+  const t = { goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, oppShotsOn: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, oppFouls: 0, oppYellow: 0, oppRed: 0, passes: 0, turnovers: 0, bigChances: 0, bigChancesMissed: 0, oppBigChances: 0, oppPasses: 0, oppKeyPasses: 0, oppSaves: 0, oppWon: 0, oppLost: 0, oppCrosses: 0, oppOffsides: 0 };
   for (const e of events) {
     if (e.type === "goal") { t.goals += 1; if (!isOwnGoal(e)) { t.shots += 1; t.shotsOn += 1; } }
     else if (e.type === "shot_on") { t.shots += 1; t.shotsOn += 1; }
-    else if (e.type === "shot_off") t.shots += 1;
+    else if (e.type === "shot_off" || e.type === "shot_blocked") t.shots += 1;
     else if (e.type === "opp_goal") { t.oppGoals += 1; if (!isOwnGoal(e)) { t.oppShots += 1; t.oppShotsOn += 1; } }
     else if (e.type === "save") { t.oppShots += 1; t.oppShotsOn += 1; }
     else if (e.type === "opp_shot") t.oppShots += 1;
@@ -243,6 +264,17 @@ export function teamTotals(game, events, now = Date.now()) {
     else if (e.type === "opp_red") t.oppRed += 1;
     else if (e.type === "pass") t.passes += 1;
     else if (e.type === "lost") t.turnovers += 1;
+    else if (e.type === "big_chance") t.bigChances += 1;
+    else if (e.type === "big_chance_missed") t.bigChancesMissed += 1;
+    else if (e.type === "opp_big_chance") t.oppBigChances += 1;
+    // Their keeper saving our shot is also our shot on target.
+    else if (e.type === "opp_save") { t.oppSaves += 1; t.shots += 1; t.shotsOn += 1; }
+    else if (e.type === "opp_pass") t.oppPasses += 1;
+    else if (e.type === "opp_key_pass") t.oppKeyPasses += 1;
+    else if (e.type === "opp_won") t.oppWon += 1;
+    else if (e.type === "opp_lost") t.oppLost += 1;
+    else if (e.type === "opp_cross") t.oppCrosses += 1;
+    else if (e.type === "opp_offside") t.oppOffsides += 1;
   }
   t.possession = possessionTotals(game?.possession, now).usPct;
   return t;
@@ -304,7 +336,7 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
 
 // Season profile for one player across games (newest first in `log`).
 export function playerProfile(uid, games, eventsByGame, now = Date.now(), { isKeeper = false } = {}) {
-  const totals = { games: 0, starts: 0, minutes: 0, goal: 0, assist: 0, shots: 0, shot_on: 0, shot_off: 0, pass: 0, key_pass: 0, won: 0, lost: 0, save: 0, foul: 0, yellow: 0, red: 0, gf: 0, ga: 0, received: 0, oppGoalsWhileKeeping: 0 };
+  const totals = { games: 0, starts: 0, minutes: 0, goal: 0, assist: 0, shots: 0, shot_on: 0, shot_off: 0, pass: 0, key_pass: 0, won: 0, lost: 0, save: 0, foul: 0, yellow: 0, red: 0, shot_blocked: 0, big_chance: 0, big_chance_missed: 0, cross: 0, foul_won: 0, offside: 0, tackle: 0, interception: 0, clearance: 0, duel_won: 0, aerial_won: 0, gf: 0, ga: 0, received: 0, oppGoalsWhileKeeping: 0 };
   const log = [];
   const shots = [];
   const passTo = {}; const passFrom = {};
@@ -320,7 +352,7 @@ export function playerProfile(uid, games, eventsByGame, now = Date.now(), { isKe
     const l = line || {};
     totals.games += 1;
     if ((g.starters || []).includes(uid)) totals.starts += 1;
-    for (const k of ["minutes", "goal", "assist", "shots", "shot_on", "shot_off", "pass", "key_pass", "won", "lost", "save", "foul", "yellow", "red"]) totals[k] += l[k] || 0;
+    for (const k of ["minutes", "goal", "assist", "shots", "shot_on", "shot_off", "shot_blocked", "big_chance", "big_chance_missed", "cross", "foul_won", "offside", "pass", "key_pass", "won", "lost", "tackle", "interception", "clearance", "duel_won", "aerial_won", "save", "foul", "yellow", "red"]) totals[k] += l[k] || 0;
     totals.gf += pm.gf; totals.ga += pm.ga;
     if (isKeeper || (l.save || 0) > 0) totals.oppGoalsWhileKeeping += pm.ga; // keeper: goals conceded while they were on the field
     for (const e of ev) {

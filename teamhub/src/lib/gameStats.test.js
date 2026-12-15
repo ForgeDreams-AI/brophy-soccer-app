@@ -295,3 +295,18 @@ describe("opponent fouls and cards", () => {
     expect(t).toMatchObject({ fouls: 1, yellow: 0, red: 0, oppFouls: 2, oppYellow: 1, oppRed: 1 });
   });
 });
+
+describe("new logging taps", () => {
+  it("player lines and team totals count them", () => {
+    const game = { starters: ["a"], clock: { elapsedMs: 80 * 60000 } };
+    const ev = [
+      { type: "shot_blocked", uid: "a", ms: 60000 }, { type: "big_chance", uid: "a", ms: 120000 },
+      { type: "tackle", uid: "a", ms: 180000 }, { type: "aerial_won", uid: "a", ms: 240000 },
+      { type: "opp_save", ms: 300000 }, { type: "opp_pass", ms: 360000 },
+    ];
+    const l = playerLines(game, ev).a;
+    expect(l).toMatchObject({ shots: 1, shot_blocked: 1, big_chance: 1, tackle: 1, aerial_won: 1 });
+    const t = teamTotals(game, ev);
+    expect(t).toMatchObject({ shots: 2, shotsOn: 1, bigChances: 1, oppSaves: 1, oppPasses: 1 });
+  });
+});

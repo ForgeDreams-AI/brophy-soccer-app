@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   shotZone, shotZones, shotSources, chains, passCompletion, passNetwork, turnoverDamage, regainValue,
   possessionByHalf, goalsByPeriod, firstGoalImpact, scoreStates, pairPlusMinus, startRecords, subImpact,
-  minutesLoad, teamSeason, bestXI,
+  minutesLoad, teamSeason, bestXI, momentum, playerRatings, topRated, statSections,
 } from "./gameAnalytics";
 
 const M = 60000;
@@ -181,5 +181,87 @@ describe("FotMob-style stat sections", () => {
   it("possession by half splits each half", () => {
     expect(row("Possession by half", "1st half")).toMatchObject({ us: 60, them: 40 });
     expect(row("Possession by half", "2nd half")).toMatchObject({ us: 30, them: 70 });
+  });
+});
+
+describe("momentum", () => {
+  const game = { clock: { elapsedMs: 80 * M } };
+  it("pressure follows goals and chances, goals marked", () => {
+    const ev = [
+      E({ type: "opp_goal", ms: 10 * M }), E({ type: "opp_shot", ms: 12 * M }),
+      E({ type: "shot_on", uid: "a", ms: 30 * M }), E({ type: "big_chance", uid: "b", ms: 32 * M }),
+      E({ type: "goal", uid: "a", ms: 33 * M, half: 2 }), E({ type: "corner", ms: 60 * M, half: 2 }),
+    ];
+    const m = momentum(game, ev);
+    expect(m.totalMin).toBe(80);
+    expect(m.minutes[10].value).toBeLessThan(0); // their goal minute
+    expect(m.minutes[33].value).toBeGreaterThan(0); // our goal minute
+    expect(m.goals).toEqual([{ minute: 11, side: "them" }, { minute: 34, side: "us" }]);
+    expect(m.possessionOnly).toBe(false);
+  });
+  it("sparse games hide the graph; possession-only is labeled", () => {
+    expect(momentum(game, [E({ type: "goal", uid: "a", ms: M })])).toBeNull();
+    expect(momentum({ clock: { elapsedMs: 3 * M } }, Array.from({ length: 9 }, (_, i) => E({ type: "pass", uid: "a", ms: i * 1000 })))).toBeNull();
+    const passes = Array.from({ length: 40 }, (_, i) => E({ type: "pass", uid: "a", toUid: "b", ms: i * M }));
+    const m = momentum(game, passes);
+    expect(m.possessionOnly).toBe(true);
+    expect(Math.max(...m.minutes.map((x) => x.value))).toBeLessThanOrEqual(1.2);
+  });
+});
+
+describe("team rating", () => {
+  const game = { starters: ["gk", "def", "fwd"], clock: { elapsedMs: 80 * M } };
+  const ev = [
+    E({ type: "goal", uid: "fwd", ms: 20 * M }), E({ type: "assist", uid: "def", ms: 20 * M }),
+    E({ type: "save", uid: "gk", ms: 30 * M }), E({ type: "save", uid: "gk", ms: 50 * M, half: 2 }),
+    E({ type: "tackle", uid: "def", ms: 40 * M, half: 2 }), E({ type: "interception", uid: "def", ms: 55 * M, half: 2 }),
+    E({ type: "sub", outUid: "fwd", inUid: "sub", ms: 78 * M, half: 2 }),
+    E({ type: "goal", uid: "sub", ms: 79 * M, half: 2 }),
+  ];
+  const groups = { gk: "GK", def: "DEF", fwd: "FWD", sub: "FWD" };
+  it("scorer and keeper rate well, clean sheet helps the back line", () => {
+    const r = playerRatings(game, ev, groups);
+    expect(r.fwd.rating).toBeGreaterThan(6.5);
+    expect(r.gk.rating).toBeGreaterThan(6.5); // 2 saves + clean sheet, no attacking stats needed
+    expect(r.def.rating).toBeGreaterThan(6.3);
+    for (const v of Object.values(r)) { expect(v.rating).toBeGreaterThanOrEqual(4); expect(v.rating).toBeLessThanOrEqual(10); }
+  });
+  it("a two-minute cameo cannot top the list", () => {
+    const r = playerRatings(game, ev, groups);
+    expect(r.sub.eligible).toBe(false);
+    expect(r.sub.rating).toBeLessThan(6.5); // pulled toward 6.0
+    expect(topRated(r).uid).not.toBe("sub");
+  });
+  it("cards and conceded goals pull a keeper down", () => {
+    const bad = [...ev, E({ type: "opp_goal", ms: 60 * M, half: 2 }), E({ type: "yellow", uid: "def", ms: 61 * M, half: 2 })];
+    const r = playerRatings(game, bad, groups);
+    const good = playerRatings(game, ev, groups);
+    expect(r.gk.rating).toBeLessThan(good.gk.rating);
+    expect(r.def.rating).toBeLessThan(good.def.rating);
+  });
+});
+
+describe("new taps in stat sections", () => {
+  const game = { clock: { elapsedMs: 80 * M }, possession: { usMs: 60, themMs: 40 } };
+  it("old games show no new sections", () => {
+    const titles = statSections(game, [E({ type: "goal", uid: "a", ms: M })]).map((x) => x.title);
+    expect(titles).not.toContain("Defense");
+    expect(titles).not.toContain("Duels and fouls won");
+  });
+  it("new events add Defense, Duels and opponent rows", () => {
+    const ev = [
+      E({ type: "tackle", uid: "a", ms: M }), E({ type: "interception", uid: "b", ms: 2 * M }),
+      E({ type: "duel_won", uid: "a", ms: 3 * M }), E({ type: "big_chance", uid: "a", ms: 4 * M }),
+      E({ type: "shot_blocked", uid: "c", ms: 5 * M }), E({ type: "opp_big_chance", ms: 6 * M }),
+      E({ type: "opp_pass", ms: 7 * M }), E({ type: "opp_save", ms: 8 * M }),
+    ];
+    const secs = statSections(game, ev);
+    const row = (title, label) => secs.find((x) => x.title === title)?.rows.find((r) => r.label === label);
+    expect(row("Defense", "Tackles")).toMatchObject({ us: 1 });
+    expect(row("Duels and fouls won", "Duels won")).toMatchObject({ us: 1 });
+    expect(row("Top stats", "Big chances")).toMatchObject({ us: 1, them: 1 });
+    expect(row("Passes and ball", "Passes").them).toBe(1);
+    expect(row("Shots", "Blocked shots")).toMatchObject({ us: 1 });
+    expect(row("Top stats", "Total shots").us).toBe(2); // blocked + their keeper save
   });
 });

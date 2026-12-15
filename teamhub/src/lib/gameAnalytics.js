@@ -51,7 +51,7 @@ export function shotSources(events) {
   for (const group of byGame(events)) {
   const ev = byClock(group).filter((e) => !NON_PLAY.has(e.type));
   ev.forEach((e, i) => {
-    if (!["goal", "shot_on", "shot_off"].includes(e.type)) return;
+    if (!["goal", "shot_on", "shot_off", "shot_blocked"].includes(e.type)) return;
     let j = i - 1;
     while (j >= 0 && ["assist", "key_pass"].includes(ev[j].type)) j -= 1;
     const prev = ev[j];
@@ -73,7 +73,7 @@ export function chains(events) {
   for (const e of byClock(group)) {
     if (e.type === "won") { end("other"); cur = { passes: 0 }; }
     else if (e.type === "pass") { if (!cur) cur = { passes: 0 }; cur.passes += 1; }
-    else if (["goal", "shot_on", "shot_off"].includes(e.type)) { if (!cur) cur = { passes: 0 }; end("shot", e.type === "goal"); }
+    else if (["goal", "shot_on", "shot_off", "shot_blocked"].includes(e.type)) { if (!cur) cur = { passes: 0 }; end("shot", e.type === "goal"); }
     else if (e.type === "lost" || e.type === "opp_shot" || e.type === "opp_goal") end("lost");
   }
   end("other"); // a chain never runs into the next game
@@ -114,6 +114,8 @@ export function statSections(game, events, now = Date.now()) {
   const keyPasses = count("key_pass");
   const assists = count("assist");
   const won = count("won");
+  const cnt = (type) => count(type);
+  const oppLogged = (n) => (n > 0 ? n : null); // dash until the first tap
   const gh = goalHow(events);
   const ph = possessionByHalf(game, now);
   const pc = passCompletion(events);
@@ -123,6 +125,7 @@ export function statSections(game, events, now = Date.now()) {
       ...(t.possession != null ? [row("Ball possession", t.possession, 100 - t.possession, { pct: true })] : []),
       row("Total shots", t.shots, t.oppShots),
       row("Shots on target", t.shotsOn, t.oppShotsOn),
+      ...((t.bigChances || t.oppBigChances) ? [row("Big chances", t.bigChances, oppLogged(t.oppBigChances))] : []),
       row("Corners", t.corners, t.oppCorners),
       row("Fouls", t.fouls, t.oppFouls, { lowerBetter: true }),
       row("Yellow cards", t.yellow, t.oppYellow, { lowerBetter: true }),
@@ -132,7 +135,12 @@ export function statSections(game, events, now = Date.now()) {
       row("Goals", t.goals, t.oppGoals),
       row("Total shots", t.shots, t.oppShots),
       row("Shots on target", t.shotsOn, t.oppShotsOn),
-      row("Shots off target", t.shots - t.shotsOn, t.oppShots - t.oppShotsOn),
+      row("Shots off target", t.shots - t.shotsOn - cnt("shot_blocked"), t.oppShots - t.oppShotsOn),
+      ...(cnt("shot_blocked") ? [row("Blocked shots", cnt("shot_blocked"), null)] : []),
+      ...((t.bigChances || t.bigChancesMissed || t.oppBigChances) ? [
+        row("Big chances created", t.bigChances, oppLogged(t.oppBigChances)),
+        ...(t.bigChancesMissed ? [row("Big chances missed", t.bigChancesMissed, null, { lowerBetter: true })] : []),
+      ] : []),
       ...(pct(t.shotsOn, t.shots) != null || pct(t.oppShotsOn, t.oppShots) != null
         ? [row("Shot accuracy", pct(t.shotsOn, t.shots), pct(t.oppShotsOn, t.oppShots), { pct: true })] : []),
       row("Saves", saves, null),
@@ -144,14 +152,28 @@ export function statSections(game, events, now = Date.now()) {
       row("Penalties", gh.for.pen, gh.against.pen),
       row("Own goals", gh.for.own, gh.against.own),
     ].filter((r) => r.us || r.them) },
-    { title: "Passes and ball", note: "Brophy only. We do not log these for the other team.", rows: [
-      row("Passes", t.passes, null),
+    { title: "Passes and ball", note: (t.oppPasses || t.oppKeyPasses || t.oppWon || t.oppLost) ? undefined : "Brophy only. We do not log these for the other team.", rows: [
+      row("Passes", t.passes, oppLogged(t.oppPasses)),
       ...(pc.all != null ? [row("Pass completion", pc.all, null, { pct: true })] : []),
-      row("Key passes", keyPasses, null),
+      row("Key passes", keyPasses, oppLogged(t.oppKeyPasses)),
       row("Assists", assists, null),
-      row("Won the ball", won, null),
-      row("Lost the ball", t.turnovers, null, { lowerBetter: true }),
-    ].filter((r) => r.us) },
+      ...(cnt("cross") || t.oppCrosses ? [row("Crosses", cnt("cross"), oppLogged(t.oppCrosses))] : []),
+      row("Won the ball", won, oppLogged(t.oppWon)),
+      row("Lost the ball", t.turnovers, oppLogged(t.oppLost), { lowerBetter: true }),
+      ...(t.oppSaves ? [row("Saves", saves, t.oppSaves)] : []),
+    ].filter((r) => r.us || r.them) },
+    { title: "Defense", rows: [
+      ...(cnt("tackle") ? [row("Tackles", cnt("tackle"), null)] : []),
+      ...(cnt("interception") ? [row("Interceptions", cnt("interception"), null)] : []),
+      ...(cnt("clearance") ? [row("Clearances", cnt("clearance"), null)] : []),
+      ...(cnt("shot_blocked") ? [row("Blocked shots", cnt("shot_blocked"), null)] : []),
+    ] },
+    { title: "Duels and fouls won", rows: [
+      ...(cnt("duel_won") ? [row("Duels won", cnt("duel_won"), null)] : []),
+      ...(cnt("aerial_won") ? [row("Aerial duels won", cnt("aerial_won"), null)] : []),
+      ...(cnt("foul_won") ? [row("Fouls won", cnt("foul_won"), null)] : []),
+      ...(cnt("offside") || t.oppOffsides ? [row("Offsides", cnt("offside"), oppLogged(t.oppOffsides), { lowerBetter: true })] : []),
+    ] },
     { title: "Discipline", rows: [
       row("Fouls", t.fouls, t.oppFouls, { lowerBetter: true }),
       row("Yellow cards", t.yellow, t.oppYellow, { lowerBetter: true }),
@@ -211,7 +233,7 @@ export function regainValue(events, windowMs = MIN) {
       const n = ev[j];
       if ((n.ms || 0) - (e.ms || 0) > windowMs) break;
       if (n.type === "lost" || n.type === "opp_shot" || n.type === "opp_goal") break;
-      if (["goal", "shot_on", "shot_off"].includes(n.type)) {
+      if (["goal", "shot_on", "shot_off", "shot_blocked"].includes(n.type)) {
         p.toShot += 1; tot.toShot += 1;
         if (n.type === "goal") { p.toGoal += 1; tot.toGoal += 1; }
         break;
@@ -277,7 +299,7 @@ export function scoreStates(games, eventsByGame, now = Date.now()) {
     let us = 0; let them = 0; let last = 0;
     for (const e of ev) {
       const s = state(us, them);
-      if (["goal", "shot_on", "shot_off"].includes(e.type)) st[s].shots += 1;
+      if (["goal", "shot_on", "shot_off", "shot_blocked"].includes(e.type)) st[s].shots += 1;
       if (e.type === "opp_shot" || e.type === "opp_goal" || e.type === "save") st[s].oppShots += 1;
       if (e.type === "goal" || e.type === "opp_goal") {
         st[s].min += Math.max(0, (e.ms || 0) - last) / MIN; last = e.ms || 0;
@@ -482,4 +504,96 @@ export function trendDirection(values, minDelta = 3) {
   const avg = (a) => a.reduce((n, x) => n + x, 0) / a.length;
   const d = avg(v.slice(-3)) - avg(v.slice(0, -3));
   return { delta: Math.round(d * 10) / 10, dir: d >= minDelta ? "up" : d <= -minDelta ? "down" : "flat" };
+}
+
+// ── Momentum ───────────────────────────────────────────────────────────────
+// FotMob-style pressure graph, one bar per minute. Built only from timed
+// events we already log (possession itself is stored as totals, not per
+// minute, so passes and won/lost ball stand in for it). Positive = Brophy
+// pressure, negative = opponent pressure. Returns null when there is not
+// enough logged to draw anything honest.
+const MOMENTUM_WEIGHTS = {
+  goal: 10, opp_goal: -10,
+  shot_on: 4, save: -4, opp_save: 4,
+  big_chance: 3, opp_big_chance: -3, big_chance_missed: 2,
+  shot_off: 2, opp_shot: -2.5, shot_blocked: 1.5,
+  corner: 1.5, opp_corner: -1.5,
+  key_pass: 1, opp_key_pass: -1,
+  cross: 0.5, opp_cross: -0.5,
+  tackle: 0.4, interception: 0.4, clearance: 0.3,
+  won: 0.3, lost: -0.3, opp_won: -0.3, opp_lost: 0.3,
+  foul_won: 0.3, offside: -0.2, opp_offside: 0.2,
+  pass: 0.06, opp_pass: -0.06,
+};
+const MOMENTUM_PASS_CAP = 1.2; // passes alone cannot swamp a minute
+export function momentum(game, events, now = Date.now()) {
+  const weighted = events.filter((e) => MOMENTUM_WEIGHTS[e.type] != null);
+  const chances = weighted.filter((e) => !["pass", "opp_pass", "won", "lost", "opp_won", "opp_lost"].includes(e.type));
+  if (weighted.length < 5) return null;
+  const lastMs = Math.max(clockMs(game?.clock, now), ...weighted.map((e) => e.ms || 0));
+  const totalMin = Math.max(1, Math.ceil(lastMs / MIN));
+  if (totalMin < 5) return null;
+  const raw = new Array(totalMin).fill(0);
+  const passPart = new Array(totalMin).fill(0);
+  const goals = [];
+  for (const e of weighted) {
+    const m = Math.min(totalMin - 1, Math.floor((e.ms || 0) / MIN));
+    if (e.type === "pass" || e.type === "opp_pass") passPart[m] += MOMENTUM_WEIGHTS[e.type];
+    else raw[m] += MOMENTUM_WEIGHTS[e.type];
+    if (e.type === "goal" || e.type === "opp_goal") goals.push({ minute: m + 1, side: e.type === "goal" ? "us" : "them" });
+  }
+  for (let i = 0; i < totalMin; i++) raw[i] += Math.max(-MOMENTUM_PASS_CAP, Math.min(MOMENTUM_PASS_CAP, passPart[i]));
+  // Light smoothing so one tap does not look like a mountain on its own.
+  const minutes = raw.map((v, i) => ({
+    minute: i + 1,
+    value: Math.round(((raw[i - 1] || 0) * 0.25 + v * 0.5 + (raw[i + 1] || 0) * 0.25) * 100) / 100,
+  }));
+  const max = Math.max(2, ...minutes.map((m) => Math.abs(m.value)));
+  return { minutes, max, goals, totalMin, possessionOnly: chances.length === 0 };
+}
+
+// ── Team rating ────────────────────────────────────────────────────────────
+// Our own simple rating from what the tracker logs. Not Opta, not FotMob.
+// Base 6.0. Goals and assists move it most; defensive work counts so
+// keepers and defenders are not punished for low attacking numbers; a
+// clean sheet helps the back line; cards and lost balls pull it down.
+// Short cameos are pulled toward 6.0 so two good minutes cannot top the
+// list, and the top-rated pick needs real minutes.
+export const RATING_MIN_MINUTES = 20;
+export function playerRatings(game, events, groupOf = {}, now = Date.now()) {
+  const lines = playerLines(game, events, now);
+  const cap = (n, max) => Math.min(n, max);
+  const out = {};
+  for (const [uid, l] of Object.entries(lines)) {
+    if (!l.minutes && !Object.values(l).some((v) => v > 0)) continue;
+    const group = groupOf[uid] || "NONE";
+    const pm = plusMinus(game, events, uid, now);
+    let r = 6.0;
+    r += l.goal * 1.0 + l.assist * 0.7;
+    r += cap(l.key_pass, 5) * 0.15 + cap(l.big_chance, 4) * 0.25 - l.big_chance_missed * 0.3;
+    r += cap(l.shot_on - l.goal, 6) * 0.1 - cap(l.shot_off, 6) * 0.05;
+    r += cap(l.cross, 6) * 0.05 + cap(l.foul_won, 5) * 0.08 - cap(l.offside, 4) * 0.05;
+    r += cap(l.won, 8) * 0.08 - cap(l.lost, 8) * 0.08;
+    r += cap(l.tackle + l.interception, 8) * 0.08 + cap(l.clearance, 8) * 0.05;
+    r += cap(l.duel_won + l.aerial_won, 8) * 0.05;
+    if (l.pass >= 10) r += Math.max(-0.3, Math.min(0.3, ((l.pass / Math.max(1, l.pass + l.lost)) - 0.75) * 1.2));
+    r += cap(l.save, 6) * 0.25;
+    if (group === "GK") r -= pm.ga * 0.4;
+    if (pm.ga === 0 && l.minutes >= 30) r += group === "GK" ? 0.5 : group === "DEF" ? 0.3 : group === "MID" ? 0.15 : 0;
+    r -= l.foul * 0.1 + l.yellow * 0.3 + l.red * 1.2;
+    const shrink = Math.min(1, l.minutes / 30);
+    r = 6.0 + (r - 6.0) * shrink;
+    out[uid] = {
+      rating: Math.round(Math.max(4.0, Math.min(10.0, r)) * 10) / 10,
+      minutes: l.minutes,
+      eligible: l.minutes >= RATING_MIN_MINUTES,
+    };
+  }
+  return out;
+}
+export function topRated(ratings) {
+  const list = Object.entries(ratings || {})
+    .filter(([, v]) => v.eligible)
+    .sort((a, b) => b[1].rating - a[1].rating || b[1].minutes - a[1].minutes);
+  return list.length ? { uid: list[0][0], ...list[0][1] } : null;
 }
