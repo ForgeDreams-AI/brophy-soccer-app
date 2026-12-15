@@ -15,6 +15,7 @@ import QuoteOfDay from "../components/QuoteOfDay";
 import { PushNotificationModal } from "./chat";
 import { DocumentsSection } from "./documents";
 import { teamPeopleOf, COLORS, Scale, VERDICTS, VERDICT_RANK, WATER_CUPS_GOAL, formatAgo, formatHourTime, readinessFor, reportError } from "./shared";
+import { buildWellnessCompliance } from "../lib/wellnessCompliance";
 
 /* Assignments were removed in the Home redo (Option A) — coaches no longer assign tasks; the assignments collection is unused. */
 
@@ -515,7 +516,7 @@ export const TrainHub = ({ onPick, info = {} }) => {
 /* ─── HOME ─── */
 // Coach Home. (Players get PlayerTodayPage — this component is only mounted
 // for coaches; see the tab router in TeamHubRolesApp.)
-export const HomePage = ({ user, practices = [], announcements = [], events = [], wellness: wellnessAll = [], wellnessLoading = false, invites = [], mealLogActivityToday: mealActivityAll = [], groups = [], addGroup, updateGroupMembers, deleteGroup, allUsers = [], pushNotifications = [], addPushNotification, deletePushNotification, sendPushNotificationNow, activeTeamId, todayQuote, addQuote }) => {
+export const HomePage = ({ user, practices = [], announcements = [], events = [], wellness: wellnessAll = [], wellnessHistory = [], wellnessLoading = false, invites = [], mealLogActivityToday: mealActivityAll = [], groups = [], addGroup, updateGroupMembers, deleteGroup, allUsers = [], pushNotifications = [], addPushNotification, deletePushNotification, sendPushNotificationNow, activeTeamId, todayQuote, addQuote }) => {
   const nameByEmail = useMemo(() => Object.fromEntries((allUsers || []).filter((u) => u.email).map((u) => [u.email, u.name])), [allUsers]);
   const uidByEmail = useMemo(() => Object.fromEntries((allUsers || []).filter((u) => u.email).map((u) => [u.email.toLowerCase(), u.id])), [allUsers]);
   const emailByUid = useMemo(() => Object.fromEntries((allUsers || []).filter((u) => u.email).map((u) => [u.id, u.email])), [allUsers]);
@@ -697,6 +698,90 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
           );
         })}
       </ul>
+      )}
+    </section>
+  );
+
+  // Wellness compliance — who does the daily check-in and who doesn't.
+  // Doesn't-log group first so non-loggers are obvious at a glance;
+  // invited players who haven't signed up yet sit apart (they can't log).
+  const compliance = useMemo(
+    () => buildWellnessCompliance({
+      players: (allUsers || []).filter((u) => u.role === "player"),
+      invites,
+      checkins: wellnessHistory,
+      today: teamDateKey(),
+    }),
+    [allUsers, invites, wellnessHistory],
+  );
+  const [showCompliance, setShowCompliance] = useState(true);
+  const lastLoggedLabel = (r) => {
+    if (!r.signedUp) return "Not signed up yet";
+    if (r.neverLogged) return "Never logged";
+    if (r.loggedToday) return "Logged today";
+    const d = new Date(r.lastLogged + "T00:00:00");
+    return `Last: ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+  };
+  const complianceRow = (r) => (
+    <li key={r.uid || r.email} className="flex items-center gap-3 px-3 py-2.5">
+      <div
+        className="w-9 h-9 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0"
+        style={{ backgroundColor: r.loggedToday ? COLORS.success : r.signedUp ? COLORS.primary : "#94a3b8" }}
+      >
+        {r.initials}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-semibold text-slate-900 truncate">{r.name}</div>
+        <div className="text-[11px] font-medium" style={{ color: r.loggedToday ? COLORS.success : r.signedUp ? COLORS.primary : "#64748b" }}>
+          {lastLoggedLabel(r)}
+        </div>
+      </div>
+      {r.signedUp && (
+        <div className="text-right flex-shrink-0">
+          <div className="text-xs font-bold text-slate-900">{r.days7}/7 · {r.days14}/14</div>
+          <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">days logged</div>
+        </div>
+      )}
+      {r.loggedToday
+        ? <Check className="w-4 h-4 flex-shrink-0" style={{ color: COLORS.success }} />
+        : <X className="w-4 h-4 flex-shrink-0" style={{ color: r.signedUp ? COLORS.primary : "#cbd5e1" }} />}
+    </li>
+  );
+  const complianceGroup = (title, rows, color) => rows.length > 0 && (
+    <div>
+      <div className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider" style={{ color }}>
+        {title} · {rows.length}
+      </div>
+      <ul className="divide-y divide-slate-50">{rows.map(complianceRow)}</ul>
+    </div>
+  );
+  const wellnessComplianceSection = (
+    <section className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+      <button
+        onClick={() => setShowCompliance(!showCompliance)}
+        className="w-full p-4 flex items-center justify-between text-left"
+        aria-expanded={showCompliance}
+      >
+        <div>
+          <h3 className="font-bold text-sm text-slate-900">Wellness — who logs</h3>
+          <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+            {compliance.loggedTodayCount}/{compliance.total} logged today
+            {compliance.notToday.length > 0 ? ` · ${compliance.notToday.length} haven't` : ""}
+            {compliance.neverCount > 0 ? ` · ${compliance.neverCount} never` : ""}
+          </p>
+        </div>
+        {showCompliance ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+      </button>
+      {showCompliance && (
+        compliance.total === 0 && compliance.notSignedUp.length === 0
+          ? <p className="px-4 pb-4 text-sm text-slate-400 italic">{wellnessLoading ? "Loading check-ins…" : "No players on this team yet."}</p>
+          : (
+            <div className="pb-2 border-t border-slate-100">
+              {complianceGroup("Hasn't logged today", compliance.notToday, COLORS.primary)}
+              {complianceGroup("Logged today", compliance.loggedToday, COLORS.success)}
+              {complianceGroup("Not signed up yet", compliance.notSignedUp, "#64748b")}
+            </div>
+          )
       )}
     </section>
   );
@@ -905,7 +990,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
       {greeting}
       {notificationsSection}
       {todaySection}
-      {youRunningSection}{coachDashboard}{playersSection}{announcementsSection}<QuoteOfDay quote={todayQuote} isAdmin={isAdmin} addQuote={addQuote} colors={COLORS} />{pushSection}{groupsSection}{nutritionComplianceSection}
+      {youRunningSection}{coachDashboard}{playersSection}{wellnessComplianceSection}{announcementsSection}<QuoteOfDay quote={todayQuote} isAdmin={isAdmin} addQuote={addQuote} colors={COLORS} />{pushSection}{groupsSection}{nutritionComplianceSection}
       {pushModalOpen && (
         <PushNotificationModal
           pushNotifications={pushNotifications}
