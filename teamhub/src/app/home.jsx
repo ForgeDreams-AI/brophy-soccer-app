@@ -714,7 +714,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
     }),
     [allUsers, invites, wellnessHistory],
   );
-  const [showCompliance, setShowCompliance] = useState(true);
+  const [showNonLoggers, setShowNonLoggers] = useState(false);
   const lastLoggedLabel = (r) => {
     if (!r.signedUp) return "Not signed up yet";
     if (r.neverLogged) return "Never logged";
@@ -755,35 +755,25 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
       <ul className="divide-y divide-slate-50">{rows.map(complianceRow)}</ul>
     </div>
   );
-  const wellnessComplianceSection = (
-    <section className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-      <button
-        onClick={() => setShowCompliance(!showCompliance)}
-        className="w-full p-4 flex items-center justify-between text-left"
-        aria-expanded={showCompliance}
-      >
-        <div>
-          <h3 className="font-bold text-sm text-slate-900">Wellness — who logs</h3>
-          <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-            {compliance.loggedTodayCount}/{compliance.total} logged today
-            {compliance.notToday.length > 0 ? ` · ${compliance.notToday.length} haven't` : ""}
-            {compliance.neverCount > 0 ? ` · ${compliance.neverCount} never` : ""}
-          </p>
+  // Tap the LOGGED card → who the missing ones are today.
+  const nonLoggersSheet = showNonLoggers && (
+    <div className="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center" onClick={() => setShowNonLoggers(false)} role="dialog" aria-label="Didn't log wellness today">
+      <div className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-4 pb-[calc(16px+env(safe-area-inset-bottom))] max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-1">
+          <h3 className="font-bold text-base text-slate-900">Didn't log today · {compliance.notToday.length + compliance.notSignedUp.length}</h3>
+          <button onClick={() => setShowNonLoggers(false)} aria-label="Close" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
         </div>
-        {showCompliance ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
-      </button>
-      {showCompliance && (
-        compliance.total === 0 && compliance.notSignedUp.length === 0
-          ? <p className="px-4 pb-4 text-sm text-slate-400 italic">{wellnessLoading ? "Loading check-ins…" : "No players on this team yet."}</p>
+        <p className="text-[12px] text-slate-500 mb-2">{getTeam(activeTeamId).name} wellness check-in · {compliance.loggedTodayCount}/{compliance.total + compliance.notSignedUp.length} logged</p>
+        {compliance.notToday.length === 0 && compliance.notSignedUp.length === 0
+          ? <p className="text-sm text-slate-400 text-center py-6">{wellnessLoading ? "Loading check-ins…" : "Everyone logged today. 🎯"}</p>
           : (
-            <div className="pb-2 border-t border-slate-100">
-              {complianceGroup("Hasn't logged today", compliance.notToday, COLORS.primary)}
-              {complianceGroup("Logged today", compliance.loggedToday, COLORS.success)}
+            <div>
+              {compliance.notToday.length > 0 && <ul className="divide-y divide-slate-50">{compliance.notToday.map(complianceRow)}</ul>}
               {complianceGroup("Not signed up yet", compliance.notSignedUp, "#64748b")}
             </div>
-          )
-      )}
-    </section>
+          )}
+      </div>
+    </div>
   );
 
   const notificationsSection = <PushPrompt user={user} />;
@@ -930,12 +920,24 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
   ];
   const coachDashboard = (
     <div className="grid grid-cols-2 gap-2">
-      {dashStats.map(([label, value, sub]) => (
-        <div key={label} className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 text-center">
-          <div className="text-xl font-bold text-slate-900">{value}<span className="text-[10px] text-slate-500 font-medium ml-0.5">{sub}</span></div>
-          <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold mt-0.5">{label}</div>
-        </div>
-      ))}
+      {dashStats.map(([label, value, sub]) => {
+        const card = (
+          <>
+            <div className="text-xl font-bold text-slate-900">{value}<span className="text-[10px] text-slate-500 font-medium ml-0.5">{sub}</span></div>
+            <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold mt-0.5">{label}</div>
+          </>
+        );
+        // LOGGED taps through to today's non-loggers — who the missing
+        // ones in e.g. 22/28 are.
+        return label === "Logged" ? (
+          <button key={label} onClick={() => setShowNonLoggers(true)} className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 text-center active:bg-slate-50" aria-label="See who didn't log wellness today">
+            {card}
+            <div className="text-[10px] font-semibold mt-1" style={{ color: COLORS.primary }}>Who's missing ›</div>
+          </button>
+        ) : (
+          <div key={label} className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 text-center">{card}</div>
+        );
+      })}
     </div>
   );
 
@@ -990,7 +992,8 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
       {greeting}
       {notificationsSection}
       {todaySection}
-      {youRunningSection}{coachDashboard}{playersSection}{wellnessComplianceSection}{announcementsSection}<QuoteOfDay quote={todayQuote} isAdmin={isAdmin} addQuote={addQuote} colors={COLORS} />{pushSection}{groupsSection}{nutritionComplianceSection}
+      {youRunningSection}{coachDashboard}{playersSection}{announcementsSection}<QuoteOfDay quote={todayQuote} isAdmin={isAdmin} addQuote={addQuote} colors={COLORS} />{pushSection}{groupsSection}{nutritionComplianceSection}
+      {nonLoggersSheet}
       {pushModalOpen && (
         <PushNotificationModal
           pushNotifications={pushNotifications}
