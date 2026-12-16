@@ -1,6 +1,7 @@
 // ─── Live game stats (Coach Center → Game Stats) ──────────────────────────
 // Built for one thumb on a phone at the side of the field:
-//   tap a PLAYER → tap what they did (big buttons) → for shots, tap WHERE.
+//   tap each PLAYER as the ball moves (passing); DOUBLE-tap a player when
+//   something happens → action grid (big buttons) → for shots, tap WHERE.
 // Score, clock, possession toggle, subs and undo are always on screen.
 // Every tap is its own `gameEvents` doc; score / possession % / minutes /
 // season stats are all derived from those (lib/gameStats.js), so undo is
@@ -22,6 +23,7 @@ import { shareSheetPdf } from "../lib/sharePdf";
 import { GameInsights, SeasonAnalytics, PlayerInsights } from "./GameAnalytics";
 import { gameCsv, seasonCsv, scorers, reportText, shareOrDownload, fileSafe, gameTitle, resultLetter } from "../lib/gameExport";
 import { teamDateKey } from "../lib/dates";
+import { createTapTracker } from "../lib/tapGesture";
 import { buildGameAnalysis } from "../lib/gameAnalysis";
 import { drillsForWorkOn, practiceBlockFor } from "../lib/workOnDrills";
 import { normalizeDrillDoc } from "../lib/drillDoc";
@@ -287,12 +289,26 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
     if (auto) possessionEvents(owner, next).forEach(({ type, ...extra }) => add(type, extra));
     else buzz();
   };
-  // Two-tap combo: tap a player, then one huge button in the grouped grid.
-  const tapPlayer = (p) => setWho(p);
+  // Single tap = has the ball, registered instantly so passing keeps its
+  // rhythm (tap each player as the ball moves). Double tap on the same
+  // player = something happened: open the action grid. The first tap of a
+  // double already gave him the ball, and give() is a no-op for the player
+  // who has it, so the pass is never double-counted.
+  const [taps] = useState(createTapTracker);
   const hasBall = (p) => {
     if (!running && clockMs(game.clock) > 0) toast("Clock is paused — tap it to restart. The ball is marked anyway.", "info");
     give("us", p.id);
     setWho(null);
+  };
+  const tapPlayer = (p) => {
+    if (taps.tap(p.id, nowMs()) === "double") { buzz(); setWho(p); return; }
+    hasBall(p);
+  };
+  // Opponent tile, same logic: single tap = they have it, double tap =
+  // their action grid.
+  const tapOpponent = () => {
+    if (taps.tap("__opp__", nowMs()) === "double") { buzz(); setTheirOpen(true); return; }
+    give("them");
   };
 
   const toggleClock = () => {
@@ -456,7 +472,7 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
     const has = carrier?.id === p.id;
     return (
       <button key={p.id} onClick={() => tapPlayer(p)} onContextMenu={(e) => { e.preventDefault(); setWho(p); }}
-        className={`relative rounded-2xl border shadow-sm active:scale-[.97] transition flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 min-h-[68px] ${has ? "border-transparent text-white" : "bg-white border-slate-200 active:bg-slate-50"}`}
+        className={`relative rounded-2xl border shadow-sm active:scale-[.97] transition flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 min-h-[68px] [touch-action:manipulation] select-none ${has ? "border-transparent text-white" : "bg-white border-slate-200 active:bg-slate-50"}`}
         style={has ? { backgroundColor: RED } : undefined}>
         {has && <span className="absolute top-1 right-1.5 text-sm" aria-label="has the ball">⚽</span>}
         {spot && <span className={`absolute top-1 left-1.5 text-[10px] font-black ${has ? "text-white/90" : "text-slate-600"}`}>{spot}</span>}
@@ -505,9 +521,9 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
       {/* Who has the ball — the Opponent tile stays put; players scroll if needed */}
       <div className="px-3 pt-2">
         <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1 pb-1.5">
-          {carrier ? <>⚽ {shortName(carrier.name)} has the ball</> : oppHas ? <>{game.opponent || "Opponent"} has the ball</> : <>Tap a player{ms === 0 ? " — Has the ball starts the clock" : ""}</>}
+          {carrier ? <>⚽ {shortName(carrier.name)} has the ball</> : oppHas ? <>{game.opponent || "Opponent"} has the ball</> : <>Tap who has the ball{ms === 0 ? " — first tap starts the clock" : ""}</>}
         </div>
-        <button onClick={() => setTheirOpen(true)} className={`w-full h-12 mb-2 rounded-2xl font-black uppercase tracking-wide text-sm flex items-center justify-center gap-2 active:scale-[.99] transition ${oppHas ? "text-white shadow" : "bg-white text-slate-600 border border-slate-200"}`} style={oppHas ? { backgroundColor: "#334155" } : undefined}>
+        <button onClick={tapOpponent} onContextMenu={(e) => { e.preventDefault(); setTheirOpen(true); }} className={`w-full h-12 mb-2 rounded-2xl font-black uppercase tracking-wide text-sm flex items-center justify-center gap-2 active:scale-[.99] transition [touch-action:manipulation] select-none ${oppHas ? "text-white shadow" : "bg-white text-slate-600 border border-slate-200"}`} style={oppHas ? { backgroundColor: "#334155" } : undefined}>
           {oppHas && <span>⚽</span>}{game.opponent || "Opponent"}{oppHas ? "" : " — tap when they have it"}
         </button>
       </div>
@@ -522,7 +538,7 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
           {fieldPlayers.map(tile)}
           {fieldPlayers.length === 0 && <p className="col-span-3 text-sm text-slate-400 text-center py-6">No starters set. Use Sub to put players on.</p>}
         </div>
-        <p className="text-[10px] text-slate-500 text-center mt-2">Tap a player, then tap what they did. Passes count on their own when the next player taps Has the ball.</p>
+        <p className="text-[10px] text-slate-500 text-center mt-2">Tap each player as the ball moves — passes count on their own. Double-tap a player when something happens.</p>
       </div>
 
       {/* Actions for whoever has the ball */}
