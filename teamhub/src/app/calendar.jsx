@@ -480,7 +480,8 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
           const dates = repeatDates(form.date, repeat.days, repeat.until);
           if (!dates.length) { toast("Pick the days to repeat on and an end date after the first date."); return; }
           const seriesId = `s${Date.now().toString(36)}`;
-          for (const d of dates) await addEvent({ ...data, date: d, startAt: zonedDate(d, form.start), seriesId });
+          // One push for the whole series (the first event), not one per event.
+          for (const [i, d] of dates.entries()) await addEvent({ ...data, date: d, startAt: zonedDate(d, form.start), seriesId, ...(i > 0 ? { notify: false } : {}) });
           toast(`Added ${dates.length} events.`, "success");
         } else {
           await addEvent(data);
@@ -498,7 +499,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
     }
   };
   const startEditEvent = (ev) => {
-    setEditingEvent({ id: ev.id, isPrivate: !!ev.isPrivate });
+    setEditingEvent({ id: ev.id, isPrivate: !!ev.isPrivate, seriesId: ev.seriesId || "", date: ev.date || "" });
     setForm({
       title: ev.title || "",
       date: ev.date || todayStr,

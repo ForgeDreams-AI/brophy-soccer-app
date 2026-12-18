@@ -323,7 +323,7 @@ export function onFieldSpells(starters = [], events = [], endMs = 0, uid) {
 // Goals for / against while `uid` was on the field.
 export function plusMinus(game, events, uid, now = Date.now()) {
   const spells = onFieldSpells(game?.starters || [], events, clockMs(game?.clock, now), uid);
-  const on = (ms) => spells.some(([a, b]) => ms >= a && ms <= b);
+  const on = (ms) => spells.some(([a, b]) => (a === 0 ? ms >= a : ms > a) && ms <= b);  // a goal at the sub moment belongs to the player going off
   let gf = 0; let ga = 0;
   for (const e of events) {
     if (e.type === "goal" && on(e.ms || 0)) gf += 1;

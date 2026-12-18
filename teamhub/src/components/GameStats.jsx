@@ -10,7 +10,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { collection, doc, addDoc, updateDoc, deleteDoc, serverTimestamp, where, orderBy } from "firebase/firestore";
+import { collection, doc, addDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, where, orderBy } from "firebase/firestore";
 import { Play, Pause, Undo2, ArrowLeftRight, X, Plus, ChevronLeft, ChevronRight, Trash2, Flag, BarChart3, Users, FileDown, Send, Sheet as SheetIcon, Printer, Camera, Share2 } from "lucide-react";
 import { db } from "../firebase";
 import { renderStoryCard } from "./game/storyCard";
@@ -383,6 +383,9 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
       toast(`Undid ${group.length} subs`, "success");
       return;
     }
+    // A goal with an assist is one tap: undo both.
+    const pair = last.type === "assist" ? events.find((e) => e.type === "goal" && (e.ts || 0) === (last.ts || 0) - 1) : null;
+    if (pair) { del(pair); del(last); toast("Undid: Goal and assist", "success"); return; }
     del(last);
     // A won/lost/pass tap also moved the ball: put it back.
     if (last.prevSide !== undefined) save({ possession: takeBall(game.possession, last.prevSide, last.prevUid, running) });
@@ -808,7 +811,9 @@ function EventFeed({ events, playerById, canDelete, people = [] }) {
   const canFix = (e) => canDelete && people.length > 0 && (EDITABLE_PLAYER_STAT.has(e.type) || e.type === "pass");
   const del = async (e) => {
     if (!confirm(`Delete "${ACTION_LABEL[e.type] || e.type}"?`)) return;
-    try { await deleteDoc(doc(db, "gameEvents", e.id)); } catch (err) { toast("Couldn't delete — " + (err?.message || "")); }
+    // Deleting a goal also deletes its assist (logged right after it).
+    const assist = e.type === "goal" ? events.find((x) => x.type === "assist" && (x.ts || 0) === (e.ts || 0) + 1) : null;
+    try { await Promise.all([e, assist].filter(Boolean).map((x) => deleteDoc(doc(db, "gameEvents", x.id)))); } catch (err) { toast("Couldn't delete — " + (err?.message || "")); }
   };
   return (
     <ul className="divide-y divide-slate-100">
@@ -1604,6 +1609,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
   // After the game, fixes made here flow to the public copy too. (During a
   // live game the tracking phone keeps it current.)
   usePublicGameSync(game, events, playerById, canRecord);
+  const seasonId = useSeasonCast(canRecord ? game.teamId : "");
   // One tap makes the shareable stats card image (score, top stats, top
   // performers); then the phone share sheet sends it anywhere.
   const makeStatsCard = async () => {
@@ -1634,8 +1640,14 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
   const del = async () => {
     if (!confirm(`Delete the game vs ${game.opponent} and all its stats?`)) return;
     try {
+      // Stop the public sync first, then take it off the public pages.
+      const shareId = game.shareId;
+      if (shareId) {
+        await updateDoc(doc(db, "games", game.id), { shareId: "" });
+        await deleteDoc(doc(db, "publicGames", shareId)).catch(() => {});
+        if (seasonId) await updateDoc(doc(db, "publicTeams", seasonId), { [`games.${shareId}`]: deleteField() }).catch(() => {});
+      }
       await Promise.all(events.map((e) => deleteDoc(doc(db, "gameEvents", e.id))));
-      if (game.shareId) await deleteDoc(doc(db, "publicGames", game.shareId)).catch(() => {});
       await deleteDoc(doc(db, "games", game.id));
       onBack();
     } catch (e) { toast("Couldn't delete — " + (e?.message || "")); }

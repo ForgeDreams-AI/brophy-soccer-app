@@ -352,7 +352,7 @@ export function pairPlusMinus(games, eventsByGame, playerIds, minMinutes = 30, n
       const k = [ids[i], ids[j]].sort().join("|");
       const a = (acc[k] = acc[k] || { a: k.split("|")[0], b: k.split("|")[1], minutes: 0, gf: 0, ga: 0 });
       a.minutes += ov.reduce((n, [s, e]) => n + (e - s), 0) / MIN;
-      for (const e of goals) if (ov.some(([s, en]) => (e.ms || 0) >= s && (e.ms || 0) <= en)) { if (e.type === "goal") a.gf += 1; else a.ga += 1; }
+      for (const e of goals) if (ov.some(([s, en]) => (s === 0 ? (e.ms || 0) >= s : (e.ms || 0) > s) && (e.ms || 0) <= en)) { if (e.type === "goal") a.gf += 1; else a.ga += 1; }
     }
   }
   const list = Object.values(acc).filter((p) => p.minutes >= minMinutes).map((p) => ({ ...p, minutes: Math.round(p.minutes), diff: p.gf - p.ga }));
@@ -387,7 +387,7 @@ export function subImpact(games, eventsByGame, now = Date.now()) {
       const p = (per[s.inUid] = per[s.inUid] || { apps: 0, minutes: 0, gf: 0, ga: 0 });
       p.apps += 1; p.minutes += Math.round((spell[1] - spell[0]) / MIN);
       for (const e of ev) {
-        if ((e.ms || 0) < spell[0] || (e.ms || 0) > spell[1]) continue;
+        if ((e.ms || 0) <= spell[0] || (e.ms || 0) > spell[1]) continue;
         if (e.type === "goal") p.gf += 1; else if (e.type === "opp_goal") p.ga += 1;
       }
     }

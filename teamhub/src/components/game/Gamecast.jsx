@@ -11,7 +11,15 @@ import { RED, nowMs, copyText } from "./common";
 // A shared game has game.shareId; its public copy lives at
 // publicGames/{shareId} (see lib/gamecast.js for exactly what's in it).
 export const gamecastUrl = (shareId) => `${window.location.origin}/live/${shareId}`;
-export const publicPerson = (playerById, teamId) => (uid) => { const p = playerById[uid] || {}; return { name: p.name || "Player", num: jerseyFor(p, teamId) }; };
+// Public pages are seen by anyone: a name that is really an email username
+// (no real name on the account) is shown as "Player" instead.
+const emailUser = (p) => String(p.email || "").split("@")[0].toLowerCase();
+export const publicPerson = (playerById, teamId) => (uid) => {
+  const p = playerById[uid] || {};
+  const raw = String(p.name || "").trim();
+  const name = !raw || raw.includes("@") || (emailUser(p) && raw.toLowerCase() === emailUser(p)) ? "Player" : raw;
+  return { name, num: jerseyFor(p, teamId) };
+};
 export const writePublicGame = (game, events, playerById, shareId = game.shareId) =>
   setDoc(doc(db, "publicGames", shareId), buildPublicGame(game, events, publicPerson(playerById, game.teamId), nowMs()));
 // Keep the public copy current while this screen is open (debounced).

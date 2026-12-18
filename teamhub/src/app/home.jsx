@@ -861,8 +861,10 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
     );
   })();
 
+  // Coaches don't see who logged meals (players' choice), so this card is
+  // off: it could only ever read 0.
   const nutritionComplianceSection = (() => {
-    if (!isAdmin) return null;
+    if (!isAdmin || !mealLogActivityToday.length) return null;
     const loggedUids = new Set(mealLogActivityToday.map((a) => a.uid));
     const rosterEmails = playersTotal;
     const loggedCount = loggedUids.size;
