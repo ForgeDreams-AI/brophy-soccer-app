@@ -894,43 +894,45 @@ export function StatsTable({ lines, playerById, season = false, highlightUid = n
 // dual split bar underneath. The leading side gets the strong color
 // (Brophy red on the left, dark slate on the right). them = null means we
 // do not track it for the opponent, so it shows a dash and no right bar.
+// FotMob-style stat row: Brophy left, label in the middle, opponent right.
+// Whoever leads gets their value in a colored pill (Brophy red / slate).
+// them = null: not logged for the opponent, shown as a dash.
 const StatRow = ({ label, us, them, pct = false, lowerBetter = false, seasonAvg = null }) => {
   const fmt = (v) => (v == null ? "–" : pct ? `${v}%` : v);
   const avgDiff = seasonAvg != null && seasonAvg > 0 && us != null ? Math.round((us - seasonAvg) * 10) / 10 : null;
   const avgGood = avgDiff != null && avgDiff !== 0 && (lowerBetter ? avgDiff < 0 : avgDiff > 0);
-  const hasBar = us != null && them != null;
-  const total = (us || 0) + (them || 0);
-  const share = pct ? (us || 0) : total ? Math.round(((us || 0) / total) * 100) : 50;
-  const usLead = hasBar && us !== them && (lowerBetter ? us < them : us > them);
-  const themLead = hasBar && us !== them && !usLead;
+  const both = us != null && them != null;
+  const usLead = both && us !== them && (lowerBetter ? us < them : us > them);
+  const themLead = both && us !== them && !usLead;
+  const pill = "inline-flex min-w-[40px] justify-center px-2.5 py-1 rounded-full text-[14px] font-black tabular-nums";
   return (
-    <div className="py-2">
-      <div className="flex items-baseline tabular-nums">
-        <span className="w-20 shrink-0 text-left">
-          <span className={`text-[15px] ${usLead ? "font-black" : "font-bold text-slate-700"}`} style={usLead ? { color: RED } : undefined}>{fmt(us)}</span>
-          {avgDiff != null && (
-            <span className="block text-[10px] font-bold tabular-nums" style={{ color: avgDiff === 0 ? "#94a3b8" : avgGood ? "#15803d" : "#b91c1c" }}
-              title={`Season average ${seasonAvg}${pct ? "%" : ""}`}>
-              {avgDiff > 0 ? "▲" : avgDiff < 0 ? "▼" : "="} avg {seasonAvg}{pct ? "%" : ""}
-            </span>
-          )}
-        </span>
-        <span className="flex-1 text-center text-[13px] font-medium text-slate-600">{label}</span>
-        <span className={`w-14 shrink-0 text-right text-[15px] ${themLead ? "font-black text-slate-900" : "font-bold text-slate-700"}`}>{fmt(them)}</span>
-      </div>
-      {hasBar && (
-        <div className="flex items-center gap-1.5 mt-1.5" aria-hidden="true">
-          <div className="flex-1 flex justify-end">
-            <div className="h-[5px] rounded-full" style={{ width: `${Math.max(share, 2)}%`, backgroundColor: usLead ? RED : "#cbd5e1" }} />
-          </div>
-          <div className="flex-1">
-            <div className="h-[5px] rounded-full" style={{ width: `${Math.max(100 - share, 2)}%`, backgroundColor: themLead ? "#334155" : "#cbd5e1" }} />
-          </div>
-        </div>
-      )}
+    <div className="py-2.5 flex items-center gap-2">
+      <span className="w-[72px] shrink-0">
+        <span className={usLead ? `${pill} text-white` : `${pill} text-slate-800`} style={usLead ? { backgroundColor: RED } : undefined}>{fmt(us)}</span>
+        {avgDiff != null && (
+          <span className="block pl-1 text-[10px] font-bold tabular-nums" style={{ color: avgDiff === 0 ? "#94a3b8" : avgGood ? "#15803d" : "#b91c1c" }} title={`Season average ${seasonAvg}${pct ? "%" : ""}`}>
+            {avgDiff > 0 ? "▲" : avgDiff < 0 ? "▼" : "="} avg {seasonAvg}{pct ? "%" : ""}
+          </span>
+        )}
+      </span>
+      <span className="flex-1 text-center text-[13px] font-semibold text-slate-600 leading-tight">{label}</span>
+      <span className="w-[72px] shrink-0 text-right">
+        <span className={themLead ? `${pill} text-white bg-slate-800` : `${pill} text-slate-800`}>{fmt(them)}</span>
+      </span>
     </div>
   );
 };
+
+// Ball possession, FotMob style: one bar split between the two teams.
+const PossessionBar = ({ us, label = "Ball possession" }) => (
+  <div className="py-2">
+    <div className="text-center text-[13px] font-semibold text-slate-600 mb-1.5">{label}</div>
+    <div className="flex h-8 rounded-full overflow-hidden text-[13px] font-black text-white tabular-nums">
+      <div className="flex items-center pl-3" style={{ width: `${Math.max(us, 12)}%`, backgroundColor: RED }}>{us}%</div>
+      <div className="flex-1 flex items-center justify-end pr-3 bg-slate-800">{100 - us}%</div>
+    </div>
+  </div>
+);
 
 // Team rating chip, FotMob colors: green is a big game, yellow is steady,
 // red is a rough one. Our own formula (lib/gameAnalytics playerRatings).
@@ -1030,8 +1032,10 @@ export function MatchStats({ game, events, opponent, seasonOthers = [] }) {
             )}
           </div>
           {sec.note && <p className="text-[11px] text-slate-400 mt-0.5">{sec.note}</p>}
-          <div className="divide-y divide-slate-50">
-            {sec.rows.map((r) => <StatRow key={r.label} {...r} seasonAvg={averages[`${sec.title}|${r.label}`] ?? null} />)}
+          <div className="divide-y divide-slate-100">
+            {sec.rows.map((r) => (r.pct && r.label === "Ball possession" && r.us != null
+              ? <PossessionBar key={r.label} us={r.us} />
+              : <StatRow key={r.label} {...r} seasonAvg={averages[`${sec.title}|${r.label}`] ?? null} />))}
           </div>
         </div>
         </div>
@@ -1471,6 +1475,97 @@ function GameAnalysisCard({ game, events, playerById, userUid, userName = "", se
   );
 }
 
+// ─── Game page pieces (FotMob style) ───────────────────────────────────────
+// Goals for the header: Brophy scorers by player, opponent goals by minute.
+function goalLines(events, playerById) {
+  const goals = [...events].filter((e) => e.type === "goal" || e.type === "opp_goal").sort((a, b) => (a.ms || 0) - (b.ms || 0));
+  const us = new Map(); const them = [];
+  for (const g of goals) {
+    const min = `${minuteOf(g.ms || 0)}′`;
+    if (g.type === "opp_goal") { them.push(g.how === "own" ? `${min} (OG)` : min); continue; }
+    const name = g.how === "own" || !g.uid ? "Own goal" : shortName(playerById[g.uid]?.name) || "Player";
+    us.set(name, [...(us.get(name) || []), g.how === "pen" ? `${min} (P)` : min]);
+  }
+  return { us: [...us.entries()].map(([n, m]) => `${n} ${m.join(", ")}`), them };
+}
+
+// Facts: goals, cards and subs, Brophy on the left and the opponent on the
+// right, minute in the middle, a line at half time (like FotMob).
+const KEY_TYPES = new Set(["goal", "opp_goal", "yellow", "red", "opp_yellow", "opp_red", "sub"]);
+function KeyEvents({ game, events, playerById }) {
+  const nm = (uid) => shortName(playerById[uid]?.name) || "Player";
+  const sorted = [...events].sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0));
+  const rows = [];
+  let lastHalf = 1;
+  for (let i = 0; i < sorted.length; i++) {
+    const e = sorted[i];
+    if (!KEY_TYPES.has(e.type)) continue;
+    if (e.type === "sub" && !e.inUid) continue;
+    const half = Number(e.half) || 1;
+    if (half > lastHalf) { rows.push({ divider: half === 2 ? "Half time" : half === 3 ? "Full time · overtime" : "Overtime 2", key: `h${half}` }); lastHalf = half; }
+    let icon = ""; let main = ""; let sub = "";
+    if (e.type === "goal") {
+      const a = sorted.slice(i + 1, i + 4).find((x) => x.type === "assist" && x.uid && (x.ms || 0) - (e.ms || 0) <= 120000);
+      icon = "⚽"; main = e.how === "own" || !e.uid ? "Own goal" : nm(e.uid);
+      sub = [GOAL_HOW_SHORT[e.how], a ? `assist ${nm(a.uid)}` : ""].filter(Boolean).join(" · ");
+    } else if (e.type === "opp_goal") { icon = "⚽"; main = game.opponent || "Opponent"; sub = e.how === "own" ? "own goal" : GOAL_HOW_SHORT[e.how] || "goal"; }
+    else if (e.type === "yellow" || e.type === "red") { icon = e.type === "red" ? "🟥" : "🟨"; main = nm(e.uid); }
+    else if (e.type === "opp_yellow" || e.type === "opp_red") { icon = e.type === "opp_red" ? "🟥" : "🟨"; main = game.opponent || "Opponent"; }
+    else if (e.type === "sub") { icon = "🔁"; main = nm(e.inUid); sub = e.outUid && e.outUid !== "__none__" ? `off ${nm(e.outUid)}` : "on"; }
+    rows.push({ key: e.id || `${i}`, side: e.type.startsWith("opp_") ? "them" : "us", min: minuteOf(e.ms || 0), icon, main, sub, big: e.type === "goal" || e.type === "opp_goal" });
+  }
+  const pens = shootoutScore(game);
+  if (!rows.length && !pens) return <p className="text-sm text-slate-400 text-center py-6">No goals, cards or subs yet.</p>;
+  const Side = ({ r, align }) => (
+    <div className={`flex-1 min-w-0 flex items-center gap-2 ${align === "right" ? "flex-row-reverse text-right" : ""}`}>
+      <span className="text-base shrink-0">{r.icon}</span>
+      <span className="min-w-0">
+        <span className={`block truncate text-[14px] ${r.big ? "font-black text-slate-900" : "font-semibold text-slate-800"}`}>{r.main}</span>
+        {r.sub && <span className="block truncate text-[11px] text-slate-500">{r.sub}</span>}
+      </span>
+    </div>
+  );
+  return (
+    <div>
+      <div className="flex justify-between text-[11px] font-black uppercase tracking-wider text-slate-400 pb-1"><span>Brophy</span><span className="truncate max-w-[50%]">{game.opponent || "Opponent"}</span></div>
+      <ul className="divide-y divide-slate-100">
+        {rows.map((r) => r.divider ? (
+          <li key={r.key} className="py-2 text-center text-[11px] font-black uppercase tracking-wider text-slate-400 bg-slate-50 rounded-lg my-1">{r.divider}</li>
+        ) : (
+          <li key={r.key} className="py-2.5 flex items-center gap-2">
+            {r.side === "us" ? <Side r={r} /> : <div className="flex-1" />}
+            <span className={`shrink-0 w-11 h-7 rounded-full flex items-center justify-center text-[12px] font-black tabular-nums ${r.big ? "text-white" : "bg-slate-100 text-slate-600"}`} style={r.big ? { backgroundColor: r.side === "us" ? RED : "#1e293b" } : undefined}>{r.min}′</span>
+            {r.side === "them" ? <Side r={r} align="right" /> : <div className="flex-1" />}
+          </li>
+        ))}
+        {pens && <li className="py-2.5 text-center text-[13px] font-black text-slate-800">Penalty shootout · Brophy {pens.us}–{pens.them} {game.opponent}</li>}
+      </ul>
+    </div>
+  );
+}
+const GOAL_HOW_SHORT = { corner: "from a corner", fk: "free kick", pen: "penalty" };
+
+// Plain-language "how the rating works", the same numbers playerRatings uses.
+function RatingsExplainer() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 mt-2">
+      <button onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-between text-[12px] font-bold text-slate-700">How the rating works <ChevronRight className={`w-4 h-4 transition-transform ${open ? "rotate-90" : ""}`} /></button>
+      {open && (
+        <div className="text-[12px] text-slate-600 leading-relaxed mt-1.5 space-y-1.5">
+          <p>Everyone starts at <b>6.0</b>. The stats logged in this game move it up or down. It never goes below 4.0 or above 10.0.</p>
+          <p><b>Up:</b> goal +1.0 · assist +0.7 · big chance made +0.25 · key pass +0.15 · shot on target (not a goal) +0.1 · save +0.25 · won the ball, tackle or interception +0.08 · foul won +0.08 · clearance, duel or header won +0.05 · cross +0.05 · good passing (10+ passes, most completed) up to +0.3.</p>
+          <p><b>Down:</b> red card −1.2 · yellow −0.3 · big chance missed −0.3 · foul −0.1 · lost the ball −0.08 · shot off target −0.05 · offside −0.05 · poor passing down to −0.3.</p>
+          <p><b>Clean sheet</b> (no goals against while on the field, 30+ min): keeper +0.5, defender +0.3, midfielder +0.15. Keepers lose 0.4 for each goal let in.</p>
+          <p>Most stats stop counting after a few in one game (for example 8 balls won), so one stat can't run away with it. Players with under 30 minutes are pulled toward 6.0, and "Top rated" needs 20+ minutes.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const PAGE_TABS = [["facts", "Facts"], ["stats", "Stats"], ["lineup", "Lineup"], ["players", "Players"]];
+
 function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, onTrack, onBack, highlightUid = null, onSendReport, people = [], userUid = "", userName = "", season = {} }) {
   const sc = score(events);
   const lines = playerLines(game, events);
@@ -1492,6 +1587,9 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
   const [story, setStory] = useState(null); // { url, blob } | "busy"
   const [statsCard, setStatsCard] = useState(null); // { url, blob } | "busy"
   const [pickedShot, setPickedShot] = useState(null);
+  const [tab, setTab] = useState("facts");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [fixOpen, setFixOpen] = useState(false);
   const pickPhoto = async (e) => {
     const file = e.target.files?.[0]; e.target.value = "";
     if (!file) return;
@@ -1542,121 +1640,190 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
       onBack();
     } catch (e) { toast("Couldn't delete — " + (e?.message || "")); }
   };
+  const goals = goalLines(events, playerById);
+  const isLive = game.status !== "final";
+  const card = "bg-white rounded-2xl border border-slate-100 shadow-sm p-4";
+  const btn = "h-12 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5";
   return (
-    <div className="px-5 pt-3 pb-8 space-y-4">
-      {onBack && <button onClick={onBack} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Game Stats</button>}
-      <div className="rounded-2xl text-white p-4 text-center" style={{ backgroundColor: RED }}>
-        <div className="text-[11px] font-bold uppercase tracking-wider text-white/80">{game.status === "final" ? "Final" : "🔴 Live"}{pensText(game) ? ` · ${pensText(game)}` : ""} · {game.date} · {game.homeAway === "away" ? "Away" : "Home"}</div>
-        {game.status !== "final" && (trackerStatus(game.tracker, "", nowMs()) !== "free" || game.createdByName) && (
-          <div className="text-[11px] font-semibold text-white/75 mt-0.5">
+    <div className="pb-8">
+      {/* ── Header: score and scorers, FotMob style ── */}
+      <div className="text-white px-5 pt-3 pb-4" style={{ backgroundColor: RED }}>
+        {onBack && <button onClick={onBack} className="text-xs font-semibold text-white/80 flex items-center gap-1 mb-2"><ChevronLeft className="w-3 h-3" /> Game Stats</button>}
+        <div className="text-center text-[11px] font-bold uppercase tracking-wider text-white/80">
+          {isLive ? "🔴 Live" : "Full time"} · {game.date} · {game.homeAway === "away" ? "Away" : "Home"}
+        </div>
+        {isLive && (trackerStatus(game.tracker, "", nowMs()) !== "free" || game.createdByName) && (
+          <div className="text-center text-[11px] font-semibold text-white/75 mt-0.5">
             {trackerStatus(game.tracker, "", nowMs()) !== "free" ? `${game.tracker.name || "Someone"} is tracking` : `Started by ${game.createdByName}`} · updates live
           </div>
         )}
-        <div className="flex items-center justify-center gap-5 mt-1">
-          <div><div className="text-[11px] font-bold text-white/80">Brophy</div><div className="text-4xl font-black tabular-nums">{sc.us}</div></div>
-          <div className="text-white/60 font-bold">–</div>
-          <div><div className="text-[11px] font-bold text-white/80 max-w-[120px] truncate">{game.opponent}</div><div className="text-4xl font-black tabular-nums">{sc.them}</div></div>
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 mt-2">
+          <div className="text-center min-w-0"><div className="text-[15px] font-black truncate">Brophy</div></div>
+          <div className="text-5xl font-black tabular-nums tracking-tight">{sc.us}<span className="text-white/50 mx-2">–</span>{sc.them}</div>
+          <div className="text-center min-w-0"><div className="text-[15px] font-black truncate">{game.opponent || "Opponent"}</div></div>
         </div>
-        {canRecord && (
-          <button onClick={onTrack} className="mt-3 h-11 px-5 rounded-full bg-white text-sm font-black inline-flex items-center gap-2" style={{ color: RED }}>
-            <Play className="w-4 h-4" /> {game.status === "final" ? "Edit stats" : "Open live tracker"}
-          </button>
+        {pensText(game) && <div className="text-center text-[12px] font-bold text-white/85 mt-1">{pensText(game)}</div>}
+        {(goals.us.length > 0 || goals.them.length > 0) && (
+          <div className="grid grid-cols-2 gap-6 mt-2 text-[11px] font-semibold text-white/85 leading-snug">
+            <div className="text-right">{goals.us.map((g) => <div key={g}>{g}</div>)}</div>
+            <div>{goals.them.map((g, i) => <div key={i}>{g}</div>)}</div>
+          </div>
         )}
-        {canRecord && game.status === "final" && (
+        {canRecord && (
+          <div className="flex justify-center mt-3">
+            <button onClick={onTrack} className="h-10 px-5 rounded-full bg-white text-sm font-black inline-flex items-center gap-2" style={{ color: RED }}>
+              <Play className="w-4 h-4" /> {isLive ? "Open live tracker" : "Edit stats"}
+            </button>
+          </div>
+        )}
+        {canRecord && !isLive && (
           <button onClick={async () => {
             if (!confirm("Reopen this game as LIVE? (Use this if End game was tapped by mistake.)")) return;
             try { await updateDoc(doc(db, "games", game.id), { status: "live" }); toast("Game reopened — tap the clock to keep going.", "success"); onTrack(); } catch (e) { toast("Couldn't reopen — " + (e?.message || "")); }
           }} className="block mx-auto mt-2 text-[12px] font-bold text-white/85 underline">Ended by mistake? Reopen game</button>
         )}
       </div>
-      <TopPerformersStrip game={game} events={events} playerById={playerById} ratings={ratings} />
-      <ScoutingCard game={game} events={events} />
-      <div className="grid grid-cols-2 gap-2">
-        <button onClick={makeStatsCard} disabled={statsCard === "busy"} className="col-span-2 h-12 rounded-2xl text-white text-sm font-black flex items-center justify-center gap-1.5 disabled:opacity-60" style={{ backgroundColor: RED }}>
-          <Share2 className="w-4 h-4" /> {statsCard === "busy" ? "Making the card…" : "Share stats card"}
-        </button>
-        {statsCard && statsCard !== "busy" && (
-          <Sheet title="Stats card" onClose={closeStatsCard}>
-            <img src={statsCard.url} alt="Stats card with the score, top stats and top performers" className="mx-auto rounded-2xl max-h-[60vh]" />
-            <button onClick={shareStatsCard} className="w-full h-14 mt-3 rounded-2xl text-white font-black" style={{ backgroundColor: RED }}>Share or save the card</button>
-            <p className="text-[11px] text-slate-500 text-center mt-2">One clean image: score, top stats and top performers.</p>
-          </Sheet>
-        )}
-        <button onClick={() => setReportOpen(true)} className="h-12 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5"><FileDown className="w-4 h-4" /> PDF report</button>
-        <button onClick={exportCsv} className="h-12 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5"><SheetIcon className="w-4 h-4" /> Export CSV</button>
-        <label className="col-span-2 h-12 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5 cursor-pointer">
-          <Camera className="w-4 h-4" /> {story === "busy" ? "Making the picture…" : "Share the score on a photo"}
-          <input type="file" accept="image/*" className="hidden" onChange={pickPhoto} />
-        </label>
-        {story && story !== "busy" && (
-          <Sheet title="Your story picture" onClose={closeStory}>
-            <img src={story.url} alt="Your photo with the score on it" className="mx-auto rounded-2xl max-h-[55vh]" />
-            <button onClick={shareStory} className="w-full h-14 mt-3 rounded-2xl text-white font-black" style={{ backgroundColor: RED }}>Share (Instagram, Messages…)</button>
-            <p className="text-[11px] text-slate-500 text-center mt-2">Made on your phone. The photo is not uploaded to the app.</p>
-          </Sheet>
-        )}
-        {isCoach && <div className="col-span-2"><GamecastCard game={game} events={events} playerById={playerById} /></div>}
-        {isCoach && onSendReport && (
-          <button onClick={send} disabled={sending} className={`col-span-2 h-14 rounded-2xl text-sm font-black flex items-center justify-center gap-2 disabled:opacity-60 ${game.status === "final" && !game.reportSentAt ? "text-white" : "bg-white border border-slate-200 text-slate-800"}`} style={game.status === "final" && !game.reportSentAt ? { backgroundColor: RED } : undefined}>
-            <Send className="w-4 h-4" /> {sending ? "Sending…" : game.reportSentAt ? "Send report again" : "Send report to team"}
-          </button>
-        )}
-        {isCoach && game.reportSentAt && <p className="col-span-2 text-[11px] text-slate-400 text-center -mt-1">Sent to team chat {new Date(game.reportSentAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>}
+
+      {/* ── Tabs ── */}
+      <div className="sticky top-0 z-10 bg-white border-b border-slate-200 flex">
+        {PAGE_TABS.map(([k, label]) => (
+          <button key={k} onClick={() => setTab(k)} className={`flex-1 h-11 text-[13px] font-black border-b-[3px] ${tab === k ? "text-slate-900" : "text-slate-400 border-transparent"}`} style={tab === k ? { borderColor: RED } : undefined}>{label}</button>
+        ))}
       </div>
-      <MatchStats game={game} events={events} opponent={game.opponent} seasonOthers={season.others || []} />
-      <FormationCard game={game} events={events} playerById={playerById} onEdit={canRecord && people.length > 0 ? () => setFormationOpen(true) : null} />
-      {canRecord && people.length > 0 && !(Array.isArray(game.slots) && game.slots.length) && (
-        <button onClick={() => setFormationOpen(true)} className="w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">Set the formation & positions (for pass direction)</button>
-      )}
-      {formationOpen && <FormationSheet game={game} events={events} players={people} playerById={playerById} onClose={() => setFormationOpen(false)} />}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-        <h4 className="font-bold text-sm text-slate-900">Shot map</h4>
-        <p className="text-[11px] text-slate-500 mb-2">Bigger dot, better chance (estimate from the spot). Tap a dot for the player and minute.</p>
-        <HalfPitch shots={shots} onShotTap={setPickedShot} selectedId={pickedShot?.id} />
-        <ShotLegend />
-        {pickedShot && (
-          <p className="text-[13px] font-semibold text-slate-800 text-center mt-2">
-            {pickedShot.uid ? shortName(playerById[pickedShot.uid]?.name) || "Player" : "Own goal"} · {minuteOf(pickedShot.ms || 0)}′ · {ACTION_LABEL[pickedShot.type] || pickedShot.type}
-            {shotQuality(pickedShot.x, pickedShot.y) != null && <span className="text-slate-500"> · chance quality est. {Math.round(shotQuality(pickedShot.x, pickedShot.y) * 100)}%</span>}
-          </p>
-        )}
-      </div>
-      {oppShotMarks(events).length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-          <h4 className="font-bold text-sm text-slate-900">Shots against</h4>
-          <p className="text-[11px] text-slate-500 mb-2">Where {game.opponent || "they"} shot from · our goal at the top</p>
-          <HalfPitch shots={oppShotMarks(events)} />
-          <ShotLegend />
+
+      <div className="px-5 pt-4 space-y-4">
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => setShareOpen(true)} className="h-11 rounded-2xl text-white text-sm font-black flex items-center justify-center gap-1.5" style={{ backgroundColor: RED }}><Share2 className="w-4 h-4" /> Share & export</button>
+          {canRecord
+            ? <button onClick={() => setFixOpen(true)} className="h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5"><Undo2 className="w-4 h-4" /> Fix this game</button>
+            : <button onClick={() => setTab("players")} className="h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5"><Users className="w-4 h-4" /> Player ratings</button>}
         </div>
-      )}
-      <GameInsights game={game} events={events} playerById={playerById} />
-      {isCoach && game.status === "final" && <GameAnalysisCard game={game} events={events} playerById={playerById} userUid={userUid} userName={userName} season={season} />}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-        <h4 className="font-bold text-sm text-slate-900 mb-1">Players</h4>
-        {best && playerById[best.uid] && (
-          <div className="flex items-center gap-2.5 rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2 mb-2">
-            <RatingChip rating={best.rating} />
-            <p className="text-[13px] text-slate-800"><b>Top rated: {shortName(playerById[best.uid].name)}</b> · {best.minutes} min</p>
+
+        {tab === "facts" && (<>
+          {best && playerById[best.uid] && (
+            <button onClick={() => setTab("players")} className={`${card} w-full text-left flex items-center gap-3`}>
+              <RatingChip rating={best.rating} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] font-black uppercase tracking-wider text-slate-400">Player of the match</span>
+                <span className="block text-[15px] font-black text-slate-900 truncate">{shortName(playerById[best.uid].name)}</span>
+                <span className="block text-[11px] text-slate-500">{best.minutes} min · highest rating</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-slate-300" />
+            </button>
+          )}
+          <div className={card}>
+            <h4 className="font-bold text-sm text-slate-900 mb-2">Key moments</h4>
+            <KeyEvents game={game} events={events} playerById={playerById} />
+          </div>
+          <TopPerformersStrip game={game} events={events} playerById={playerById} ratings={ratings} />
+          <ScoutingCard game={game} events={events} />
+          <GameInsights game={game} events={events} playerById={playerById} />
+          {isCoach && game.status === "final" && <GameAnalysisCard game={game} events={events} playerById={playerById} userUid={userUid} userName={userName} season={season} />}
+        </>)}
+
+        {tab === "stats" && (<>
+          <MatchStats game={game} events={events} opponent={game.opponent} seasonOthers={season.others || []} />
+          <div className={card}>
+            <h4 className="font-bold text-sm text-slate-900">Shot map</h4>
+            <p className="text-[11px] text-slate-500 mb-2">Bigger dot, better chance. Tap a dot for the player and minute.</p>
+            <HalfPitch shots={shots} onShotTap={setPickedShot} selectedId={pickedShot?.id} />
+            <ShotLegend />
+            {pickedShot && (
+              <p className="text-[13px] font-semibold text-slate-800 text-center mt-2">
+                {pickedShot.uid ? shortName(playerById[pickedShot.uid]?.name) || "Player" : "Own goal"} · {minuteOf(pickedShot.ms || 0)}′ · {ACTION_LABEL[pickedShot.type] || pickedShot.type}
+                {shotQuality(pickedShot.x, pickedShot.y) != null && <span className="text-slate-500"> · chance quality est. {Math.round(shotQuality(pickedShot.x, pickedShot.y) * 100)}%</span>}
+              </p>
+            )}
+          </div>
+          {oppShotMarks(events).length > 0 && (
+            <div className={card}>
+              <h4 className="font-bold text-sm text-slate-900">Shots against</h4>
+              <p className="text-[11px] text-slate-500 mb-2">Where {game.opponent || "they"} shot from · our goal at the top</p>
+              <HalfPitch shots={oppShotMarks(events)} />
+              <ShotLegend />
+            </div>
+          )}
+        </>)}
+
+        {tab === "lineup" && (<>
+          <FormationCard game={game} events={events} playerById={playerById} ratings={ratings} onEdit={canRecord && people.length > 0 ? () => setFormationOpen(true) : null} />
+          {canRecord && people.length > 0 && !(Array.isArray(game.slots) && game.slots.length) && (
+            <button onClick={() => setFormationOpen(true)} className="w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">Set the formation & positions</button>
+          )}
+        </>)}
+
+        {tab === "players" && (
+          <div className={card}>
+            <h4 className="font-bold text-sm text-slate-900 mb-1">Player ratings</h4>
+            {best && playerById[best.uid] && (
+              <div className="flex items-center gap-2.5 rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2 mb-2">
+                <RatingChip rating={best.rating} />
+                <p className="text-[13px] text-slate-800"><b>Top rated: {shortName(playerById[best.uid].name)}</b> · {best.minutes} min</p>
+              </div>
+            )}
+            <StatsTable lines={lines} playerById={playerById} highlightUid={highlightUid} ratings={ratings} />
+            <RatingsExplainer />
           </div>
         )}
-        <StatsTable lines={lines} playerById={playerById} highlightUid={highlightUid} ratings={ratings} />
-        <p className="text-[11px] text-slate-400 mt-2">Rtg is our own team rating from the stats logged in this game. Goals, assists, defensive work and saves raise it. Cards and lost balls lower it.</p>
       </div>
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-        <h4 className="font-bold text-sm text-slate-900 mb-1">Timeline</h4>
-        <p className="text-[11px] text-slate-400 -mt-0.5 mb-1">{canRecord ? "Wrong player? Tap the name. Wrong stat? Tap the bin." : ""}</p>
-        <EventFeed events={events} playerById={playerById} canDelete={canRecord} people={people} />
-      </div>
-      {canRecord && people.length > 0 && (
-        <div className="grid grid-cols-2 gap-2">
-          <button onClick={() => setFormationOpen(true)} className="h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">{Array.isArray(game.slots) && game.slots.length ? "Formation" : "Set formation"}</button>
-          <button onClick={() => setSubsOpen(true)} className="h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">Fix subs</button>
-        </div>
+
+      {/* ── Share & export ── */}
+      {shareOpen && (
+        <Sheet title="Share & export" onClose={() => setShareOpen(false)}>
+          <div className="space-y-2">
+            <button onClick={makeStatsCard} disabled={statsCard === "busy"} className="w-full h-12 rounded-2xl text-white text-sm font-black flex items-center justify-center gap-1.5 disabled:opacity-60" style={{ backgroundColor: RED }}>
+              <Share2 className="w-4 h-4" /> {statsCard === "busy" ? "Making the card…" : "Stats card picture"}
+            </button>
+            <label className={`${btn} w-full cursor-pointer`}>
+              <Camera className="w-4 h-4" /> {story === "busy" ? "Making the picture…" : "Score on your photo"}
+              <input type="file" accept="image/*" className="hidden" onChange={pickPhoto} />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => { setShareOpen(false); setReportOpen(true); }} className={btn}><FileDown className="w-4 h-4" /> PDF report</button>
+              <button onClick={exportCsv} className={btn}><SheetIcon className="w-4 h-4" /> Spreadsheet</button>
+            </div>
+            {isCoach && <GamecastCard game={game} events={events} playerById={playerById} />}
+            {isCoach && onSendReport && (
+              <button onClick={send} disabled={sending} className={`${btn} w-full disabled:opacity-60`}>
+                <Send className="w-4 h-4" /> {sending ? "Sending…" : game.reportSentAt ? "Send report to team again" : "Send report to team chat"}
+              </button>
+            )}
+            {isCoach && game.reportSentAt && <p className="text-[11px] text-slate-400 text-center">Sent to team chat {new Date(game.reportSentAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>}
+          </div>
+        </Sheet>
       )}
+      {statsCard && statsCard !== "busy" && (
+        <Sheet title="Stats card" onClose={closeStatsCard}>
+          <img src={statsCard.url} alt="Stats card with the score, top stats and top performers" className="mx-auto rounded-2xl max-h-[60vh]" />
+          <button onClick={shareStatsCard} className="w-full h-14 mt-3 rounded-2xl text-white font-black" style={{ backgroundColor: RED }}>Share or save the card</button>
+        </Sheet>
+      )}
+      {story && story !== "busy" && (
+        <Sheet title="Your story picture" onClose={closeStory}>
+          <img src={story.url} alt="Your photo with the score on it" className="mx-auto rounded-2xl max-h-[55vh]" />
+          <button onClick={shareStory} className="w-full h-14 mt-3 rounded-2xl text-white font-black" style={{ backgroundColor: RED }}>Share (Instagram, Messages…)</button>
+          <p className="text-[11px] text-slate-500 text-center mt-2">Made on your phone. The photo is not uploaded to the app.</p>
+        </Sheet>
+      )}
+
+      {/* ── Fix this game (coaches / stat keepers) ── */}
+      {fixOpen && (
+        <Sheet title="Fix this game" onClose={() => setFixOpen(false)}>
+          {people.length > 0 && (
+            <div className="grid grid-cols-3 gap-2 mb-3">
+              <button onClick={() => { setFixOpen(false); setStartersOpen(true); }} className="h-11 rounded-2xl bg-white border border-slate-200 text-[12px] font-bold text-slate-700">Starting 11</button>
+              <button onClick={() => { setFixOpen(false); setSubsOpen(true); }} className="h-11 rounded-2xl bg-white border border-slate-200 text-[12px] font-bold text-slate-700">Subs</button>
+              <button onClick={() => { setFixOpen(false); setFormationOpen(true); }} className="h-11 rounded-2xl bg-white border border-slate-200 text-[12px] font-bold text-slate-700">Formation</button>
+            </div>
+          )}
+          <p className="text-[12px] text-slate-500 mb-1">Every stat logged, newest first. Wrong player? Tap the name. Wrong stat? Tap the bin.</p>
+          <EventFeed events={events} playerById={playerById} canDelete={canRecord} people={people} />
+          {isCoach && <button onClick={del} className="w-full text-xs font-bold text-red-500 py-3 mt-2">Delete this game</button>}
+        </Sheet>
+      )}
+      {formationOpen && <FormationSheet game={game} events={events} players={people} playerById={playerById} onClose={() => setFormationOpen(false)} />}
       {subsOpen && <SubsEditorSheet game={game} events={events} players={people} playerById={playerById} onClose={() => setSubsOpen(false)} />}
-      {canRecord && people.length > 0 && <button onClick={() => setStartersOpen(true)} className="w-full h-11 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-700">Fix the starting 11</button>}
       {startersOpen && <EditStartersSheet game={game} players={people} onClose={() => setStartersOpen(false)} />}
-      {isCoach && <button onClick={del} className="w-full text-xs font-bold text-red-500 py-2">Delete this game</button>}
       {reportOpen && <GameReportSheet game={game} events={events} playerById={playerById} highlightUid={highlightUid} isCoach={isCoach} ratings={ratings} onClose={() => setReportOpen(false)} />}
     </div>
   );

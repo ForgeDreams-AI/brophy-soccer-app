@@ -147,7 +147,9 @@ export function FormationSheet({ game, events = [], players, playerById, onClose
 
 // Read-only: the starting formation with each spot's starter and the subs
 // who took that spot after them.
-export function FormationCard({ game, events, playerById, onEdit }) {
+// FotMob-style rating badge on the lineup (same colors as RatingChip).
+const ratingBg = (r) => (r >= 7.5 ? "#15803d" : r >= 6.5 ? "#65a30d" : r >= 5.5 ? "#ca8a04" : "#dc2626");
+export function FormationCard({ game, events, playerById, onEdit, ratings = null }) {
   if (!Array.isArray(game.slots) || !game.slots.length) return null;
   const { bySlot } = slotTimeline(game.slots, events, clockMs(game.clock));
   return (
@@ -163,6 +165,7 @@ export function FormationCard({ game, events, playerById, onEdit }) {
           return (
             <>
               <span className="text-[10px] font-black text-white/80">{sl.label}</span>
+              {first && ratings?.[first.uid] && <span className="text-[10px] font-black text-white px-1.5 rounded-md tabular-nums" style={{ backgroundColor: ratingBg(ratings[first.uid].rating) }}>{ratings[first.uid].rating.toFixed(1)}</span>}
               <span className="text-[11px] font-black text-white leading-tight drop-shadow">{first ? shortName(playerById[first.uid]?.name) || "?" : "—"}</span>
               {spells.slice(1).map((sp, i) => (
                 <span key={i} className={`text-[10px] font-semibold leading-tight drop-shadow ${sp.moved ? "text-sky-200" : "text-yellow-200"}`}>{sp.moved ? "↔" : "↳"} {shortName(playerById[sp.uid]?.name) || "?"} {minuteOf(sp.from)}′</span>
