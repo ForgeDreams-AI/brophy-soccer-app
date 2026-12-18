@@ -119,7 +119,17 @@ service cloud.firestore {
         && msg.get('pinned', false) == false // only coaches pin
         // The name shown on the message (and in its push) must be the
         // poster's own profile name — no posting as "Coach".
-        && (me().get('name', '') == '' || msg.get('sender', '') == me().get('name', ''));
+        // Always required now (no blank-name bypass): the app makes every
+        // player enter a real name before they can use it.
+        && me().get('name', '') != ''
+        && msg.get('sender', '') == me().get('name', '');
+    }
+
+    // A profile name a player may give themselves: 2-40 characters and not
+    // posing as staff ("Coach …"). Staff names are set by the org admin.
+    function okPlayerName(n) {
+      return n is string && n.size() >= 2 && n.size() <= 40
+        && !n.lower().matches('.*coach.*');
     }
 
     // Teams: the three Brophy teams. Coaches may create their own team's doc
@@ -140,7 +150,11 @@ service cloud.firestore {
         && exists(path)
         && get(path).data.get('teamId', '') == d.primaryTeamId
         && d.role == 'player'
-        && (get(path).data.get('expiresAt', null) == null || get(path).data.expiresAt > request.time)
+        // Every link expires: old links made with no end date stop working
+        // 30 days after they were made (security review 2026-12-18).
+        && (get(path).data.get('expiresAt', null) == null
+              ? get(path).data.get('createdAt', timestamp.value(0)) > request.time - duration.value(30, 'd')
+              : get(path).data.expiresAt > request.time)
         && (get(path).data.get('maxUses', null) == null || get(path).data.get('uses', 0) < get(path).data.maxUses)
         // The same batch must count this use, so a capped link can't admit
         // unlimited accounts (useAuth writes profile + bump together).
@@ -207,7 +221,12 @@ service cloud.firestore {
                  .hasOnly(['fcmTokens', 'notificationsEnabledAt', 'name', 'initials', 'photoURL', 'photoPath', 'notifPrefs', 'inviteCode'])
             // inviteCode can only be REMOVED by its owner (it's cleared right
             // after sign-up so teammates can't read it off the profile).
-            && !request.resource.data.keys().hasAny(['inviteCode']));
+            && !request.resource.data.keys().hasAny(['inviteCode'])
+            // A changed name must be a real one, and a player can't call
+            // themselves "Coach" (chat shows this name, and pushes use it).
+            && (request.resource.data.get('name', '') == resource.data.get('name', '')
+                || resource.data.get('role', 'player') in ['admin', 'orgAdmin']
+                || okPlayerName(request.resource.data.get('name', ''))));
       allow delete: if isOrgAdmin() && uid != request.auth.uid;
     }
 
@@ -524,7 +543,8 @@ service cloud.firestore {
                     && (isTeamCoachOf(wTeam()) || isOrgAdmin()
                         || (request.resource.data.threadId == request.auth.uid
                             && request.resource.data.get('isCoach', false) == false
-                            && (me().get('name', '') == '' || request.resource.data.get('senderName', '') == me().get('name', ''))));
+                            && me().get('name', '') != ''
+                            && request.resource.data.get('senderName', '') == me().get('name', '')));
       // Nobody can move a DM to another team / thread or change who sent it.
       allow update: if ((isTeamCoachOf(rTeam()) || isOrgAdmin()) && teamUnchanged()
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['threadId', 'senderUid']))
@@ -744,6 +764,9 @@ service cloud.firestore {
         && request.resource.data.createdByUid == request.auth.uid
         && request.resource.data.get('code', '') == code
         && request.resource.data.get('uses', -1) == 0
+        // New links must expire, within about a month.
+        && request.resource.data.get('expiresAt', null) is timestamp
+        && request.resource.data.expiresAt <= request.time + duration.value(32, 'd')
         && request.resource.data.diff({}).affectedKeys()
              .hasOnly(['teamId', 'createdByUid', 'createdByName', 'code', 'createdAt', 'expiresAt', 'maxUses', 'uses']);
       allow update: if isOrgAdmin()

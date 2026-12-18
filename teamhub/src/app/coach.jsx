@@ -737,7 +737,10 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
     setInviteTeamId(activeTeamId);
     setLinkTeamId(activeTeamId);
   }
-  const [linkExpiry, setLinkExpiry] = useState("");
+  // Invite links expire: 7 days by default, at most 30 (a forwarded or
+  // screenshotted link can't let strangers join forever).
+  const plusDays = (n) => teamDateKey(new Date(new Date().getTime() + n * 86400000));
+  const [linkExpiry, setLinkExpiry] = useState(() => plusDays(7));
   const [linkMaxUses, setLinkMaxUses] = useState("");
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkMsg, setLinkMsg] = useState("");
@@ -793,11 +796,12 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
     setLinkBusy(true);
     try {
       const maxUses = linkMaxUses.trim() ? Math.max(1, parseInt(linkMaxUses, 10) || 0) : null;
-      const expiresAt = linkExpiry ? new Date(`${linkExpiry}T23:59:59`) : null;
+      const day = linkExpiry && linkExpiry <= plusDays(30) ? linkExpiry : plusDays(linkExpiry ? 30 : 7);
+      const expiresAt = new Date(`${day}T23:59:59`);
       const code = await addInviteLink(linkTeamId, { expiresAt, maxUses });
       const url = `${window.location.origin}/?invite=${code}`;
       setLastLink({ code, url });
-      setLinkExpiry("");
+      setLinkExpiry(plusDays(7));
       setLinkMaxUses("");
       setLinkMsg(`Link created for ${getTeam(linkTeamId).shortName}.`);
     } catch (e) {
@@ -948,10 +952,12 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
         )}
         <div className="flex gap-2">
           <label className="flex-1 min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-1">Expires (optional)</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-1">Expires (max 30 days)</span>
             <input
               type="date"
               value={linkExpiry}
+              min={plusDays(0)}
+              max={plusDays(30)}
               onChange={(e) => setLinkExpiry(e.target.value)}
               className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-200"
             />

@@ -173,6 +173,13 @@ async function teamCoachUidsForTeam(teamId) {
   return snap.docs.filter((d) => d.data().role === "admin").map((d) => d.id);
 }
 
+// Everyone on a team (uids). Every push aimed at named people is narrowed to
+// this, because the names come from a client (security review 2026-12-18).
+async function teamMemberUidSet(teamId) {
+  if (!teamId) return new Set();
+  return new Set((await db.collection("users").where("teamIds", "array-contains", teamId).get()).docs.map((d) => d.id));
+}
+
 // Resolve an assignment/visibleTo audience to FCM tokens. Empty audience =
 // everyone on the team; otherwise the union of listed emails + members of
 // listed groups (group memberUids may hold either uids or emails) + listed
@@ -194,7 +201,10 @@ async function tokensForAudience(visibleTo, { teamId, excludeUid } = {}) {
     .filter((m) => emailSet.has((m.email || "").toLowerCase()) || groupMembers.has(m.uid) || groupMembers.has(m.email))
     .map((m) => m.uid);
   const coaches = await coachUidsForTeam(teamId);
-  return tokensForUids([...recipientUids, ...directUids, ...coaches], { excludeUid });
+  // Only people on this team: no teamId means no named recipients at all.
+  const onTeam = await teamMemberUidSet(teamId);
+  const named = [...recipientUids, ...directUids].filter((u) => onTeam.has(u));
+  return tokensForUids([...named, ...coaches], { excludeUid });
 }
 
 // Resolve a doc's flattened `audienceKeys` — the same array the security rules
@@ -471,7 +481,10 @@ exports.onDMCreated = onDocumentCreated("dms/{id}", async (event) => {
   const adminSnap = await db.collection("dms").where("teamId", "==", data.teamId).where("threadId", "==", data.threadId).get();
   const orgAdmins = (await db.collection("users").where("role", "==", "orgAdmin").get()).docs.map((d) => d.id);
   const joined = orgAdmins.filter((uid) => adminSnap.docs.some((d) => d.data().senderUid === uid));
-  const recipients = [...new Set([data.threadId, ...admins, ...joined])].filter((uid) => uid && uid !== data.senderUid);
+  // The thread owner must be on the DM's team (a coach can't open a DM
+  // "thread" with another team's player and push to them).
+  const onTeam = await teamMemberUidSet(data.teamId);
+  const recipients = [...new Set([data.threadId, ...admins, ...joined])].filter((uid) => uid && uid !== data.senderUid && (onTeam.has(uid) || joined.includes(uid)));
   const bundle = await tokensForUids(recipients);
   // WhatsApp-style DM: the sender's name on top, messages stack per thread.
   await sendToTokens(bundle, {
@@ -495,6 +508,7 @@ exports.onEventDelegated = onDocumentWritten("events/{id}", async (event) => {
   const runBy = after.runByUid;
   if (!runBy) return;
   if (before && before.runByUid === runBy) return; // assignment unchanged
+  if (!(await teamMemberUidSet(after.teamId)).has(runBy)) return; // only a coach on this event's team
   const when = [after.date, after.start && `· ${after.start}`].filter(Boolean).join(" ");
   const bundle = await tokensForUids([runBy]);
   await sendToTokens(bundle, {
@@ -716,6 +730,11 @@ async function processScheduledItems(now) {
         if (d.channel && d.channel !== "team") {
           const chDoc = await db.doc(`chatGroups/${d.channel}`).get();
           if (chDoc.exists && chDoc.data().teamId) pollTeamId = chDoc.data().teamId;
+          // A channel of another team: never post into it.
+          if (d.teamId && pollTeamId !== d.teamId) {
+            await doc.ref.update({ sent: true, repeat: "none", lastError: "That group chat belongs to another team — not sent." });
+            continue;
+          }
         }
         await db.collection("messages").add({
           senderUid: d.createdByUid || "",

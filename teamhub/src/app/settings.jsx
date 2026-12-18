@@ -73,6 +73,7 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
     const name = nameInput.trim();
     if (!name || name === user.name) { setEditingName(false); return; }
     if (name.split(/\s+/).length < 2) { setErr("Please enter your first and last name."); return; }
+    if (badPlayerName(user, name)) { setErr(BAD_NAME_MSG); return; }
     setSavingName(true);
     setErr("");
     try {
@@ -494,6 +495,11 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
 
 // Blocking gate shown when a player's profile still has the auto-generated name
 // (email prefix / single word) so the roster can show real names.
+// Players can't name themselves "Coach …" (the database refuses it too).
+const isStaff = (u) => u?.role === "admin" || u?.role === "orgAdmin";
+const badPlayerName = (u, name) => !isStaff(u) && (/coach/i.test(name) || name.length > 40);
+const BAD_NAME_MSG = "Use your own first and last name (40 characters max, and not \"Coach\").";
+
 export const NameGate = ({ user, onDone }) => {
   const prefix = (user.email || "").split("@")[0];
   const auto = !user.name || user.name.trim() === prefix || !user.name.trim().includes(" ");
@@ -505,6 +511,7 @@ export const NameGate = ({ user, onDone }) => {
   const save = async () => {
     const name = `${first.trim()} ${last.trim()}`.replace(/\s+/g, " ").trim();
     if (!first.trim() || !last.trim()) { setErr("Please enter your first and last name."); return; }
+    if (badPlayerName(user, name)) { setErr(BAD_NAME_MSG); return; }
     setBusy(true); setErr("");
     try { await updateDoc(doc(db, "users", user.uid), { name, initials: initialsOf(name) }); onDone?.(); }
     catch (e) { setErr(e.message || "Couldn't save — try again."); setBusy(false); }

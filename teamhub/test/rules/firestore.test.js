@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, test } from 'vitest'
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
 import {
-  Timestamp, serverTimestamp, collection, deleteDoc, doc, getDoc, getDocs, increment, query, setDoc, updateDoc, where, writeBatch,
+  Timestamp, serverTimestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, increment, query, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { as, makeEnv, seed, seedUsers } from './helpers.js'
 
@@ -119,6 +119,19 @@ describe('invite links (F01 + F40)', () => {
     await assertFails(setDoc(doc(newbie().firestore(), 'users/newbie'), linkProfile({ inviteCode: '' })))
   })
 
+  test('an old link with no end date stops working 30 days after it was made', async () => {
+    await seed(env, 'inviteLinks/CODE1', link({ createdAt: Timestamp.fromMillis(Date.now() - 31 * 24 * HOUR) }))
+    await assertFails(redeem(newbie().firestore()))
+  })
+
+  test('new links must expire within about a month', async () => {
+    const db = as(env, 'coachJ').firestore()
+    const base = { teamId: 'jvb', createdByUid: 'coachJ', createdByName: 'Coach J', createdAt: Timestamp.now(), maxUses: null, uses: 0 }
+    await assertFails(setDoc(doc(db, 'inviteLinks/NOEXP'), { ...base, code: 'NOEXP', expiresAt: null }))
+    await assertFails(setDoc(doc(db, 'inviteLinks/LONG'), { ...base, code: 'LONG', expiresAt: Timestamp.fromMillis(Date.now() + 60 * 24 * HOUR) }))
+    await assertSucceeds(setDoc(doc(db, 'inviteLinks/WEEK'), { ...base, code: 'WEEK', expiresAt: Timestamp.fromMillis(Date.now() + 7 * 24 * HOUR) }))
+  })
+
   test('coach can still change expiry / cap', async () => {
     await seed(env, 'inviteLinks/CODE1', link())
     await assertSucceeds(updateDoc(doc(as(env, 'coachJ').firestore(), 'inviteLinks/CODE1'), { maxUses: 10 }))
@@ -174,6 +187,20 @@ describe('invitedEmails read (F05)', () => {
     await assertSucceeds(getDoc(doc(as(env, 'coachV').firestore(), 'invitedEmails/someone@example.com')))
     await assertSucceeds(getDoc(doc(as(env, 'org').firestore(), 'invitedEmails/someone@example.com')))
     await assertFails(getDoc(doc(as(env, 'coachJ').firestore(), 'invitedEmails/someone@example.com')))
+  })
+})
+
+describe('chat names can\'t be faked (2026-12-18)', () => {
+  test('a player can\'t rename themselves "Coach …" or to a blank name', async () => {
+    const db = as(env, 'p1').firestore()
+    await assertFails(updateDoc(doc(db, 'users/p1'), { name: 'Coach V' }))
+    await assertFails(updateDoc(doc(db, 'users/p1'), { name: '' }))
+    await assertSucceeds(updateDoc(doc(db, 'users/p1'), { name: 'Sam Player' }))
+  })
+  test('a player with a blank name can\'t post under a made-up name', async () => {
+    await seed(env, 'users/p1', { name: '', email: 'p1@example.com', role: 'player', teamIds: ['varsity'], primaryTeamId: 'varsity' })
+    const db = as(env, 'p1').firestore()
+    await assertFails(addDoc(collection(db, 'messages'), { senderUid: 'p1', sender: 'Coach V', text: 'practice cancelled', teamId: 'varsity', channel: 'team', audienceKeys: ['*'], isCoach: false, pinned: false }))
   })
 })
 
