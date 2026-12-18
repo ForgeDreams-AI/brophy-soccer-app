@@ -190,6 +190,11 @@ describe('wellness / water / mealLogActivity (F10)', () => {
     await assertSucceeds(setDoc(doc(db, 'wellnessCheckins/p1_2026-11-20'), { ...data, energy: 5 }))
     await assertFails(setDoc(doc(db, 'wellnessCheckins/p1_2026-11-21'), { ...data, uid: 'p2' }))
   })
+  test('a player can\'t create a teammate\'s future wellness or water day (squatting)', async () => {
+    const db = as(env, 'p1').firestore()
+    await assertFails(setDoc(doc(db, 'wellnessCheckins/p2_2026-12-30'), { uid: 'p1', teamId: 'varsity', date: '2026-12-30', energy: 1 }))
+    await assertFails(setDoc(doc(db, 'water/p2_2026-12-30'), { uid: 'p1', date: '2026-12-30', glasses: 0 }))
+  })
   test('water: own create/update ok, overwrite of another\'s denied, delete denied', async () => {
     await seed(env, 'water/p2_2026-11-20', { uid: 'p2', date: '2026-11-20', glasses: 3 })
     const db = as(env, 'p1').firestore()

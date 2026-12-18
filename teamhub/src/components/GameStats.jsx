@@ -2334,7 +2334,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
   const keeperUids = useMemo(() => statKeepers?.uids || [], [statKeepers]);
   useEffect(() => {
     if (!isCoach || !setStatKeepers || !keeperUids.length || !(allUsers || []).length) return;
-    const roster = Object.fromEntries(players.map((p) => [p.id, { name: p.name || "", initials: p.initials || "", photoURL: p.photoURL || "" }]));
+    const roster = Object.fromEntries(players.map((p) => [p.id, { name: p.name || "", initials: p.initials || "" }]));
     // Compare without caring about key order (Firestore may return maps in another order).
     if (!sameRoster(roster, statKeepers?.roster || {})) setStatKeepers(keeperUids, roster).catch(() => {});
   }, [isCoach, setStatKeepers, keeperUids, allUsers, players, statKeepers]);
@@ -2488,7 +2488,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
       )}
 
       {keepersOpen && <StatKeepersSheet allUsers={allUsers} activeTeamId={activeTeamId} players={players} current={keeperUids} onSave={async (uids) => {
-        const roster = Object.fromEntries(players.map((p) => [p.id, { name: p.name || "", initials: p.initials || "", photoURL: p.photoURL || "" }]));
+        const roster = Object.fromEntries(players.map((p) => [p.id, { name: p.name || "", initials: p.initials || "" }]));
         try { await setStatKeepers(uids, roster); toast(uids.length ? "Stat keepers saved." : "No stat keepers now.", "success"); setKeepersOpen(false); } catch (e) { toast("Couldn't save — " + (e?.message || "")); }
       }} onClose={() => setKeepersOpen(false)} />}
       {newOpen && <NewGameSheet players={players} lineups={lineups} onCreate={createGame} onClose={() => setNewOpen(false)} />}

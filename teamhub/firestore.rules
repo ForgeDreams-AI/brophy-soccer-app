@@ -638,7 +638,8 @@ service cloud.firestore {
     // writing their own uid into it.
     match /wellnessCheckins/{docId} {
       allow read:  if isCoachOf(rTeam()) || isOwner(resource.data.uid);
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && isMemberOf(wTeam());
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && isMemberOf(wTeam())
+        && docId.matches(request.auth.uid + '_.*');  // ids are uid_date: no squatting a teammate's day
       allow update: if signedIn() && request.resource.data.uid == request.auth.uid && isMemberOf(wTeam())
         && resource.data.uid == request.auth.uid;
       allow delete: if coachDelete();
@@ -765,7 +766,8 @@ service cloud.firestore {
     // own; an update must start from their own doc. No deletes.
     match /water/{docId} {
       allow read:   if signedIn() && resource.data.uid == request.auth.uid;
-      allow create: if hasProfile() && request.resource.data.uid == request.auth.uid;
+      allow create: if hasProfile() && request.resource.data.uid == request.auth.uid
+        && docId.matches(request.auth.uid + '_.*');
       allow update: if hasProfile() && request.resource.data.uid == request.auth.uid
         && resource.data.uid == request.auth.uid;
     }
