@@ -80,3 +80,15 @@ body {
   from { transform: translateY(-120%); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
+
+/* No zooming in and out on phones.
+   - iPhone zooms into any text box under 16px when you tap it, and stays
+     zoomed. On touch screens, text boxes are at least 16px so it never does.
+   - Double-tap-to-zoom is turned off (taps also respond faster).
+   Pinch-to-zoom still works, for anyone who needs bigger text. */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select { font-size: max(16px, 1em) !important; }
+}

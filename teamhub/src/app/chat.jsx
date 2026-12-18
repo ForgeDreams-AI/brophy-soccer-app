@@ -1,6 +1,6 @@
 // Split out of TeamHubRoles.jsx (F81). Area: chat.
 // Every top-level declaration here is exported for the other app modules.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, BarChart3, Bell, BellOff, Camera, Check, ChevronDown, ChevronLeft, ChevronUp, Clock, Copy, Eye, FileText, Folder, Hash, Image as ImageIcon, Layers, Link as LinkIcon, Maximize2, Paperclip, Pin, Play, Plus, Repeat, Reply, Settings, Trash2, Video, X } from "lucide-react";
 import { collection, deleteField, doc, getDocs, updateDoc } from "firebase/firestore";
 import { db, storage } from "../firebase";
@@ -1367,6 +1367,107 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
     return out;
   }, [channelMessages, announcements, effectiveChannel]);
 
+  // Speed: draw only the newest messages (more on "Show earlier"), and keep
+  // the drawn list from being rebuilt on every keystroke in the message box.
+  // Handlers go through a ref so the memoized list always calls the latest.
+  const FEED_STEP = 60;
+  const winKey = `${activeConv || ""}|${effectiveChannel || ""}`;
+  const [win, setWin] = useState({ conv: winKey, n: FEED_STEP });
+  const shownN = win.conv === winKey ? win.n : FEED_STEP;
+  const h = useRef({});
+  useLayoutEffect(() => { h.current = { voteOnPoll, openVoters, openSeen, onOpenDocument, deleteAnnouncement }; });
+  const hasDeleteAnnouncement = !!deleteAnnouncement;
+  const call = useCallback((name, ...args) => h.current[name]?.(...args), []);
+  const removeAnnouncement = useCallback((id) => { Promise.resolve(h.current.deleteAnnouncement?.(id)).catch(reportError("Couldn't delete the announcement")); }, []);
+  const vis = useMemo(() => stream.slice(-shownN), [stream, shownN]);
+  // The handlers below only read the ref when tapped, never while drawing.
+  /* eslint-disable react-hooks/refs */
+  const feedItems = useMemo(() => vis.map((item, idx) => {
+              if (item.kind === "divider") return <div key={item.id} className="pt-3"><DateDivider label={item.label} /></div>;
+              if (item.kind === "announcement") {
+                const a = item.announcement;
+                return (
+                  <div key={item.id} className="mt-3 rounded-2xl p-3.5 shadow-sm border" style={{ backgroundColor: COLORS.accentSoft, borderColor: COLORS.accent }}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5" style={{ color: COLORS.accent }}><Bell className="w-3 h-3" /> Announcement</span>
+                      {isAdmin && hasDeleteAnnouncement && <button onClick={() => { if (confirm("Delete this announcement?")) removeAnnouncement(a.id); }} className="text-slate-400 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>}
+                    </div>
+                    <div className="text-sm font-bold text-slate-900 mt-1">{a.title}</div>
+                    {a.body && <div className="text-xs text-slate-600 mt-0.5 leading-snug">{a.body}</div>}
+                  </div>
+                );
+              }
+              const m = item.message;
+              const own = isOwn(m);
+              // iMessage-style grouping: consecutive messages from one sender
+              // (within 5 min) share one name, one avatar and one timestamp.
+              const sameSender = (o) => o && o.kind === "msg" && o.message.senderUid === m.senderUid
+                && Math.abs(tsMs(o.message.createdAt) - tsMs(m.createdAt)) < GROUP_GAP_MS;
+              const first = !sameSender(vis[idx - 1]);
+              const last = !sameSender(vis[idx + 1]);
+              const seenN = own ? readByCount(m) : 0;
+              const reacted = m.reactions && Object.keys(m.reactions).length > 0;
+              const status = seenN ? `Read by ${seenN}` : "Delivered";
+              return (
+                <div key={m.id} className={`flex items-end gap-2 ${own ? "justify-end" : "justify-start"} ${first ? "mt-3" : "mt-0.5"} ${reacted ? "pt-2.5" : ""}`}>
+                  {!own && (last ? <Avatar initials={m.initials} size={28} bg={m.isCoach ? COLORS.primary : "#94a3b8"} className="flex-shrink-0" /> : <div className="w-7 flex-shrink-0" />)}
+                  <div className={`max-w-[78%] flex flex-col ${own ? "items-end" : "items-start"}`}>
+                    {!own && first && (
+                      <div className="flex items-baseline gap-1.5 mb-0.5 px-3">
+                        <span className="text-[11px] font-semibold text-slate-500">{m.sender}</span>
+                        {m.isCoach && <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: COLORS.accent }}>Coach</span>}
+                      </div>
+                    )}
+                    {m.replyToId && m.replyToSender && (
+                      <div className="text-[11px] mb-0.5 px-3 py-1 rounded-2xl max-w-full border border-slate-200 bg-white/70 text-slate-500 truncate">
+                        <Reply className="w-3 h-3 inline -mt-0.5 mr-1" /><span className="font-semibold text-slate-600">{m.replyToSender}</span> {m.replyToText}
+                      </div>
+                    )}
+                    <LongPress onLong={() => setActionMsg(m)} className="relative max-w-full select-none">
+                      <ReactionBadge reactions={m.reactions} myUid={user.uid} own={own} onClick={() => setActionMsg(m)} />
+                      {m.kind === "poll" ? (
+                        <PollCard message={m} own={own} myUid={user.uid} onVote={(idx2) => call("voteOnPoll", m.id, idx2)} isAdmin={isAdmin} onSeeVoters={() => call("openVoters", m)} />
+                      ) : (
+                        <div className="overflow-hidden" style={{ borderRadius: bubbleRadius(own, first, last), backgroundColor: own ? COLORS.primary : IOS_GRAY, color: own ? "#fff" : "#0F172A" }}>
+                          {m.attachment?.type === "image" && m.attachment.url && (
+                            <a href={m.attachment.url} target="_blank" rel="noopener noreferrer" className="block">
+                              <img src={m.attachment.url} alt="" className="w-full max-h-80 object-cover" loading="lazy" />
+                            </a>
+                          )}
+                          {m.attachment?.type === "video" && m.attachment.url && (
+                            <div className="relative">
+                              <video src={m.attachment.url} controls playsInline preload="metadata" className="w-full max-h-80 object-cover" />
+                              <button onClick={() => setVideoViewer(m.attachment.url)} aria-label="Watch fullscreen" title="Watch fullscreen" className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center"><Maximize2 className="w-4 h-4" /></button>
+                            </div>
+                          )}
+                          {m.text && !(isTrainLink(m.attachment) && m.text === trainLinkText(m.attachment)) && <p className="text-[15px] leading-snug break-words px-3.5 py-2"><Linkify>{m.text}</Linkify></p>}
+                          {isTrainLink(m.attachment) ? (
+                            <LibraryLinkCard a={m.attachment} own={own} onOpen={(x) => call("onOpenDocument", x)} />
+                          ) : m.attachment && m.attachment.type !== "image" && m.attachment.type !== "video" && (
+                            m.attachment.type === "file" && m.attachment.url ? (
+                              <a href={m.attachment.url} target="_blank" rel="noopener noreferrer" className={`mx-2 my-2 rounded-xl p-2 flex items-center gap-2 ${own ? "bg-white/15" : "bg-white/70"}`}><AttIcon type={m.attachment.type} /><span className="text-[12px] font-semibold truncate">{m.attachment.name}</span></a>
+                            ) : (
+                              <div className={`mx-2 my-2 rounded-xl p-2 flex items-center gap-2 ${own ? "bg-white/15" : "bg-white/70"}`}><AttIcon type={m.attachment.type} /><span className="text-[12px] font-semibold truncate">{m.attachment.name}</span></div>
+                            )
+                          )}
+                        </div>
+                      )}
+                    </LongPress>
+                    {last && (
+                      <div className="flex items-center gap-1 mt-1 px-1 text-[11px] text-slate-400">
+                        {m.pinned && <Pin className="w-3 h-3 text-orange-500" />}
+                        <span>{formatTime(m.createdAt)}</span>
+                        {own && (isAdmin
+                          ? <button onClick={() => call("openSeen", m)} className="font-medium hover:underline">· {status}</button>
+                          : <span className="font-medium">· {status}</span>)}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            }), [vis, user.uid, isAdmin, hasDeleteAnnouncement]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* eslint-enable react-hooks/refs */
+
   // DM thread with the same day dividers interleaved (kept chronological).
   const dmStream = useMemo(() => {
     const out = [];
@@ -1688,90 +1789,10 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
             )}
             {isLoading(messages) && <p className="text-center text-xs text-slate-400 py-6">Loading messages…</p>}
             {!isLoading(messages) && stream.length === 0 && <p className="text-center text-xs text-slate-400 italic py-6">No messages here yet. Say hello!</p>}
-            {stream.map((item, idx) => {
-              if (item.kind === "divider") return <div key={item.id} className="pt-3"><DateDivider label={item.label} /></div>;
-              if (item.kind === "announcement") {
-                const a = item.announcement;
-                return (
-                  <div key={item.id} className="mt-3 rounded-2xl p-3.5 shadow-sm border" style={{ backgroundColor: COLORS.accentSoft, borderColor: COLORS.accent }}>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5" style={{ color: COLORS.accent }}><Bell className="w-3 h-3" /> Announcement</span>
-                      {isAdmin && deleteAnnouncement && <button onClick={() => { if (confirm("Delete this announcement?")) deleteAnnouncement(a.id).catch(reportError("Couldn't delete the announcement")); }} className="text-slate-400 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>}
-                    </div>
-                    <div className="text-sm font-bold text-slate-900 mt-1">{a.title}</div>
-                    {a.body && <div className="text-xs text-slate-600 mt-0.5 leading-snug">{a.body}</div>}
-                  </div>
-                );
-              }
-              const m = item.message;
-              const own = isOwn(m);
-              // iMessage-style grouping: consecutive messages from one sender
-              // (within 5 min) share one name, one avatar and one timestamp.
-              const sameSender = (o) => o && o.kind === "msg" && o.message.senderUid === m.senderUid
-                && Math.abs(tsMs(o.message.createdAt) - tsMs(m.createdAt)) < GROUP_GAP_MS;
-              const first = !sameSender(stream[idx - 1]);
-              const last = !sameSender(stream[idx + 1]);
-              const seenN = own ? readByCount(m) : 0;
-              const reacted = m.reactions && Object.keys(m.reactions).length > 0;
-              const status = seenN ? `Read by ${seenN}` : "Delivered";
-              return (
-                <div key={m.id} className={`flex items-end gap-2 ${own ? "justify-end" : "justify-start"} ${first ? "mt-3" : "mt-0.5"} ${reacted ? "pt-2.5" : ""}`}>
-                  {!own && (last ? <Avatar initials={m.initials} size={28} bg={m.isCoach ? COLORS.primary : "#94a3b8"} className="flex-shrink-0" /> : <div className="w-7 flex-shrink-0" />)}
-                  <div className={`max-w-[78%] flex flex-col ${own ? "items-end" : "items-start"}`}>
-                    {!own && first && (
-                      <div className="flex items-baseline gap-1.5 mb-0.5 px-3">
-                        <span className="text-[11px] font-semibold text-slate-500">{m.sender}</span>
-                        {m.isCoach && <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: COLORS.accent }}>Coach</span>}
-                      </div>
-                    )}
-                    {m.replyToId && m.replyToSender && (
-                      <div className="text-[11px] mb-0.5 px-3 py-1 rounded-2xl max-w-full border border-slate-200 bg-white/70 text-slate-500 truncate">
-                        <Reply className="w-3 h-3 inline -mt-0.5 mr-1" /><span className="font-semibold text-slate-600">{m.replyToSender}</span> {m.replyToText}
-                      </div>
-                    )}
-                    <LongPress onLong={() => setActionMsg(m)} className="relative max-w-full select-none">
-                      <ReactionBadge reactions={m.reactions} myUid={user.uid} own={own} onClick={() => setActionMsg(m)} />
-                      {m.kind === "poll" ? (
-                        <PollCard message={m} own={own} myUid={user.uid} onVote={(idx2) => voteOnPoll(m.id, idx2)} isAdmin={isAdmin} onSeeVoters={() => openVoters(m)} />
-                      ) : (
-                        <div className="overflow-hidden" style={{ borderRadius: bubbleRadius(own, first, last), backgroundColor: own ? COLORS.primary : IOS_GRAY, color: own ? "#fff" : "#0F172A" }}>
-                          {m.attachment?.type === "image" && m.attachment.url && (
-                            <a href={m.attachment.url} target="_blank" rel="noopener noreferrer" className="block">
-                              <img src={m.attachment.url} alt="" className="w-full max-h-80 object-cover" loading="lazy" />
-                            </a>
-                          )}
-                          {m.attachment?.type === "video" && m.attachment.url && (
-                            <div className="relative">
-                              <video src={m.attachment.url} controls playsInline preload="metadata" className="w-full max-h-80 object-cover" />
-                              <button onClick={() => setVideoViewer(m.attachment.url)} aria-label="Watch fullscreen" title="Watch fullscreen" className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center"><Maximize2 className="w-4 h-4" /></button>
-                            </div>
-                          )}
-                          {m.text && !(isTrainLink(m.attachment) && m.text === trainLinkText(m.attachment)) && <p className="text-[15px] leading-snug break-words px-3.5 py-2"><Linkify>{m.text}</Linkify></p>}
-                          {isTrainLink(m.attachment) ? (
-                            <LibraryLinkCard a={m.attachment} own={own} onOpen={onOpenDocument} />
-                          ) : m.attachment && m.attachment.type !== "image" && m.attachment.type !== "video" && (
-                            m.attachment.type === "file" && m.attachment.url ? (
-                              <a href={m.attachment.url} target="_blank" rel="noopener noreferrer" className={`mx-2 my-2 rounded-xl p-2 flex items-center gap-2 ${own ? "bg-white/15" : "bg-white/70"}`}><AttIcon type={m.attachment.type} /><span className="text-[12px] font-semibold truncate">{m.attachment.name}</span></a>
-                            ) : (
-                              <div className={`mx-2 my-2 rounded-xl p-2 flex items-center gap-2 ${own ? "bg-white/15" : "bg-white/70"}`}><AttIcon type={m.attachment.type} /><span className="text-[12px] font-semibold truncate">{m.attachment.name}</span></div>
-                            )
-                          )}
-                        </div>
-                      )}
-                    </LongPress>
-                    {last && (
-                      <div className="flex items-center gap-1 mt-1 px-1 text-[11px] text-slate-400">
-                        {m.pinned && <Pin className="w-3 h-3 text-orange-500" />}
-                        <span>{formatTime(m.createdAt)}</span>
-                        {own && (isAdmin
-                          ? <button onClick={() => openSeen(m)} className="font-medium hover:underline">· {status}</button>
-                          : <span className="font-medium">· {status}</span>)}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+            {stream.length > vis.length && (
+              <button onClick={() => setWin({ conv: winKey, n: shownN + FEED_STEP })} className="self-center text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-500">Show earlier messages</button>
+            )}
+            {feedItems}
             </div>
           </div>
 
