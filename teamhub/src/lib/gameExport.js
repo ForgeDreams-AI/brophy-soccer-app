@@ -13,7 +13,10 @@ export const toCsv = (rows) => rows.map((r) => r.map(cell).join(",")).join("\r\n
 
 export const STAT_COLUMNS = [
   ["minutes", "Minutes"], ["goal", "Goals"], ["assist", "Assists"], ["shots", "Shots"], ["shot_on", "Shots on target"],
-  ["pass", "Passes"], ["key_pass", "Key passes"], ["won", "Won ball"], ["lost", "Lost ball"], ["save", "Saves"], ["foul", "Fouls"],
+  ["shot_blocked", "Shots blocked"], ["big_chance", "Big chances created"], ["big_chance_missed", "Big chances missed"],
+  ["pass", "Passes"], ["key_pass", "Key passes"], ["cross", "Crosses"], ["won", "Won ball"], ["lost", "Lost ball"],
+  ["tackle", "Tackles"], ["interception", "Interceptions"], ["clearance", "Clearances"], ["duel_won", "Duels won"], ["aerial_won", "Aerials won"],
+  ["save", "Saves"], ["foul", "Fouls"], ["foul_won", "Fouls won"], ["offside", "Offsides"],
   ["yellow", "Yellow cards"], ["red", "Red cards"],
 ];
 

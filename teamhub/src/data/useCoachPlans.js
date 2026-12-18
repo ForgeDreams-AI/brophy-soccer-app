@@ -1,7 +1,7 @@
 // Coach planning data, moved out of TeamHubRoles.jsx: the drill library,
 // practice plans, programs (incl. the shared curriculum) and line-ups for
 // the active team, with their create / change / delete actions.
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, getDoc, orderBy, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { useCollection } from "../hooks/useCollection";
@@ -27,7 +27,13 @@ export function useCoachPlans({ user, activeTeamId, noData, isCoach }) {
   const deleteDrill = (id) => deleteDoc(doc(db, "drillLibrary", id));
 
   // Practices — saved sessions assembled from drills (mirrors teamWorkouts).
-  const practices = useCollection(noData ? null : ("practices"), where("teamId", "==", activeTeamId), orderBy("createdAt", "desc"));
+  // Players only download published plans (the database refuses the rest),
+  // so an unpublished draft never reaches a player's phone.
+  const coachPractices = useCollection(noData || !isCoach ? null : ("practices"), where("teamId", "==", activeTeamId), orderBy("createdAt", "desc"));
+  const playerPractices = useCollection(noData || isCoach ? null : ("practices"), where("teamId", "==", activeTeamId), where("published", "==", true));
+  const practices = useMemo(() => (isCoach ? coachPractices
+    : Array.isArray(playerPractices) ? [...playerPractices].sort((a, b) => (b.createdAt?.seconds ?? 9e15) - (a.createdAt?.seconds ?? 9e15)) : playerPractices),
+  [isCoach, coachPractices, playerPractices]);
   // Accepts a plain name (string) or a full template object (blank / starter / copy).
   const addPractice = (input) => {
     const base = typeof input === "string" ? { name: input } : (input || {});
@@ -47,7 +53,8 @@ export function useCoachPlans({ user, activeTeamId, noData, isCoach }) {
   const deletePractice = (id) => deleteDoc(doc(db, "practices", id));
 
   // Programs — ordered sequences of practices (dates assigned at assign-time).
-  const programs = useCollection(noData ? null : ("programs"), where("teamId", "==", activeTeamId), orderBy("createdAt", "desc"));
+  // Programs are coach-only (players see their plans on the calendar).
+  const programs = useCollection(noData || !isCoach ? null : ("programs"), where("teamId", "==", activeTeamId), orderBy("createdAt", "desc"));
   // Accepts a plain name (string) or a full object (copy / shared curriculum).
   const addProgram = (input) => {
     const base = typeof input === "string" ? { name: input } : (input || {});
@@ -63,10 +70,14 @@ export function useCoachPlans({ user, activeTeamId, noData, isCoach }) {
   const updateProgram = async (id, data) => {
     const before = programs.find((p) => p.id === id);
     await updateDoc(doc(db, "programs", id), data);
-    if (before && "published" in data && !!data.published !== !!before.published) {
+    const nowPublished = "published" in data ? !!data.published : !!before?.published;
+    const flipped = before && "published" in data && !!data.published !== !!before.published;
+    // Flipping the switch publishes or hides every plan in it; adding days to
+    // a program that's already published publishes the new days' plans too.
+    if (before && (flipped || (nowPublished && data.days))) {
       const ids = [...new Set((data.days || before.days || []).map((d) => d.practiceId).filter(Boolean))]
-        .filter((pid) => practices.some((p) => p.id === pid && planPublished(p) !== !!data.published));
-      await Promise.all(ids.map((pid) => updateDoc(doc(db, "practices", pid), { published: !!data.published, publishSet: true })));
+        .filter((pid) => practices.some((p) => p.id === pid && planPublished(p) !== nowPublished));
+      await Promise.all(ids.map((pid) => updateDoc(doc(db, "practices", pid), { published: nowPublished, publishSet: true })));
     }
   };
   // Shared curriculum: programs another team's coach marked "shared". Read
@@ -111,4 +122,30 @@ export function useCoachPlans({ user, activeTeamId, noData, isCoach }) {
   const deleteLineup = (id) => deleteDoc(doc(db, "lineups", id));
 
   return { drills, addDrill, updateDrill, deleteDrill, practices, addPractice, updatePractice, deletePractice, programs, addProgram, updateProgram, sharedPrograms, loadPlans, copyProgram, deleteProgram, lineups, addLineup, updateLineup, deleteLineup };
+}
+
+// Plans made before the "Published to players" switch existed have no
+// published flag; they stay visible to players, but the player's list query
+// only finds flagged ones. Fetch those older plans one by one when a
+// calendar event points at them (the database lets a player open one only
+// if it isn't an unpublished draft).
+export function useOlderPlans({ events, practices, isCoach }) {
+  const [extra, setExtra] = useState({});
+  const ids = useMemo(() => {
+    if (isCoach || !Array.isArray(events) || !Array.isArray(practices)) return [];
+    const have = new Set(practices.map((p) => p.id));
+    return [...new Set(events.map((e) => e.practiceId).filter((id) => id && !have.has(id)))].sort();
+  }, [events, practices, isCoach]);
+  const key = ids.join(",");
+  useEffect(() => {
+    if (!key) return undefined;
+    let live = true;
+    Promise.all(key.split(",").map((id) => getDoc(doc(db, "practices", id)).then((s) => (s.exists() ? { id: s.id, ...s.data() } : null)).catch(() => null)))
+      .then((list) => { if (live) setExtra((prev) => ({ ...prev, [key]: list.filter(Boolean) })); });
+    return () => { live = false; };
+  }, [key]);
+  return useMemo(() => {
+    if (isCoach || !key || !extra[key]?.length || !Array.isArray(practices)) return practices;
+    return [...practices, ...extra[key]];
+  }, [isCoach, key, extra, practices]);
 }

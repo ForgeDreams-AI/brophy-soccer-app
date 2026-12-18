@@ -268,6 +268,14 @@ service cloud.firestore {
     }
     // Events carry an audience: coach reads all on their team, a player only
     // reads events addressed to them (everyone / their group / them specifically).
+    // A coach's private notes on an event (doc id = the event's id). Kept off
+    // the event doc so they never download to players' phones.
+    match /eventNotes/{id} {
+      allow read:   if isCoachOf(rTeam());
+      allow create: if coachCreate();
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
+    }
     match /events/{id} {
       allow read:   if isCoachOf(rTeam()) || (isMemberOf(rTeam()) && inAudience());
       allow create: if coachCreate();
@@ -366,17 +374,26 @@ service cloud.firestore {
     match /practices/{id} {
       // Coaches of any Brophy team can read a plan, so a shared program can
       // be copied to their own team with its practice plans.
-      allow read:   if isMemberOf(rTeam()) || isAdmin();
+      // Players: only plans published to them (older plans made before the
+      // switch existed have no flag and stay visible). A player's list query
+      // must ask for published == true.
+      allow get:    if isAdmin() || (isMemberOf(rTeam()) && planVisible(resource.data));
+      allow list:   if isAdmin() || (isMemberOf(rTeam()) && resource.data.get('published', false) == true);
       allow create: if coachCreate();
       // Separate rules: an update must keep the doc on its team (coachUpdate
       // checks teamUnchanged), so a coach can't move it into another team.
       allow update: if coachUpdate();
       allow delete: if coachDelete();
     }
+    function planVisible(d) {
+      return d.get('published', false) == true || d.get('publishSet', false) == false;
+    }
     match /programs/{id} {
       // "Shared curriculum": a program marked shared is readable by every
       // coach, whichever team it lives on. Writing stays with its own team.
-      allow read:   if isMemberOf(rTeam()) || (isAdmin() && resource.data.get('shared', false) == true);
+      // Coach-only: players see a program's plans on the calendar, never
+      // the program itself.
+      allow read:   if isAdmin() && (isMemberOf(rTeam()) || resource.data.get('shared', false) == true);
       allow create: if coachCreate();
       // Separate rules: an update must keep the doc on its team (coachUpdate
       // checks teamUnchanged), so a coach can't move it into another team.
@@ -406,11 +423,26 @@ service cloud.firestore {
     // the link can read that one doc; nobody can list them. Written by the
     // team's coach or stat keeper while tracking; a coach deletes it to
     // stop sharing.
+    // Only the fields the app writes, with size caps, so nobody can put
+    // other content (or a huge doc) on a public page. Stat keepers (players)
+    // also can't change the opponent, date or home/away shown to the public.
+    function okPublicGame(d) {
+      return d.keys().hasOnly(['v', 'teamId', 'opponent', 'date', 'homeAway', 'status', 'clock', 'ms', 'score', 'stats', 'formation', 'ball', 'shots', 'feed', 'box', 'updatedAt', 'pens'])
+        && d.get('opponent', '') is string && d.get('opponent', '').size() <= 80
+        && d.get('date', '') is string && d.get('date', '').size() <= 10
+        && d.get('status', 'live') in ['live', 'final']
+        && d.get('feed', []) is list && d.get('feed', []).size() <= 250
+        && d.get('box', []) is list && d.get('box', []).size() <= 80
+        && d.get('shots', []) is list && d.get('shots', []).size() <= 300;
+    }
     match /publicGames/{shareId} {
       allow get:    if true;
       allow list:   if false;
-      allow create: if isTeamId(wTeam()) && (isCoachOf(wTeam()) || isStatKeeperOf(wTeam()));
-      allow update: if teamUnchanged() && (isCoachOf(rTeam()) || isStatKeeperOf(rTeam()));
+      allow create: if isTeamId(wTeam()) && (isCoachOf(wTeam()) || isStatKeeperOf(wTeam())) && okPublicGame(request.resource.data);
+      allow update: if teamUnchanged() && okPublicGame(request.resource.data)
+        && (isCoachOf(rTeam())
+            || (isStatKeeperOf(rTeam())
+                && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['opponent', 'date', 'homeAway'])));
       allow delete: if isCoachOf(rTeam());
     }
     // Season gamecast page: publicTeams/{seasonId} = { teamId, games: {
@@ -419,9 +451,18 @@ service cloud.firestore {
     match /publicTeams/{seasonId} {
       allow get:    if true;
       allow list:   if false;
-      allow create: if isTeamId(wTeam()) && isCoachOf(wTeam());
-      allow update: if teamUnchanged() && (isCoachOf(rTeam()) || isStatKeeperOf(rTeam()));
+      allow create: if isTeamId(wTeam()) && isCoachOf(wTeam()) && okPublicTeam(request.resource.data);
+      // Stat keepers only update their games' lines, never the schedule.
+      allow update: if teamUnchanged() && okPublicTeam(request.resource.data)
+        && (isCoachOf(rTeam())
+            || (isStatKeeperOf(rTeam())
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['games', 'updatedAt'])));
       allow delete: if isCoachOf(rTeam());
+    }
+    function okPublicTeam(d) {
+      return d.keys().hasOnly(['teamId', 'games', 'schedule', 'updatedAt'])
+        && d.get('games', {}) is map && d.get('games', {}).size() <= 200
+        && d.get('schedule', []) is list && d.get('schedule', []).size() <= 60;
     }
     match /gameEvents/{id} {
       allow read:   if isMemberOf(rTeam());

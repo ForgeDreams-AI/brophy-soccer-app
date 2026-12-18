@@ -9,6 +9,15 @@ import { slotTimeline } from "./formations.js";
 // What appears in the play-by-play (passes / won / lost are left out).
 const FEED_TYPES = new Set(["goal", "shot_on", "shot_off", "save", "corner", "opp_corner", "opp_goal", "opp_shot", "yellow", "red", "sub", "foul", "opp_foul", "opp_yellow", "opp_red"]);
 const FEED_MAX = 150;
+// Never trimmed off the play-by-play, however long the game: the recap and
+// the season leaders are built from these.
+const FEED_KEEP = new Set(["goal", "opp_goal", "yellow", "red", "opp_yellow", "opp_red"]);
+// The newest FEED_MAX rows, plus every goal and card from earlier, in order.
+export function trimFeed(feed = [], max = FEED_MAX) {
+  if (feed.length <= max) return feed;
+  const keepFrom = feed.length - max;
+  return feed.filter((r, i) => i >= keepFrom || FEED_KEEP.has(r.t));
+}
 
 // person(uid) → { name, num }. Returns a plain JSON-safe object.
 export function buildPublicGame(game, events = [], person = () => ({}), now = Date.now()) {
@@ -76,7 +85,7 @@ export function buildPublicGame(game, events = [], person = () => ({}), now = Da
     slots,
     ball: { side: owner.side || "", slot: ballSlot, name: carrier?.name || "", num: carrier?.num || "" },
     shots: ev.filter((e) => ["goal", "shot_on", "shot_off"].includes(e.type) && e.x != null && e.y != null).map((e) => ({ x: e.x, y: e.y, t: e.type })),
-    feed: feed.slice(-FEED_MAX),
+    feed: trimFeed(feed),
     box: Object.values(tally),
     updatedAt: now,
   };
@@ -138,8 +147,10 @@ export function upcomingGames(schedule = [], list = [], today = "") {
 }
 // Which game the season link shows: the live one (newest), else none.
 // games = { shareId: summary }. Returns { liveId, list (newest first) }.
-export function seasonView(games = {}) {
-  const list = Object.entries(games).map(([shareId, g]) => ({ shareId, ...g })).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+// A game left "live" on an earlier day was never ended: show it as final.
+export const settleStale = (g, today = "") => (g.status === "live" && g.date && today && g.date < today ? { ...g, status: "final" } : g);
+export function seasonView(games = {}, today = "") {
+  const list = Object.entries(games).map(([shareId, g]) => settleStale({ shareId, ...g }, today)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   return { liveId: list.find((g) => g.status === "live")?.shareId || "", list };
 }
 // Goals of a finished game, for the recap: [{ min, us, name, num, assist }].

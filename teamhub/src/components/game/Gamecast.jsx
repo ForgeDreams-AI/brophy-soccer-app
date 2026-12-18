@@ -30,12 +30,15 @@ export const writePublicGame = (game, events, playerById, shareId = game.shareId
 // publicTeams/{seasonId}): one link that always shows the current game.
 export const seasonUrl = (seasonId) => `${window.location.origin}/live/t/${seasonId}`;
 export function useSeasonCast(teamId) {
-  const [seasonId, setSeasonId] = useState("");
+  // Remember which team the id was read for: right after a team switch the
+  // old team's id must not be used (it would publish this team's games onto
+  // the other team's season page).
+  const [state, setState] = useState({ teamId: "", seasonId: "" });
   useEffect(() => {
     if (!teamId) return undefined;
-    return onSnapshot(doc(db, "appConfig", `gamecast_${teamId}`), (snap) => setSeasonId(snap.data()?.seasonId || ""), () => setSeasonId(""));
+    return onSnapshot(doc(db, "appConfig", `gamecast_${teamId}`), (snap) => setState({ teamId, seasonId: snap.data()?.seasonId || "" }), () => setState({ teamId, seasonId: "" }));
   }, [teamId]);
-  return seasonId;
+  return teamId && state.teamId === teamId ? state.seasonId : "";
 }
 export const writeSeasonEntry = (seasonId, shareId, summary) =>
   updateDoc(doc(db, "publicTeams", seasonId), { [`games.${shareId}`]: summary, updatedAt: nowMs() });

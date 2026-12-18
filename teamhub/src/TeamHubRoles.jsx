@@ -11,7 +11,7 @@ import { toast } from "./lib/toast";
 import { teamDateKey, zonedDate } from "./lib/dates";
 import WelcomeTour from "./WelcomeTour";
 import { DEFAULT_TEAM_ID, TEAMS, TEAM_IDS, getTeam, getTeamShortName, isValidTeamId, teamDocFields } from "./data/teams";
-import { useCoachPlans } from "./data/useCoachPlans";
+import { useCoachPlans, useOlderPlans } from "./data/useCoachPlans";
 import { useRecipes } from "./data/useRecipes";
 import { useAppUpdate } from "./hooks/useAppUpdate";
 import { useFirestoreResync, useFirestoreStale } from "./hooks/useFirestoreResync";
@@ -346,7 +346,7 @@ export default function TeamHubRolesApp() {
     if (!castSeasonId || isLoading(eventsRaw)) return;
     const from = teamDateKey(new Date(Date.now() - 200 * 86400000));
     const schedule = eventsRaw
-      .filter((e) => e.type === "Game" && !e.isPrivate && !(e.visibleTo?.groupIds?.length || e.visibleTo?.uids?.length) && (e.date || "") >= from)
+      .filter((e) => e.type === "Game" && e.teamId === activeTeamId && !e.isPrivate && !(e.visibleTo?.groupIds?.length || e.visibleTo?.uids?.length) && (e.date || "") >= from)
       .map((e) => ({ date: e.date, start: e.start || "", title: (e.title || "Game").slice(0, 80), location: (e.location || "").slice(0, 120) }))
       .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
       .slice(0, 60);
@@ -358,7 +358,7 @@ export default function TeamHubRolesApp() {
         .catch((e) => console.warn("season schedule not published", e?.code || e));
     }, 1500);
     return () => clearTimeout(t);
-  }, [castSeasonId, eventsRaw]);
+  }, [castSeasonId, eventsRaw, activeTeamId]);
   // Admin-only view of signed-in players for the Groups picker. Defer the
   // listener until the user is known + actually an admin (rules deny otherwise).
   // Roster for the active team only (a coach picks players from their own
@@ -399,9 +399,16 @@ export default function TeamHubRolesApp() {
     noData ? null : (user?.role === "orgAdmin" ? "users" : null),
     orderBy("name"),
   );
+  // Coach notes live in eventNotes/{eventId} (coach-only), merged in here.
+  // Older events may still carry coachNotes on the event itself.
+  const eventNotes = useCollection(noData || !isCoach ? null : ("eventNotes"), where("teamId", "==", activeTeamId));
   const events = useMemo(() => {
     if (!user) return eventsRaw;
-    if (isCoach) return eventsRaw; // team coaches AND the program admin see every event
+    if (isCoach) {
+      if (!Array.isArray(eventNotes) || !eventNotes.length || !Array.isArray(eventsRaw)) return eventsRaw; // team coaches AND the program admin see every event
+      const notes = Object.fromEntries(eventNotes.map((n) => [n.id, n.notes || ""]));
+      return eventsRaw.map((e) => (notes[e.id] ? { ...e, coachNotes: notes[e.id] } : e));
+    }
     // Group membership stores uids (preferred). Falls back to emails for
     // players added before they signed in once.
     const myGroupIds = new Set(
@@ -421,21 +428,41 @@ export default function TeamHubRolesApp() {
       if (directList.includes(user.uid) || directList.includes(user.email)) return true;
       return groupIds.some((id) => myGroupIds.has(id));
     });
-  }, [eventsRaw, user, groupsList, isCoach]);
+  }, [eventsRaw, user, groupsList, isCoach, eventNotes]);
   // Keep `audienceKeys` in sync whenever an event's visibility is set/changed.
   const withEventAudience = (data) =>
     Object.prototype.hasOwnProperty.call(data, "visibleTo")
       ? { ...data, audienceKeys: audienceKeysFor(data.visibleTo, groupsList) }
       : data;
-  const addEvent = (data) =>
-    addDoc(collection(db, "events"), {
-      ...data,
+  // Coach notes go to eventNotes, never onto the event players download.
+  const saveEventNotes = (id, notes) => {
+    const text = (notes || "").trim();
+    return text
+      ? setDoc(doc(db, "eventNotes", id), { teamId: activeTeamId, notes: text, updatedAt: serverTimestamp() })
+      : deleteDoc(doc(db, "eventNotes", id)).catch(() => {});
+  };
+  const addEvent = async (data) => {
+    const { coachNotes, ...rest } = data;
+    const ref = await addDoc(collection(db, "events"), {
+      ...rest,
       teamId: activeTeamId,
-      audienceKeys: audienceKeysFor(data.visibleTo, groupsList),
+      audienceKeys: audienceKeysFor(rest.visibleTo, groupsList),
       createdAt: serverTimestamp(),
     });
-  const updateEvent = (id, data) => updateDoc(doc(db, "events", id), withEventAudience(data));
-  const deleteEvent = (id) => deleteDoc(doc(db, "events", id));
+    if (coachNotes && String(coachNotes).trim()) await saveEventNotes(ref.id, coachNotes);
+    return ref;
+  };
+  const updateEvent = async (id, data) => {
+    if (!Object.prototype.hasOwnProperty.call(data, "coachNotes")) return updateDoc(doc(db, "events", id), withEventAudience(data));
+    const { coachNotes, ...rest } = data;
+    // deleteField also clears notes an older event kept on itself.
+    await updateDoc(doc(db, "events", id), withEventAudience({ ...rest, coachNotes: deleteField() }));
+    await saveEventNotes(id, coachNotes);
+  };
+  const deleteEvent = (id) => {
+    if (isCoach) deleteDoc(doc(db, "eventNotes", id)).catch(() => {});
+    return deleteDoc(doc(db, "events", id));
+  };
   const importEvents = async (rows, { notify = true } = {}) => {
     const batch = writeBatch(db);
     rows.forEach((r) => batch.set(doc(collection(db, "events")), {
@@ -587,7 +614,8 @@ export default function TeamHubRolesApp() {
   const deleteLibraryItem = (id) => deleteDoc(doc(db, "libraryItems", id));
 
   // Drills, practice plans, programs and line-ups: see data/useCoachPlans.js.
-  const { drills, addDrill, updateDrill, deleteDrill, practices, addPractice, updatePractice, deletePractice, programs, addProgram, updateProgram, sharedPrograms, loadPlans, copyProgram, deleteProgram, lineups, addLineup, updateLineup, deleteLineup } = useCoachPlans({ user, activeTeamId, noData, isCoach });
+  const { drills, addDrill, updateDrill, deleteDrill, practices: teamPractices, addPractice, updatePractice, deletePractice, programs, addProgram, updateProgram, sharedPrograms, loadPlans, copyProgram, deleteProgram, lineups, addLineup, updateLineup, deleteLineup } = useCoachPlans({ user, activeTeamId, noData, isCoach });
+  const practices = useOlderPlans({ events, practices: teamPractices, isCoach });
 
   // Coach-authored exercises — mixed into the public Exercise Library, same
   // shape so they slot under the same equipment/muscle tags.

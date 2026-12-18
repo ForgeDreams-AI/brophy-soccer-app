@@ -310,3 +310,33 @@ describe("new logging taps", () => {
     expect(t).toMatchObject({ shots: 2, shotsOn: 1, bigChances: 1, oppSaves: 1, oppPasses: 1 });
   });
 });
+
+describe("audit fixes 2026-12-18", () => {
+  it("a clock left running stops counting at the longest possible game", async () => {
+    const { MAX_GAME_MS, isAbandoned } = await import("./gameStats");
+    const c = { running: true, startedAt: 1, elapsedMs: 0 };
+    expect(clockMs(c, 3 * 24 * 3600000)).toBe(MAX_GAME_MS);
+    expect(clockMs(c, 30 * 60000 + 1)).toBe(30 * 60000);
+    expect(isAbandoned({ status: "live", date: "2026-12-01", clock: c }, "2026-12-02", 1000)).toBe(true);
+    expect(isAbandoned({ status: "live", date: "2026-12-02", clock: c }, "2026-12-02", 1000)).toBe(false);
+    expect(isAbandoned({ status: "final", date: "2026-12-01" }, "2026-12-02")).toBe(false);
+    const p = possessionTotals({ holder: "us", since: 1, usMs: 0, themMs: 0 }, 5 * 24 * 3600000);
+    expect(p.usMs).toBe(MAX_GAME_MS);
+  });
+  it("a saved shot already logged as a shot on target isn't counted twice", () => {
+    const logged = teamTotals({}, [{ type: "shot_on", uid: "a", ms: 60000, ts: 100 }, { type: "opp_save", ms: 62000, ts: 3000 }]);
+    expect(logged.shots).toBe(1);
+    expect(logged.shotsOn).toBe(1);
+    expect(logged.oppSaves).toBe(1);
+    const saveOnly = teamTotals({}, [{ type: "opp_save", ms: 62000, ts: 3000 }]);
+    expect(saveOnly.shotsOn).toBe(1);
+    const later = teamTotals({}, [{ type: "shot_on", uid: "a", ms: 60000, ts: 100 }, { type: "opp_save", ms: 900000, ts: 900000 }]);
+    expect(later.shotsOn).toBe(2);
+  });
+  it("a goal at the exact moment of a sub belongs to the player going off", () => {
+    const game = { starters: ["a"], clock: { running: false, elapsedMs: 80 * 60000 } };
+    const ev = [{ type: "opp_goal", ms: 600000 }, { type: "sub", outUid: "a", inUid: "b", ms: 600000 }];
+    expect(plusMinus(game, ev, "a").ga).toBe(1);
+    expect(plusMinus(game, ev, "b").ga).toBe(0);
+  });
+});

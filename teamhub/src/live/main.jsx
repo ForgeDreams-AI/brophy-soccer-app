@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 import { initializeApp } from "firebase/app";
 import { getFirestore, doc, onSnapshot, getDocFromServer, getDoc } from "firebase/firestore";
 import "../index.css";
-import { feedText, seasonView, recapGoals, boxFromFeed, seasonLeaders, LEADER_CATS, summaryResult, seasonRecord, upcomingGames } from "../lib/gamecast.js";
+import { feedText, seasonView, recapGoals, boxFromFeed, seasonLeaders, LEADER_CATS, summaryResult, seasonRecord, upcomingGames, settleStale } from "../lib/gamecast.js";
 import { getTeam } from "../data/teams.js";
 
 const RED = "#980000";
@@ -59,7 +59,7 @@ function useClock(clock) {
     return () => clearInterval(t);
   }, [clock?.running]);
   if (!clock) return 0;
-  return clock.running && clock.startedAt ? clock.elapsedMs + Math.max(0, now - clock.startedAt) : clock.elapsedMs;
+  return clock.running && clock.startedAt ? Math.min(clock.elapsedMs + Math.max(0, now - clock.startedAt), Math.max(clock.elapsedMs, 120 * 60000)) : clock.elapsedMs;
 }
 
 const Ball = ({ color }) => (
@@ -325,7 +325,7 @@ function Season() {
   const [pick, setPick] = useState("");
   const [tab, setTab] = useState(() => (["schedule", "stats"].includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : "home"));
   useEffect(() => { document.title = team?.teamId ? `${getTeam(team.teamId).name} Soccer` : "Brophy Soccer"; }, [team?.teamId]);
-  const { list } = seasonView(team?.games || {});
+  const { list } = seasonView(team?.games || {}, todayKey());
   const box = useBoxes(list);
   const leaders = seasonLeaders(box.boxes);
   if (loading) return <Shell><p className="text-center text-slate-400 py-20">Loading…</p></Shell>;
@@ -400,7 +400,7 @@ function Gamecast({ shareId = shareIdFromUrl(), onBack = null, backLabel = "Back
   if (loading) return <Shell><TopBar onBack={onBack} backLabel={backLabel} /><p className="text-center text-slate-400 py-20">Loading the game…</p></Shell>;
   if (!game) return <Shell><TopBar onBack={onBack} backLabel={backLabel} /><div className="text-center py-20 px-6"><p className="text-lg font-black">This gamecast isn't available</p><p className="text-sm text-slate-400 mt-1">The link may have been turned off, or the game hasn't been shared yet. Ask the coach for a new link.</p></div></Shell>;
 
-  const live = game.status !== "final";
+  const live = settleStale(game, todayKey()).status !== "final";
   const s = game.stats || {};
   const feed = [...(game.feed || [])].reverse();
   const usName = "Brophy"; const away = game.homeAway === "away";

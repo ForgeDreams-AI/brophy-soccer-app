@@ -82,7 +82,7 @@ export const EventCard = ({ ev, isAdmin, onEdit, onDelete, onOpen, nameByUid = {
   const runByName = ev.runByUid ? nameByUid[ev.runByUid] : "";
   const practice = ev.practiceId ? practices.find((p) => p.id === ev.practiceId) : null;
   const workout = ev.workoutId ? teamWorkouts.find((w) => w.id === ev.workoutId) : null;
-  const openable = !!(practice || workout || ev.coachNotes);
+  const openable = !!(practice || workout || (isAdmin && ev.coachNotes));  // notes are coach-only
   return (
     <li className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
       <div className="flex items-start justify-between gap-3">

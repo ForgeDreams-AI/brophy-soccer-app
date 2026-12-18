@@ -95,11 +95,24 @@ const SHOT_TYPES = new Set(["goal", "shot_on", "shot_off", "shot_blocked"]);
 export const NON_PLAY = new Set(["sub", "move", "shape"]);
 export const isShot = (type) => SHOT_TYPES.has(type);
 
+// Longest a game can run (80 min + overtime + stoppage). A clock left
+// running (stat keeper left without "End game") stops counting here, so
+// minutes and possession don't keep growing for days.
+export const MAX_GAME_MS = 120 * 60000;
 // Match clock in ms. clock = { running, startedAt (ms epoch), elapsedMs, half }.
 export function clockMs(clock, now = Date.now()) {
   if (!clock) return 0;
   const base = Number(clock.elapsedMs) || 0;
-  return clock.running && clock.startedAt ? base + Math.max(0, now - clock.startedAt) : base;
+  if (!(clock.running && clock.startedAt)) return base;
+  return Math.min(base + Math.max(0, now - clock.startedAt), Math.max(base, MAX_GAME_MS));
+}
+// A game nobody ended: still "live" on a later day, or its clock has run
+// past the longest possible game. today = "YYYY-MM-DD" (team time zone).
+export function isAbandoned(game, today = "", now = Date.now()) {
+  if (!game || game.status === "final") return false;
+  if (game.date && today && game.date < today) return true;
+  const c = game.clock;
+  return Boolean(c?.running && c.startedAt && (Number(c.elapsedMs) || 0) + (now - c.startedAt) > MAX_GAME_MS);
 }
 export const fmtClock = (ms) => {
   const s = Math.floor(Math.max(0, ms) / 1000);
@@ -112,7 +125,7 @@ export function possessionTotals(pos, now = Date.now()) {
   let us = Number(pos?.usMs) || 0;
   let them = Number(pos?.themMs) || 0;
   if (pos?.holder && pos.since != null) {
-    const d = Math.max(0, now - pos.since);
+    const d = Math.min(Math.max(0, now - pos.since), MAX_GAME_MS);
     if (pos.holder === "us") us += d; else them += d;
   }
   const total = us + them;
@@ -243,6 +256,20 @@ export function playerLines(game, events, now = Date.now()) {
 }
 
 // Team totals for one game.
+// Was the shot their keeper saved already logged as our "shot on target"?
+// Same match minute window (30 s of clock, or 30 s of real time when the
+// clock wasn't running), no other save in between.
+const SAVE_PAIR_MS = 30000;
+function savedShotLogged(save, events) {
+  const near = (a, b) => (a.ms != null && b.ms != null && Math.abs(a.ms - b.ms) <= SAVE_PAIR_MS)
+    || (a.ts != null && b.ts != null && Math.abs(a.ts - b.ts) <= SAVE_PAIR_MS);
+  const before = (x) => (x.ts || 0) <= (save.ts || 0);
+  const shot = events.find((x) => x.type === "shot_on" && before(x) && near(x, save));
+  if (!shot) return false;
+  // Two saves for one logged shot: only the first one is that shot.
+  return !events.some((x) => x !== save && x.type === "opp_save" && before(x) && (x.ts || 0) >= (shot.ts || 0) && (x.ts || 0) < (save.ts || 0));
+}
+
 export function teamTotals(game, events, now = Date.now()) {
   // A save IS an opponent shot on target, so opponent shots = their goals +
   // our saves + "Opponent shot" taps (missed / blocked ones).
@@ -267,8 +294,10 @@ export function teamTotals(game, events, now = Date.now()) {
     else if (e.type === "big_chance") t.bigChances += 1;
     else if (e.type === "big_chance_missed") t.bigChancesMissed += 1;
     else if (e.type === "opp_big_chance") t.oppBigChances += 1;
-    // Their keeper saving our shot is also our shot on target.
-    else if (e.type === "opp_save") { t.oppSaves += 1; t.shots += 1; t.shotsOn += 1; }
+    // Their keeper saving our shot is also our shot on target, unless that
+    // shot was already logged on its own (Shot on target, then Keeper save):
+    // then it's the same shot and isn't counted twice.
+    else if (e.type === "opp_save") { t.oppSaves += 1; if (!savedShotLogged(e, events)) { t.shots += 1; t.shotsOn += 1; } }
     else if (e.type === "opp_pass") t.oppPasses += 1;
     else if (e.type === "opp_key_pass") t.oppKeyPasses += 1;
     else if (e.type === "opp_won") t.oppWon += 1;

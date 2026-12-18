@@ -33,7 +33,7 @@ import { groupByPosition, notJoinedPlayers, sheetAliases, jerseyFor } from "../d
 import { newShareId } from "../lib/gamecast";
 import {
   PLAYER_ACTIONS, ACTION_LABEL, isShot, clockMs, fmtClock, minuteOf,
-  playerProfile, possessionTotals, switchPossession, pausePossession, resumePossession, ballOwner, takeBall, possessionEvents, lastPasserTo, score, onFieldNow, playerLines, teamTotals, seasonLines, record, applyAliases, trackerStatus, TRACKER_HEARTBEAT_MS,
+  playerProfile, possessionTotals, switchPossession, isAbandoned, pausePossession, resumePossession, ballOwner, takeBall, possessionEvents, lastPasserTo, score, onFieldNow, playerLines, teamTotals, seasonLines, record, applyAliases, trackerStatus, TRACKER_HEARTBEAT_MS,
   GOAL_HOW, periodName, shootoutScore, pensText, oppShotMarks,
 } from "../lib/gameStats";
 
@@ -856,7 +856,9 @@ function EventFeed({ events, playerById, canDelete, people = [] }) {
 // ─── Stats table ───────────────────────────────────────────────────────────
 const COLS = [
   ["games", "GP"], ["minutes", "Min"], ["goal", "G"], ["assist", "A"], ["shots", "Sh"], ["shot_on", "SOT"],
-  ["pass", "Pas"], ["key_pass", "KP"], ["won", "Won"], ["lost", "Lost"], ["save", "Sv"], ["yellow", "YC"],
+  ["pass", "Pas"], ["key_pass", "KP"], ["won", "Won"], ["lost", "Lost"],
+  ["tackle", "Tkl"], ["interception", "Int"], ["clearance", "Clr"], ["duel_won", "Duel"], ["aerial_won", "Aer"],
+  ["save", "Sv"], ["foul", "Fls"], ["yellow", "YC"],
 ];
 export function StatsTable({ lines, playerById, season = false, highlightUid = null, print = false, onPick, ratings = null }) {
   const [sort, setSort] = useState("goal");
@@ -1653,7 +1655,20 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
     } catch (e) { toast("Couldn't delete — " + (e?.message || "")); }
   };
   const goals = goalLines(events, playerById);
+  const abandoned = isAbandoned(game, teamDateKey(), nowMs());
   const isLive = game.status !== "final";
+  // A game nobody ended: one tap ends it where the clock stopped counting.
+  const endAbandoned = async () => {
+    const t = nowMs();
+    try {
+      await updateDoc(doc(db, "games", game.id), {
+        status: "final", tracker: null,
+        clock: { ...game.clock, running: false, startedAt: null, elapsedMs: clockMs(game.clock, t) },
+        possession: { ...switchPossession(game.possession, null, t), resume: null, carrier: null },
+      });
+      toast("Game ended.", "success");
+    } catch (e) { toast("Couldn't end it — " + (e?.message || "")); }
+  };
   const card = "bg-white rounded-2xl border border-slate-100 shadow-sm p-4";
   const btn = "h-12 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5";
   return (
@@ -1704,6 +1719,13 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
       </div>
 
       <div className="px-5 pt-4 space-y-4">
+        {abandoned && canRecord && (
+          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3">
+            <p className="text-[13px] font-bold text-amber-900">This game was never ended</p>
+            <p className="text-[12px] text-amber-800 mt-0.5">The clock stopped counting at {Math.round(clockMs(game.clock, nowMs()) / 60000)} minutes. End it so it counts in the record and the season stats.</p>
+            <button onClick={endAbandoned} className="mt-2 h-10 px-4 rounded-full text-white text-sm font-black" style={{ backgroundColor: RED }}>End the game now</button>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => setShareOpen(true)} className="h-11 rounded-2xl text-white text-sm font-black flex items-center justify-center gap-1.5" style={{ backgroundColor: RED }}><Share2 className="w-4 h-4" /> Share & export</button>
           {canRecord
@@ -2192,6 +2214,11 @@ function PlayerProfile({ uid, games, eventsByGame, playerById, onOpenGame, isMe 
         <Big label="+ / −" value={r.plusMinus > 0 ? `+${r.plusMinus}` : r.plusMinus} sub={`${t.gf} for · ${t.ga} against`} />
         {t.save > 0 && <Big label="Saves" value={t.save} />}
         {t.key_pass > 0 && <Big label="Key passes" value={t.key_pass} />}
+        {(t.tackle + t.interception) > 0 && <Big label="Tackles + int." value={t.tackle + t.interception} sub={`${t.tackle} tackles · ${t.interception} int.`} />}
+        {t.clearance > 0 && <Big label="Clearances" value={t.clearance} />}
+        {(t.duel_won + t.aerial_won) > 0 && <Big label="Duels won" value={t.duel_won + t.aerial_won} sub={`${t.aerial_won} in the air`} />}
+        {t.cross > 0 && <Big label="Crosses" value={t.cross} />}
+        {t.foul_won > 0 && <Big label="Fouls won" value={t.foul_won} />}
         {(t.yellow + t.red) > 0 && <Big label="Cards" value={`${t.yellow}Y ${t.red}R`} />}
       </div>
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
@@ -2436,11 +2463,11 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
                 const result = g.status !== "final" ? "LIVE" : resultLetter(s, g);
                 return (
                   <li key={g.id}>
-                    <button onClick={() => (g.status === "live" && canRecord && trackerStatus(g.tracker, user.uid, nowMs()) !== "other" ? (setOpenId(g.id), setTracking(g.id)) : setOpenId(g.id))} className="w-full bg-white rounded-2xl border border-slate-100 shadow-sm px-4 py-3 flex items-center gap-3 text-left">
+                    <button onClick={() => (g.status === "live" && !isAbandoned(g, teamDateKey(), nowMs()) && canRecord && trackerStatus(g.tracker, user.uid, nowMs()) !== "other" ? (setOpenId(g.id), setTracking(g.id)) : setOpenId(g.id))} className="w-full bg-white rounded-2xl border border-slate-100 shadow-sm px-4 py-3 flex items-center gap-3 text-left">
                       <span className={`w-11 h-11 rounded-xl flex items-center justify-center text-sm font-black ${result === "LIVE" ? "text-white animate-pulse" : result === "W" ? "bg-emerald-100 text-emerald-700" : result === "L" ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600"}`} style={result === "LIVE" ? { backgroundColor: RED, fontSize: 10 } : undefined}>{result}</span>
                       <span className="flex-1 min-w-0">
                         <span className="block font-bold text-slate-900 truncate">{g.homeAway === "away" ? "@ " : "vs "}{g.opponent}</span>
-                        <span className="block text-xs text-slate-500">{g.date}{pensText(g) ? ` · ${pensText(g)}` : ""}</span>
+                        <span className="block text-xs text-slate-500">{g.date}{pensText(g) ? ` · ${pensText(g)}` : ""}{isAbandoned(g, teamDateKey(), nowMs()) && <b className="text-amber-600"> · never ended, tap to end</b>}</span>
                       </span>
                       <span className="text-lg font-black tabular-nums text-slate-900">{s.us}–{s.them}</span>
                       <ChevronRight className="w-4 h-4 text-slate-300" />

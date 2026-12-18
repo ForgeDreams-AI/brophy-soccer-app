@@ -999,6 +999,11 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
                     <span className="text-[10px] text-slate-500 ml-1.5">{l.uses || 0}{l.maxUses != null ? `/${l.maxUses}` : ""} uses · expires {l._expiryLabel}</span>
                   </span>
                   <span className="text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-md flex-shrink-0" style={status === "Active" ? { backgroundColor: COLORS.success + "1A", color: COLORS.success } : { backgroundColor: "#fee2e2", color: "#dc2626" }}>{status}</span>
+                  {status === "Active" && (
+                    <button onClick={() => copyLink(`${window.location.origin}/?invite=${l.code || l.id}`)} title="Copy link" aria-label="Copy link" className="text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-md bg-slate-100 text-slate-700 flex items-center gap-1 flex-shrink-0">
+                      <Copy className="w-3 h-3" /> Copy
+                    </button>
+                  )}
                   <button onClick={() => { if (confirm("Revoke this invite link? Anyone who hasn't joined yet won't be able to use it.")) removeInviteLink(l.id).catch(reportError("Couldn't revoke the link")); }} title="Revoke link" aria-label="Revoke link" className="text-slate-300 hover:text-red-500 flex-shrink-0">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

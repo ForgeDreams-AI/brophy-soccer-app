@@ -106,3 +106,20 @@ describe("opponent fouls and cards on the gamecast", () => {
     expect(pub.feed.map((r) => feedText(r, "Jesuit"))).toEqual(["Foul by Jesuit", "Yellow card — Jesuit"]);
   });
 });
+
+describe("long games and never-ended games", () => {
+  it("keeps every goal and card when the play-by-play is trimmed", async () => {
+    const { trimFeed } = await import("./gamecast.js");
+    const feed = [{ t: "goal", min: 3 }, { t: "yellow", min: 5 }, ...Array.from({ length: 300 }, (_, i) => ({ t: "foul", min: 10 + i }))];
+    const out = trimFeed(feed, 150);
+    expect(out.length).toBe(152);
+    expect(out[0].t).toBe("goal");
+    expect(out[1].t).toBe("yellow");
+  });
+  it("shows a game still live on an earlier day as final", async () => {
+    const { seasonView } = await import("./gamecast.js");
+    const v = seasonView({ a: { date: "2026-12-01", status: "live", us: 1, them: 0 } }, "2026-12-03");
+    expect(v.liveId).toBe("");
+    expect(v.list[0].status).toBe("final");
+  });
+});
