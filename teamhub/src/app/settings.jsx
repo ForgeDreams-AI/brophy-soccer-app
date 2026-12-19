@@ -9,7 +9,7 @@ import { getDownloadURL } from "firebase/storage";
 import { currentPermission, disablePushOnThisDevice, enablePushNotifications, notificationsSupported, pushDiagnostics, pushEnabledOnThisDevice, sendTestPush } from "../lib/notifications";
 import { toast } from "../lib/toast";
 import { DEFAULT_TEAM_ID, TEAMS, getTeamShortName, isValidTeamId } from "../data/teams";
-import { BUILD_ID } from "../lib/appVersion";
+import { BUILD_ID, APP_VERSION } from "../lib/appVersion";
 import { NotificationPrefs } from "./home";
 import { Avatar, COLORS, deleteStorageFile, uploadFacePhoto } from "./shared";
 
@@ -477,7 +477,7 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
             <h4 className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 mb-2 px-1">About</h4>
             <div className="bg-slate-50 rounded-2xl p-4 text-[11px] space-y-1.5">
               <div className="flex justify-between"><span className="text-slate-500">App</span><span className="font-semibold text-slate-900">Brophy Soccer</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Version</span><span className="font-mono text-[10px] text-slate-700">{BUILD_ID}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Version</span><span className="text-slate-700"><span className="font-semibold">{APP_VERSION}</span> <span className="font-mono text-[10px] text-slate-400">({String(BUILD_ID).slice(0, 7)})</span></span></div>
             </div>
           </section>
 
