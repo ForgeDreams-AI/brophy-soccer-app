@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
 import { collection, doc, addDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, where, orderBy } from "firebase/firestore";
 import { Play, Pause, Undo2, ArrowLeftRight, X, Plus, ChevronLeft, ChevronRight, Trash2, Flag, BarChart3, Users, FileDown, Send, Sheet as SheetIcon, Printer, Camera, Share2 } from "lucide-react";
 import { db } from "../firebase";
-import { renderStoryCard } from "./game/storyCard";
+import { renderStoryCard, renderStatWrap } from "./game/storyCard";
 import { RED, HALF_MIN, nowMs, buzz, shortName, abbr, Face, Sheet, ByPosition } from "./game/common";
 import { GamecastCard, SeasonCastCard, usePublicGameSync, useSeasonCast, shareGamecast, writePublicGame } from "./game/Gamecast";
 import { posOfFrom, FormationSheet, FormationCard } from "./game/Formation";
@@ -1612,10 +1612,10 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
   const seasonId = useSeasonCast(canRecord ? game.teamId : "");
   // One tap makes the shareable stats card image (score, top stats, top
   // performers); then the phone share sheet sends it anywhere.
-  const makeStatsCard = async () => {
+  const makeStatsCard = async (photoFile = null) => {
     setStatsCard("busy");
     try {
-      const blob = await renderReportCard(game, events, playerById, ratings);
+      const blob = await renderStatWrap(game, teamTotals(game, events), score(events), photoFile, playerById, events);
       setStatsCard({ blob, url: URL.createObjectURL(blob) });
     } catch (err) { setStatsCard(null); toast(err?.message || "Couldn't make the card."); }
   };
@@ -1803,8 +1803,12 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
       {shareOpen && (
         <Sheet title="Share & export" onClose={() => setShareOpen(false)}>
           <div className="space-y-2">
-            <button onClick={makeStatsCard} disabled={statsCard === "busy"} className="w-full h-12 rounded-2xl text-white text-sm font-black flex items-center justify-center gap-1.5 disabled:opacity-60" style={{ backgroundColor: RED }}>
-              <Share2 className="w-4 h-4" /> {statsCard === "busy" ? "Making the card…" : "Stats card picture"}
+            <label className="w-full h-12 rounded-2xl text-white text-sm font-black flex items-center justify-center gap-1.5 cursor-pointer" style={{ backgroundColor: RED }}>
+              <Camera className="w-4 h-4" /> {statsCard === "busy" ? "Making the card…" : "Stat wrap with a photo"}
+              <input type="file" accept="image/*" className="hidden" disabled={statsCard === "busy"} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) makeStatsCard(f); }} />
+            </label>
+            <button onClick={() => makeStatsCard()} disabled={statsCard === "busy"} className={`${btn} w-full disabled:opacity-60`}>
+              <Share2 className="w-4 h-4" /> Stat wrap without a photo
             </button>
             <label className={`${btn} w-full cursor-pointer`}>
               <Camera className="w-4 h-4" /> {story === "busy" ? "Making the picture…" : "Score on your photo"}
