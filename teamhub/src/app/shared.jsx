@@ -8,7 +8,7 @@ import { auth, db, storage } from "../firebase";
 import { deleteObject, ref as storageRef, uploadBytes } from "firebase/storage";
 import { disablePushOnThisDevice } from "../lib/notifications";
 import { toast } from "../lib/toast";
-import { teamDateKeyOf } from "../lib/dates";
+import { TEAM_TZ, teamDateKeyOf } from "../lib/dates";
 
 
 
@@ -256,7 +256,9 @@ export const HYDRATION_TIP = "Aim for pale-yellow pee. Add 2–3 cups per hour o
 export const mealBucket = (ts) => {
   if (!ts) return "Today";
   const d = ts.toDate ? ts.toDate() : new Date(ts);
-  const h = d.getHours();
+  if (Number.isNaN(d.getTime())) return "Today";
+  // Hour on the team clock, like every other "today" in the app.
+  const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: TEAM_TZ, hour: "numeric", hourCycle: "h23" }).format(d)) % 24;
   if (h < 12) return "Morning";
   if (h < 17) return "Afternoon";
   return "Evening";
@@ -284,15 +286,17 @@ export const computeStreak = (entries) => {
 // Team-clock (America/Phoenix) YYYY-MM-DD — see lib/dates.js.
 export const formatDayKey = (ts) => teamDateKeyOf(ts);
 
+// Day divider label, on the team clock so it matches formatDayKey (a phone
+// set to another zone used to label tonight's messages "TOMORROW"-ish days).
 export const formatDateHeader = (ts) => {
-  const d = ts?.toDate ? ts.toDate() : (ts ? new Date(ts) : new Date());
-  const now = new Date();
-  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diffDays = Math.round((startOf(now) - startOf(d)) / 86400000);
+  const keyToUTC = (k) => { const [y, m, dd] = k.split("-").map(Number); return Date.UTC(y, m - 1, dd); };
+  const key = teamDateKeyOf(ts);
+  const diffDays = Math.round((keyToUTC(teamDateKeyOf(null)) - keyToUTC(key)) / 86400000);
+  const noon = new Date(keyToUTC(key) + 12 * 3600000);
   if (diffDays === 0) return "TODAY";
   if (diffDays === 1) return "YESTERDAY";
-  if (diffDays < 7) return d.toLocaleDateString([], { weekday: "long" }).toUpperCase();
-  return d.toLocaleDateString([], { month: "short", day: "numeric" }).toUpperCase();
+  if (diffDays > 1 && diffDays < 7) return noon.toLocaleDateString([], { weekday: "long", timeZone: "UTC" }).toUpperCase();
+  return noon.toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" }).toUpperCase();
 };
 
 /* ──────────────────────────────────────────────
@@ -448,7 +452,7 @@ export const LoginScreen = ({ externalError, clearExternalError, emailLinkPendin
         url: window.location.origin + "/",
         handleCodeInApp: true,
       });
-      localStorage.setItem(EMAIL_FOR_SIGNIN_KEY, e);
+      try { localStorage.setItem(EMAIL_FOR_SIGNIN_KEY, e); } catch { /* private mode: the link page asks for the email */ }
       setLinkSent(true);
     } catch (ex) {
       setErr(prettyAuthError(ex));
@@ -500,7 +504,7 @@ export const LoginScreen = ({ externalError, clearExternalError, emailLinkPendin
             We sent a sign-in link to <span className="font-semibold text-white">{email}</span>.<br />
             Tap the link on this device to finish signing in.
           </p>
-          <button onClick={() => { setLinkSent(false); setErr(""); }} className="mt-6 text-[11px] font-bold uppercase tracking-wider text-white/70 hover:text-white">
+          <button onClick={() => { setLinkSent(false); setErr(""); }} className="mt-6 min-h-[44px] px-4 text-sm font-semibold text-white/80 hover:text-white">
             Use a different email
           </button>
         </div>
@@ -568,7 +572,7 @@ export const LoginScreen = ({ externalError, clearExternalError, emailLinkPendin
         <div className="mt-6 bg-white/10 rounded-xl p-3">
           <p className="text-white/70 text-[11px] leading-relaxed">
             <span className="font-bold text-white/90">Players:</span> ask your coach to add your email to the team roster first, then sign in.<br />
-            <span className="font-bold text-white/90">Coach:</span> add roster emails from Coach Tools after signing in.
+            <span className="font-bold text-white/90">Coaches:</span> add roster emails from the Coach tab after signing in.
           </p>
         </div>
       </div>
@@ -691,7 +695,7 @@ export const Header = ({ title, user, onAvatarClick, refreshing = false, stale =
       )}
       {/* Refresh and "View as player" live in the profile menu (tap the photo). */}
       {refreshing && <RefreshCw className="w-4 h-4 animate-spin text-slate-400" aria-label="Refreshing" />}
-      <button onClick={onAvatarClick} aria-label="Open settings" className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center">
+      <button onClick={onAvatarClick} aria-label="Open settings" className="w-11 h-11 -m-1 rounded-full flex items-center justify-center">
         <Avatar photoURL={user.photoURL} initials={user.initials} size={36} />
       </button>
     </div>
@@ -702,11 +706,11 @@ export const Header = ({ title, user, onAvatarClick, refreshing = false, stale =
 // one team (a coach of several teams, or the org admin). Players see only
 // their own team, so they never get a switcher.
 export const TeamSwitcher = ({ teams, activeTeamId, onSelect }) => (
-  <div className="flex gap-1.5 px-5 py-2 bg-white border-b border-slate-200 overflow-x-auto lg:hidden">
+  <div className="flex gap-1.5 px-5 py-1 bg-white border-b border-slate-200 overflow-x-auto lg:hidden">
     {teams.map((t) => {
       const active = t.id === activeTeamId;
       return (
-        <button key={t.id} onClick={() => onSelect(t.id)} className="flex-shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider" style={{ backgroundColor: active ? COLORS.primary : COLORS.bg, color: active ? "#fff" : COLORS.textSecondary }}>
+        <button key={t.id} onClick={() => onSelect(t.id)} aria-pressed={active} className="flex-shrink-0 min-h-[44px] px-4 rounded-full text-[11px] font-bold uppercase tracking-wider" style={{ backgroundColor: active ? COLORS.primary : COLORS.bg, color: active ? "#fff" : COLORS.textSecondary }}>
           {t.shortName}
         </button>
       );
@@ -758,8 +762,8 @@ export const Scale = ({ value, onChange, lowLabel, highLabel }) => (
   <div>
     <div className="flex gap-1.5">
       {[1, 2, 3, 4, 5].map((n) => (
-        <button key={n} onClick={() => onChange(n)} className="flex-1 h-8 rounded-lg transition-all" style={{ backgroundColor: value && n <= value ? COLORS.primary : COLORS.bg, border: `1px solid ${COLORS.border}` }} aria-label={`${n}`}>
-          <span className="text-xs font-bold" style={{ color: value && n <= value ? "white" : COLORS.textSecondary }}>{n}</span>
+        <button key={n} type="button" onClick={() => onChange(n)} className="flex-1 h-11 rounded-lg transition-colors" style={{ backgroundColor: value && n <= value ? COLORS.primary : COLORS.bg, border: `1px solid ${COLORS.border}` }} aria-label={`${n} of 5${n === 1 && lowLabel ? `, ${lowLabel}` : n === 5 && highLabel ? `, ${highLabel}` : ""}`} aria-pressed={value === n}>
+          <span className="text-sm font-bold" style={{ color: value && n <= value ? "white" : COLORS.textSecondary }}>{n}</span>
         </button>
       ))}
     </div>

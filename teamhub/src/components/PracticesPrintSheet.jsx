@@ -35,7 +35,7 @@ export default function PracticesPrintSheet({ practices = [], drills = [], teamN
     try {
       const safe = (teamName || "practices").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "practices";
       const res = await shareSheetPdf(`${safe}-practices.pdf`, { onProgress: (i, n) => setProgress(n > 1 ? `Page ${i} of ${n}…` : "") });
-      if (res?.missingImages) toast(`${res.missingImages} picture${res.missingImages === 1 ? "" : "s"} couldn't be added to the PDF (Storage CORS isn't set up yet — see README).`);
+      if (res?.missingImages) toast(`${res.missingImages} picture${res.missingImages === 1 ? "" : "s"} couldn't be added to the PDF. The rest of the sheet is there.`);
     } catch (e) {
       toast("Couldn't make the PDF — " + (e?.message || "try again."));
     } finally {
@@ -108,7 +108,7 @@ export default function PracticesPrintSheet({ practices = [], drills = [], teamN
                           <span className="sheet-step-num flex-shrink-0 w-7 h-7 rounded-full text-white text-sm font-black flex items-center justify-center" style={{ backgroundColor: RED }}>{i + 1}</span>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-baseline justify-between gap-3">
-                              <span className="font-bold text-base text-slate-900 leading-tight">{b.name || "Pick a drill"}</span>
+                              <span className="font-bold text-base text-slate-900 leading-tight">{b.name || "Drill not picked yet"}</span>
                               {durLabel(b.dur) ? <span className="text-sm font-bold text-slate-700 flex-shrink-0">{durLabel(b.dur)}</span> : null}
                             </div>
                             {(b.phase || b.cat) ? (

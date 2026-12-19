@@ -5,8 +5,12 @@ import { seasonTotals } from "./gameAnalytics";
 import { pensText, gameResult } from "./gameStats";
 import { score, teamTotals, playerLines, seasonLines, record, minuteOf, ACTION_LABEL } from "./gameStats";
 
+// Typed text (player / opponent names) that starts like a formula is run
+// by Excel and Sheets ("CSV injection"); a leading ' makes it plain text.
+// Numbers are left alone so -3 stays a number.
 const cell = (v) => {
-  const s = v == null ? "" : String(v);
+  let s = v == null ? "" : String(v);
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export const toCsv = (rows) => rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
@@ -34,7 +38,7 @@ export function gameCsv(game, events, playerById) {
   const t = teamTotals(game, events);
   const lines = playerLines(game, events);
   const rows = [
-    ["Game", gameTitle(game)], ["Date", game.date || ""], ["Result", `${resultLetter(s, game)} ${s.us}-${s.them}${pensText(game) ? ` (${pensText(game)})` : ""}`],
+    ["Game", gameTitle(game)], ["Date", game.date || ""], ["Result", `${game.status === "live" ? "Live" : resultLetter(s, game)} ${s.us}-${s.them}${pensText(game) ? ` (${pensText(game)})` : ""}`],
     ["Possession %", t.possession ?? ""], ["Shots", t.shots], ["Shots on target", t.shotsOn], ["Opponent shots", t.oppShots],
     ["Passes", t.passes], ["Turnovers", t.turnovers], ["Corners", t.corners], ["Opponent corners", t.oppCorners],
     ["Fouls", t.fouls], ["Opponent fouls", t.oppFouls], ["Cards", `${t.yellow}Y ${t.red}R`], ["Opponent cards", `${t.oppYellow}Y ${t.oppRed}R`], [],
@@ -53,7 +57,7 @@ export function gameCsv(game, events, playerById) {
 
 // Season: record, one row per player, then one row per game.
 export function seasonCsv(games, eventsByGame, playerById) {
-  const lines = seasonLines(games, eventsByGame);
+  const lines = seasonLines(games.filter((g) => g.status !== "live"), eventsByGame); // finished games only, like the record
   const r = record(games, eventsByGame);
   const t = seasonTotals(games, eventsByGame);
   const rows = [

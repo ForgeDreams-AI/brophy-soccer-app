@@ -303,20 +303,26 @@ export default function TeamHubRolesApp() {
   // (`profilePrompt_{teamId}`, `lineupLogo_{teamId}`) so a coach of one team
   // can't change another team's settings (firestore.rules appConfig). The
   // legacy global docs are still read as a fallback until each team sets its own.
-  const appConfig = useCollection(noData ? null : ("appConfig"));
-  const profilePrompt = appConfig.find((d) => d.id === `profilePrompt_${activeTeamId}`)
-    || appConfig.find((d) => d.id === "profilePrompt");
+  // Each doc is read on its own (not the whole collection) so the rules can
+  // keep one team's settings and roster snapshots away from other teams.
+  const cfg = (id) => (noData || !activeTeamId ? null : `appConfig/${id}`);
+  const profilePromptTeam = useDoc(cfg(`profilePrompt_${activeTeamId}`));
+  const profilePromptLegacy = useDoc(cfg("profilePrompt"));
+  const lineupLogoTeam = useDoc(cfg(`lineupLogo_${activeTeamId}`));
+  const lineupLogoLegacy = useDoc(cfg("lineupLogo"));
+  const statKeepersDoc = useDoc(cfg(`statKeepers_${activeTeamId}`));
+  const rosterPositionsDoc = useDoc(cfg(`rosterPositions_${activeTeamId}`));
+  const profilePrompt = profilePromptTeam || profilePromptLegacy;
   // Team logo used as the centered watermark on every game-day line-up.
-  const lineupLogo = appConfig.find((d) => d.id === `lineupLogo_${activeTeamId}`)
-    || appConfig.find((d) => d.id === "lineupLogo");
+  const lineupLogo = lineupLogoTeam || lineupLogoLegacy;
   // Game Stats stat keepers (appConfig/statKeepers_<team>): uids allowed to
   // record games + a roster snapshot their phones use (see GameStats).
-  const statKeepers = appConfig.find((d) => d.id === `statKeepers_${activeTeamId}`) || null;
+  const statKeepers = statKeepersDoc || null;
   const isStatKeeper = Boolean(user && (user.role === "statistician" || (statKeepers?.uids || []).includes(user.uid)));
   const setStatKeepers = (uids, roster) =>
     setDoc(doc(db, "appConfig", `statKeepers_${activeTeamId}`), { uids, roster, updatedByName: user.name, updatedAt: new Date().toISOString() });
   // Coach-set positions for the roster (see PlayersByPosition).
-  const positionsByUid = appConfig.find((d) => d.id === `rosterPositions_${activeTeamId}`)?.byUid || EMPTY_OBJ;
+  const positionsByUid = rosterPositionsDoc?.byUid || EMPTY_OBJ;
   const setPlayerPosition = (uid, pos) =>
     setDoc(doc(db, "appConfig", `rosterPositions_${activeTeamId}`), { byUid: { [uid]: pos }, updatedByName: user.name }, { merge: true });
   const setLineupLogo = async (url, path) => {
@@ -645,8 +651,17 @@ export default function TeamHubRolesApp() {
   // (Energy 1 = wiped out, Soreness 1 = very sore, Tiredness 1 = exhausted).
   // A readiness verdict (Ready / Modified / Rest) is stored on the doc at
   // submit time and normalized on read, so older docs still render.
-  // "Today" on the team clock (America/Phoenix) — see lib/dates.js.
-  const today = teamDateKey();
+  // "Today" on the team clock (America/Phoenix) — see lib/dates.js. Kept in
+  // state and re-checked every minute and on return to the app, so a phone
+  // left open (or suspended) overnight files the morning's wellness and
+  // water under the new day instead of yesterday's.
+  const [today, setToday] = useState(() => teamDateKey());
+  useEffect(() => {
+    const tick = () => setToday((prev) => { const k = teamDateKey(); return k === prev ? prev : k; });
+    const id = setInterval(tick, 60 * 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", tick); };
+  }, []);
   // Coach-only: the whole team's check-ins (players' read rule only allows
   // their own doc, so players don't open this query at all).
   const wellnessRaw = useCollection(noData || !isCoach ? null : ("wellnessCheckins"), where("teamId", "==", activeTeamId), where("date", "==", today));
@@ -727,15 +742,14 @@ export default function TeamHubRolesApp() {
     }, { merge: true });
   const clearMyNutritionGoal = () => deleteDoc(doc(db, "logs", user.uid, "goals", "main"));
   const myNutritionTotals = useMemo(() => {
-    const k = formatDayKey(new Date());
-    return logged.filter((l) => formatDayKey(l.createdAt) === k)
+    return logged.filter((l) => formatDayKey(l.createdAt) === today)
       .reduce((a, l) => ({
         cal: a.cal + (Number(l.cal) || 0),
         protein: a.protein + (Number(l.p) || 0),
         c: a.c + (Number(l.c) || 0),
         f: a.f + (Number(l.f) || 0),
       }), { cal: 0, protein: 0, c: 0, f: 0 });
-  }, [logged]);
+  }, [logged, today]);
 
   // Coach-only compliance view — players' read rule would deny these.
 
@@ -754,8 +768,8 @@ export default function TeamHubRolesApp() {
     : (wellness.find((w) => w.uid === user?.uid) || null);
   const wellnessLoggedToday = !!myWellnessToday;
   const loggedToday = useMemo(
-    () => logged.some((l) => formatDayKey(l.createdAt) === formatDayKey(new Date())),
-    [logged],
+    () => logged.some((l) => formatDayKey(l.createdAt) === today),
+    [logged, today],
   );
 
   // Team documents + e-sign — coach uploads, everyone signs (signatures array).
@@ -993,22 +1007,28 @@ export default function TeamHubRolesApp() {
   // One-time upgrade of starter content seeded before the 2026-11-23 content
   // audit (see lib/seedUpgrade.js — never overwrites a coach's edits). Runs
   // once per team on a coach's device, after the three lists have loaded.
-  const seedUpgradeRan = useRef(false);
+  // Teams already handled this session. The team's workouts are read fresh
+  // here: right after a team switch the live list still holds the previous
+  // team's workouts, and upgrading from that list wrote the old team's
+  // starter set into the new team.
+  const seedUpgradeRan = useRef(new Set());
   useEffect(() => {
-    if (user?.role !== "admin" || !activeTeamId || seedUpgradeRan.current) return;
+    if (user?.role !== "admin" || !activeTeamId || seedUpgradeRan.current.has(activeTeamId)) return;
     if (isLoading(teamWorkouts) || isLoading(customExercises) || isLoading(recipes)) return;
     const flag = `brophy.seedUpgrade.v2.${activeTeamId}`; // bump with SEED_UPGRADE_VERSION
     try { if (localStorage.getItem(flag)) return; } catch { /* storage blocked — just run (idempotent) */ }
-    seedUpgradeRan.current = true;
+    const teamId = activeTeamId;
+    seedUpgradeRan.current.add(teamId);
     (async () => {
       const { planLiftUpgrade, planRecipeUpgrade, planWorkoutUpgrade } = await import("./lib/seedUpgrade");
-      const w = planWorkoutUpgrade(teamWorkouts);
+      const wSnap = await getDocs(query(collection(db, "teamWorkouts"), where("teamId", "==", teamId)));
+      const w = planWorkoutUpgrade(wSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
       const l = planLiftUpgrade(customExercises);
       const r = planRecipeUpgrade(recipes);
       const ops = [
         ...w.updates.map((u) => (b) => b.update(doc(db, "teamWorkouts", u.id), { ...u.data, updatedAt: serverTimestamp() })),
         ...w.adds.map((a) => (b) => b.set(doc(collection(db, "teamWorkouts")), {
-          ...a, teamId: activeTeamId, createdByUid: user.uid, createdByName: user.name || "Starter",
+          ...a, teamId, createdByUid: user.uid, createdByName: user.name || "Starter",
           createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
         })),
         ...l.updates.map((u) => (b) => b.update(doc(db, "customExercises", u.id), u.data)),
@@ -1017,7 +1037,7 @@ export default function TeamHubRolesApp() {
       ];
       if (ops.length) await commitInChunks(ops, (b, op) => op(b));
       try { localStorage.setItem(flag, String(Date.now())); } catch { /* ignore */ }
-    })().catch((e) => { seedUpgradeRan.current = false; console.warn("Starter content upgrade failed", e); });
+    })().catch((e) => { seedUpgradeRan.current.delete(teamId); console.warn("Starter content upgrade failed", e); });
   }, [user?.role, user?.uid, user?.name, activeTeamId, teamWorkouts, customExercises, recipes]);
 
   // Chat — pinned status lives on each message doc (guide §4)
@@ -1027,6 +1047,14 @@ export default function TeamHubRolesApp() {
   const [msgLimit, setMsgLimit] = useState(MSG_PAGE);
   const messages = useAudienceCollection(noData ? null : ("messages"), user, "createdAt", activeTeamId, msgLimit);
   const loadOlderMessages = () => setMsgLimit((n) => n + MSG_PAGE);
+  // Switching teams drops anything opened from the old team (a game in Game
+  // Stats, a document, a video) and the "load older" chat window.
+  const switchTeam = (id) => {
+    if (id === activeTeamId) return;
+    setPreferredTeamId(id);
+    setStatsFocus(null); setLibraryFocus(null); setVideoFocus(null);
+    setMsgLimit(MSG_PAGE);
+  };
   const hasOlderMessages = messages.length >= msgLimit;
   const addMessage = (text, { attachment, pinned, replyTo, poll, channel } = {}) => {
     // A message inherits the audience of its channel so hidden channels stay
@@ -1213,6 +1241,12 @@ export default function TeamHubRolesApp() {
   const backfilledRef = useRef(false);
   useEffect(() => {
     if (!isCoach || backfilledRef.current) return;
+    // Right after a team switch the lists can still hold the other team's
+    // docs (events vs. groups from different teams would stamp the wrong
+    // audience). Wait until everything belongs to the team being viewed.
+    if (isLoading(eventsRaw) || isLoading(groupsList) || isLoading(chatGroups)) return;
+    const otherTeam = (x) => x.teamId && x.teamId !== activeTeamId;
+    if (eventsRaw.some(otherTeam) || groupsList.some(otherTeam) || chatGroups.some(otherTeam)) return;
     const updates = [];
     eventsRaw.forEach((e) => {
       if (e.audienceKeys === undefined) updates.push({ ref: doc(db, "events", e.id), data: { audienceKeys: audienceKeysFor(e.visibleTo, groupsList) } });
@@ -1239,7 +1273,7 @@ export default function TeamHubRolesApp() {
         backfilledRef.current = false; // let it retry on the next render
       }
     })();
-  }, [isCoach, eventsRaw, chatGroups, messages, groupsList]);
+  }, [isCoach, eventsRaw, chatGroups, messages, groupsList, activeTeamId]);
 
   // Direct messages with the team's coach. Players read only their own
   // thread; a team coach reads all threads on their team; the org admin
@@ -1298,7 +1332,11 @@ export default function TeamHubRolesApp() {
 
   // App icon badge = unread chat messages, like WhatsApp.
   useEffect(() => { if (user) syncAppBadge(chatUnread); }, [user, chatUnread]);
-  const [checkin, setCheckin] = useState({ energy: 0, soreness: 0, tiredness: 0 });
+  // Wellness answers in progress. Tied to the day they were picked on, so a
+  // half-filled check-in from yesterday isn't sent as today's.
+  const [checkinRaw, setCheckinRaw] = useState({ energy: 0, soreness: 0, tiredness: 0, day: today });
+  const checkin = checkinRaw.day === today ? checkinRaw : { energy: 0, soreness: 0, tiredness: 0, day: today };
+  const setCheckin = (c) => setCheckinRaw({ ...c, day: today });
 
   // The branded loading screen lives in index.html (it shows before any app
   // code loads). Keep it up while auth/profile loads, then fade it out.
@@ -1371,14 +1409,15 @@ export default function TeamHubRolesApp() {
       }}
     >
       <Toaster />
+      {/* The live region stays mounted so screen readers hear each banner;
+          the banner itself is a plain button inside it. */}
+      <div role="status" aria-live="polite">
       {inAppBanner && (
         <button
           key={inAppBanner.id}
           onClick={() => { if (inAppBanner.game) openGameStats(inAppBanner.game); else if (inAppBanner.tab) routeToTab(inAppBanner.tab); setInAppBanner(null); }}
-          className="fixed left-3 right-3 z-[9000] flex items-start gap-3 text-left rounded-2xl bg-white/95 backdrop-blur shadow-2xl border border-slate-200 px-3.5 py-3 sm:max-w-sm sm:left-auto"
+          className="fixed left-3 right-3 z-[9000] flex items-start gap-3 text-left rounded-2xl bg-white/95 backdrop-blur shadow-2xl border border-slate-200 px-3.5 py-3 sm:max-w-sm sm:left-auto motion-reduce:!animate-none"
           style={{ top: "calc(10px + env(safe-area-inset-top))", animation: "banner-in .35s cubic-bezier(.2,.9,.3,1.2)" }}
-          role="status"
-          aria-live="polite"
         >
           <img src="/brand/favicon.png" alt="" className="w-9 h-9 rounded-xl flex-shrink-0" />
           <span className="flex-1 min-w-0">
@@ -1390,6 +1429,7 @@ export default function TeamHubRolesApp() {
           </span>
         </button>
       )}
+      </div>
       {/* Navy tint so the photo reads as ambient brand wallpaper, not busy. */}
       <div
         className="absolute inset-0 pointer-events-none"
@@ -1410,7 +1450,6 @@ export default function TeamHubRolesApp() {
           <div className="px-5 pt-6 pb-4 flex items-center gap-3 border-b border-slate-100">
             <img src="/brand/logo.png" alt="" className="w-11 h-11 object-contain" />
             <div className="min-w-0">
-              <div className="text-[10px] font-bold tracking-[0.18em] text-slate-500 leading-none">BROPHY</div>
               <div className="text-lg font-bold text-slate-900 leading-tight">Brophy Soccer</div>
               <div className="text-[11px] font-semibold truncate" style={{ color: COLORS.primary }}>{getTeam(activeTeamId).name}</div>
             </div>
@@ -1420,7 +1459,7 @@ export default function TeamHubRolesApp() {
               {visibleTeams.map((t) => {
                 const active = t.id === activeTeamId;
                 return (
-                  <button key={t.id} onClick={() => setPreferredTeamId(t.id)} className="text-left px-3 py-2 rounded-lg text-xs font-bold uppercase tracking-wider" style={{ backgroundColor: active ? COLORS.primary : COLORS.bg, color: active ? "#fff" : COLORS.textSecondary }}>
+                  <button key={t.id} onClick={() => switchTeam(t.id)} aria-pressed={active} className="text-left px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider" style={{ backgroundColor: active ? COLORS.primary : COLORS.bg, color: active ? "#fff" : COLORS.textSecondary }}>
                     {t.shortName}
                   </button>
                 );
@@ -1433,7 +1472,7 @@ export default function TeamHubRolesApp() {
               const active = activeTab === t.id;
               const badge = t.id === "messages" ? chatUnread : 0;
               return (
-                <button key={t.id} onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); setStatsFocus(null); setTab(t.id); }} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-left" style={{ backgroundColor: active ? COLORS.accentSoft : "transparent", color: active ? COLORS.accent : COLORS.textSecondary }}>
+                <button key={t.id} onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); setStatsFocus(null); setTab(t.id); }} aria-current={active ? "page" : undefined} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-left" style={{ backgroundColor: active ? COLORS.accentSoft : "transparent", color: active ? COLORS.accent : COLORS.textSecondary }}>
                   <span className="relative">
                     <Icon className="w-5 h-5" style={{ color: active ? COLORS.accent : COLORS.textSecondary }} fill={active ? COLORS.accent : "none"} strokeWidth={active ? 2.5 : 2} />
                     {badge > 0 && (
@@ -1450,7 +1489,7 @@ export default function TeamHubRolesApp() {
               <Avatar photoURL={effUser.photoURL} initials={effUser.initials} size={36} />
               <span className="min-w-0">
                 <span className="block text-sm font-bold text-slate-900 truncate">{effUser.name}</span>
-                <span className="block text-[11px] text-slate-500 truncate">{user.role === "orgAdmin" ? "Program Admin" : effUser.role === "admin" ? "Coach" : effUser.role === "statistician" ? "Team manager" : "Player"} · {getTeamShortName(activeTeamId)}</span>
+                <span className="block text-[11px] text-slate-500 truncate">{previewAsPlayer ? "Viewing as player" : user.role === "orgAdmin" ? "Program Admin" : effUser.role === "admin" ? "Coach" : effUser.role === "statistician" ? "Team manager" : "Player"} · {getTeamShortName(activeTeamId)}</span>
               </span>
             </button>
           </div>
@@ -1459,13 +1498,13 @@ export default function TeamHubRolesApp() {
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {updateReady && <UpdateBanner onReload={reload} color={COLORS.primary} />}
         <Header title={title} user={effUser} onAvatarClick={() => setSettingsOpen(true)} refreshing={firestoreSyncing} stale={firestoreStale} />
-        {canSeeMultipleTeams && <TeamSwitcher teams={visibleTeams} activeTeamId={activeTeamId} onSelect={setPreferredTeamId} />}
+        {canSeeMultipleTeams && <TeamSwitcher teams={visibleTeams} activeTeamId={activeTeamId} onSelect={switchTeam} />}
         {settingsOpen && <SettingsModal user={user} onClose={() => setSettingsOpen(false)} onSignOut={() => signOutUser(user.uid)} onReplayTour={() => { setSettingsOpen(false); setShowTour(true); }} onRefresh={() => { setSettingsOpen(false); resyncFirestore(); }} onPreview={effUser.role === "admin" ? () => { setSettingsOpen(false); setPreviewAsPlayer(true); setTab("home"); } : null} isOrgAdmin={user.role === "orgAdmin"} orgUsers={orgUsers} setUserRoleAndTeams={setUserRoleAndTeams} />}
         {!tourOpen && <PushApprovalSheet user={user} />}
         <WelcomeTour key={tourOpen ? "tour-open" : "tour-closed"} open={tourOpen} role={effUser.role} onClose={closeTour} user={user} onUploadPhoto={uploadOwnPhoto} />
         {previewAsPlayer && realIsAdmin && (
-          <button onClick={() => setPreviewAsPlayer(false)} className="w-full flex items-center justify-center gap-2 py-2 text-[11px] font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>
-            <Eye className="w-3.5 h-3.5" /> Viewing as a player — tap to exit
+          <button onClick={() => setPreviewAsPlayer(false)} className="w-full min-h-[44px] flex items-center justify-center gap-2 py-2 text-xs font-bold text-white" style={{ backgroundColor: COLORS.primary }}>
+            <Eye className="w-4 h-4" /> Viewing as a player · Tap to go back
           </button>
         )}
         <main className="flex-1 min-h-0 overflow-y-auto pb-4">
@@ -1494,7 +1533,7 @@ export default function TeamHubRolesApp() {
           {activeTab === "train" && (
             trainView ? (
               <div>
-                <div className="px-5 pt-4 pb-1"><button onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); }} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Train</button></div>
+                <div className="px-3 pt-2"><button onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); }} className="min-h-[44px] px-2 text-sm font-semibold text-slate-600 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Train</button></div>
                 {trainView === "gym" && <GymPage user={effUser} players={allUsers.filter((u) => u.role === "player").map((u) => ({ id: u.id || u.uid, name: u.name || u.email || "Player" }))} myWorkouts={myWorkouts} addMyWorkout={addMyWorkout} updateMyWorkout={updateMyWorkout} deleteMyWorkout={deleteMyWorkout} teamWorkouts={teamWorkouts} addTeamWorkout={addTeamWorkout} updateTeamWorkout={updateTeamWorkout} deleteTeamWorkout={deleteTeamWorkout} customExercises={customExercises} addCustomExercise={addCustomExercise} updateCustomExercise={updateCustomExercise} deleteCustomExercise={deleteCustomExercise} seedLifts={seedLifts} seedTeamWorkouts={seedTeamWorkouts} />}
                 {trainView === "nutrition" && <NutritionPage user={effUser} recipes={recipes} addRecipe={addRecipe} updateRecipe={updateRecipe} deleteRecipe={deleteRecipe} importRecipes={importRecipes} seedRecipes={seedRecipes} categories={categories} addCategory={addCategory} logged={logged} addLog={addLog} updateLog={updateLog} deleteLog={deleteLog} waterCups={waterCups} setWaterCups={setWaterCups} myNutritionGoal={myNutritionGoal} myNutritionTotals={myNutritionTotals} saveMyNutritionGoal={saveMyNutritionGoal} clearMyNutritionGoal={clearMyNutritionGoal} savedFoods={savedFoods} addSavedFood={addSavedFood} deleteSavedFood={deleteSavedFood} />}
                 {trainView === "library" && <LibraryPage key={libraryFocus?.at || 0} focus={libraryFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} items={libraryItems} activeTeamId={activeTeamId} addItem={addLibraryItem} updateItem={updateLibraryItem} deleteItem={deleteLibraryItem} />}
@@ -1532,7 +1571,7 @@ export default function TeamHubRolesApp() {
               const Icon = t.icon; const active = activeTab === t.id;
               const badge = t.id === "messages" ? chatUnread : 0;
               return (
-                <button key={t.id} onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); setStatsFocus(null); setTab(t.id); }} className="flex flex-col items-center justify-center py-1.5 gap-0.5">
+                <button key={t.id} onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); setStatsFocus(null); setTab(t.id); }} aria-current={active ? "page" : undefined} className="flex flex-col items-center justify-center min-h-[48px] py-1.5 gap-0.5">
                   <span className="relative">
                     <Icon className="w-5 h-5" style={{ color: active ? COLORS.accent : COLORS.textSecondary }} fill={active ? COLORS.accent : "none"} strokeWidth={active ? 2.5 : 2} />
                     {badge > 0 && (

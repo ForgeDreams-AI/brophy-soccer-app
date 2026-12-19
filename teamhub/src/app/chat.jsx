@@ -53,7 +53,9 @@ export const bubbleRadius = (own, first, last) => {
 export const LongPress = ({ onLong, children, className = "", style }) => {
   const timer = useRef(null);
   const origin = useRef(null);
+  const fired = useRef(false);
   const clear = () => { clearTimeout(timer.current); timer.current = null; };
+  useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <div
       className={className}
@@ -61,9 +63,13 @@ export const LongPress = ({ onLong, children, className = "", style }) => {
       onPointerDown={(e) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
         origin.current = { x: e.clientX, y: e.clientY };
+        fired.current = false;
         clear();
-        timer.current = setTimeout(() => { timer.current = null; onLong(); if (navigator.vibrate) navigator.vibrate(10); }, 420);
+        timer.current = setTimeout(() => { timer.current = null; fired.current = true; onLong(); if (navigator.vibrate) navigator.vibrate(10); }, 420);
       }}
+      // Lifting the finger after a long press still fires a click on what's
+      // under it, which opened a photo or a link behind the menu. Swallow it.
+      onClickCapture={(e) => { if (fired.current) { fired.current = false; e.preventDefault(); e.stopPropagation(); } }}
       onPointerMove={(e) => {
         if (!timer.current || !origin.current) return;
         if (Math.hypot(e.clientX - origin.current.x, e.clientY - origin.current.y) > 8) clear();
@@ -96,14 +102,20 @@ export const ReactionBadge = ({ reactions = {}, myUid, own, onClick }) => {
 };
 
 // Context menu for a message (iOS style): tapback row + actions.
-export const MessageActionSheet = ({ preview, own, myReaction, onReact, actions = [], onClose }) => (
-  <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center p-6 bg-black/35 backdrop-blur-sm" onClick={onClose}>
+export const MessageActionSheet = ({ preview, own, myReaction, onReact, actions = [], onClose }) => {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+  <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center p-6 bg-black/35 backdrop-blur-sm" onClick={onClose} role="dialog" aria-modal="true" aria-label="Message actions">
     <div className="w-full max-w-xs space-y-2" onClick={(e) => e.stopPropagation()}>
       {onReact && (
         <div className={`flex ${own ? "justify-end" : "justify-start"}`}>
           <div className="flex items-center gap-1 bg-white rounded-full shadow-xl px-2 py-1.5">
             {REACTIONS.map(([key, emoji]) => (
-              <button key={key} onClick={() => { onReact(myReaction === key ? null : key); onClose(); }} aria-label={key}
+              <button key={key} onClick={() => { onReact(myReaction === key ? null : key); onClose(); }} aria-label={key} aria-pressed={myReaction === key}
                 className="w-10 h-10 rounded-full flex items-center justify-center text-xl transition-transform active:scale-90"
                 style={myReaction === key ? { backgroundColor: COLORS.accentSoft } : {}}>{emoji}</button>
             ))}
@@ -129,7 +141,8 @@ export const MessageActionSheet = ({ preview, own, myReaction, onReact, actions 
       </div>
     </div>
   </div>
-);
+  );
+};
 
 // Message box: one ＋ button (opens a tray of attachments/tools), a
 // full-width text field that grows to 5 lines, and the send arrow inside it.
@@ -189,7 +202,7 @@ export const PollCard = ({ message, own, myUid, onVote, isAdmin = false, onSeeVo
     ? opts.map((_, i) => Number(message.voteCounts[i]) || 0)
     : opts.map((_, i) => Object.values(legacy).filter((v) => v === i).length);
   const totalVotes = totals.reduce((a, b) => a + b, 0);
-  const handle = (i) => { if (myVote !== i) onVote(i).catch((e) => toast("Couldn't vote — " + (e.message || ""))); };
+  const handle = (i) => { if (myVote !== i) Promise.resolve(onVote(i)).catch((e) => toast("Couldn't vote — " + (e?.message || ""))); };
   return (
     <div className={`rounded-2xl px-3 py-2.5 shadow-sm w-64 ${own ? "text-white" : "bg-white text-slate-900"}`} style={own ? { backgroundColor: COLORS.primary } : {}}>
       <div className={`text-[10px] font-bold uppercase tracking-wider mb-1.5 flex items-center gap-1 ${own ? "text-white/70" : "text-slate-500"}`}>
@@ -346,7 +359,7 @@ export const ChannelRow = ({ channel, groups, players, nameOf, onUpdate, onDelet
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
           <button onClick={() => (editing ? setEditing(false) : startEdit())} className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full text-white" style={{ backgroundColor: COLORS.primary }}>{editing ? "Cancel" : "Members"}</button>
-          <button onClick={async () => { if (confirm(`Delete "${channel.name}"?`)) { try { await onDelete(channel.id); } catch (e) { toast("Couldn't delete — " + (e.message || "")); } } }} className="text-slate-300 hover:text-red-500 p-1"><Trash2 className="w-4 h-4" /></button>
+          <button onClick={async () => { if (confirm(`Delete "${channel.name}"?`)) { try { await onDelete(channel.id); } catch (e) { toast("Couldn't delete — " + (e.message || "")); } } }} aria-label={`Delete ${channel.name}`} className="text-slate-400 hover:text-red-500 p-2.5 -m-1"><Trash2 className="w-4 h-4" /></button>
         </div>
       </div>
       {editing && (
@@ -375,7 +388,7 @@ export const GroupSettingsSheet = ({ channel, groups = [], roster = [], nameByEm
   const [groupIds, setGroupIds] = useState(v.groupIds || []);
   const [emails, setEmails] = useState(v.emails || []);
   const people = [...roster].filter((r) => r.email).sort((a, b) => (nameOf(a.email) || a.email).localeCompare(nameOf(b.email) || b.email));
-  const run = async (fn, ok) => { setBusy(true); try { await fn(); if (ok) toast(ok, "success"); } catch (e) { toast("Couldn't save — " + (e?.message || "")); } finally { setBusy(false); } };
+  const run = async (fn, ok) => { setBusy(true); try { await fn(); if (ok) toast(ok, "success"); return true; } catch (e) { toast("Couldn't save — " + (e?.message || "")); return false; } finally { setBusy(false); } };
   const saveMembers = (next) => run(() => onUpdate(channel.id, next), "Members updated");
   const remove = (kind, val, label) => {
     const next = { groupIds: (v.groupIds || []).filter((x) => !(kind === "group" && x === val)), emails: (v.emails || []).filter((x) => !(kind === "email" && x === val)) };
@@ -431,7 +444,7 @@ export const GroupSettingsSheet = ({ channel, groups = [], roster = [], nameByEm
             {adding && (
               <div className="mt-2 space-y-2">
                 <AudiencePicker groups={groups} players={people} nameOf={nameOf} mode={mode} setMode={setMode} groupIds={groupIds} setGroupIds={setGroupIds} emails={emails} setEmails={setEmails} />
-                <button disabled={busy || (mode === "custom" && !groupIds.length && !emails.length)} onClick={async () => { await saveMembers(mode === "custom" ? { groupIds, emails } : { groupIds: [], emails: [] }); setAdding(false); }} className="w-full py-2 rounded-full text-[11px] font-bold uppercase tracking-wider text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Saving…" : "Save members"}</button>
+                <button disabled={busy || (mode === "custom" && !groupIds.length && !emails.length)} onClick={async () => { if (await saveMembers(mode === "custom" ? { groupIds, emails } : { groupIds: [], emails: [] })) setAdding(false); }} className="w-full py-2 rounded-full text-[11px] font-bold uppercase tracking-wider text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Saving…" : "Save members"}</button>
               </div>
             )}
           </div>
@@ -460,7 +473,7 @@ export const ChannelModal = ({ chatGroups, groups, roster, nameByEmail = {}, onC
     if (!name.trim()) return;
     setBusy(true);
     const visibleTo = mode === "custom" ? { groupIds, emails } : { groupIds: [], emails: [] };
-    try { await onCreate(name, visibleTo); setName(""); setMode("everyone"); setGroupIds([]); setEmails([]); }
+    try { await onCreate(name.trim(), visibleTo); setName(""); setMode("everyone"); setGroupIds([]); setEmails([]); }
     catch (e) { toast("Couldn't create — " + (e.message || "")); }
     finally { setBusy(false); }
   };
@@ -470,7 +483,7 @@ export const ChannelModal = ({ chatGroups, groups, roster, nameByEmail = {}, onC
       <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
           <h3 className="text-base font-bold text-slate-900">Group chats</h3>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
         </div>
         <div className="p-5 space-y-4">
           <div className="space-y-2">
@@ -594,12 +607,12 @@ export const ScheduledModal = ({ scheduled = [], onAdd, onDelete, chatGroups = [
       <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-1.5"><Clock className="w-4 h-4" style={{ color: COLORS.primary }} /> Scheduled</h3>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
         </div>
         <div className="p-5 space-y-4">
           <div className="flex gap-2">
-            <button onClick={() => setKind("reminder")} className={`flex-1 py-2 rounded-full text-xs font-bold ${kind === "reminder" ? "text-white" : "bg-slate-100 text-slate-600"}`} style={kind === "reminder" ? { backgroundColor: COLORS.primary } : {}}>🔔 Reminder</button>
-            <button onClick={() => setKind("poll")} className={`flex-1 py-2 rounded-full text-xs font-bold ${kind === "poll" ? "text-white" : "bg-slate-100 text-slate-600"}`} style={kind === "poll" ? { backgroundColor: COLORS.primary } : {}}>📊 Poll</button>
+            <button onClick={() => setKind("reminder")} className={`flex-1 py-2 rounded-full text-xs font-bold ${kind === "reminder" ? "text-white" : "bg-slate-100 text-slate-600"}`} style={kind === "reminder" ? { backgroundColor: COLORS.primary } : {}}><span className="inline-flex items-center gap-1.5"><Bell className="w-3.5 h-3.5" /> Reminder</span></button>
+            <button onClick={() => setKind("poll")} className={`flex-1 py-2 rounded-full text-xs font-bold ${kind === "poll" ? "text-white" : "bg-slate-100 text-slate-600"}`} style={kind === "poll" ? { backgroundColor: COLORS.primary } : {}}><span className="inline-flex items-center gap-1.5"><BarChart3 className="w-3.5 h-3.5" /> Poll</span></button>
           </div>
 
           {kind === "reminder" ? (
@@ -639,7 +652,7 @@ export const ScheduledModal = ({ scheduled = [], onAdd, onDelete, chatGroups = [
               {options.map((o, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <input value={o} onChange={(e) => setOpt(i, e.target.value)} placeholder={`Option ${i + 1}`} className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
-                  {options.length > 2 && <button onClick={() => setOptions((arr) => arr.filter((_, j) => j !== i))} className="text-slate-300 hover:text-red-500"><X className="w-4 h-4" /></button>}
+                  {options.length > 2 && <button onClick={() => setOptions((arr) => arr.filter((_, j) => j !== i))} aria-label={`Remove option ${i + 1}`} className="text-slate-400 hover:text-red-500 p-2.5 -m-2"><X className="w-4 h-4" /></button>}
                 </div>
               ))}
               {options.length < 4 && <button onClick={() => setOptions((arr) => [...arr, ""])} className="text-[11px] font-bold" style={{ color: COLORS.primary }}>+ Add option</button>}
@@ -679,19 +692,20 @@ export const ScheduledModal = ({ scheduled = [], onAdd, onDelete, chatGroups = [
               <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-2">Queued</p>
               <ul className="space-y-1.5">
                 {list.map((s) => {
-                  const label = s.type === "poll" ? `📊 ${s.question || "Poll"} → ${s.channelName || "Team"}` : `🔔 ${s.title || s.body || "Reminder"}`;
+                  const label = s.type === "poll" ? `${s.question || "Poll"} → ${s.channelName || "Team"}` : (s.title || s.body || "Reminder");
+                  const KindIcon = s.type === "poll" ? BarChart3 : Bell;
                   const rep = repeatLabel(s);
                   const recurring = !!rep;
                   return (
                     <li key={s.id} className="flex items-center gap-2 bg-slate-50 rounded-xl px-3 py-2">
                       <div className="flex-1 min-w-0">
-                        <div className="text-xs font-semibold text-slate-800 truncate">{label}</div>
+                        <div className="text-xs font-semibold text-slate-800 truncate flex items-center gap-1.5"><KindIcon className="w-3.5 h-3.5 flex-shrink-0 text-slate-500" /><span className="truncate">{label}</span></div>
                         <div className="text-[10px] text-slate-500">{recurring ? "Next: " : ""}{new Date(tsMillis(s.sendAt)).toLocaleString([], { weekday: recurring ? "short" : undefined, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}{s.sent && !recurring ? " · Sent" : ""}</div>
                       </div>
                       {recurring
                         ? <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md flex-shrink-0 flex items-center gap-0.5" style={{ backgroundColor: COLORS.primary, color: "white" }}><Repeat className="w-2.5 h-2.5" />{rep}</span>
                         : s.sent ? <Check className="w-3.5 h-3.5 flex-shrink-0" style={{ color: COLORS.success }} /> : <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md flex-shrink-0" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.primary }}>Scheduled</span>}
-                      <button onClick={() => { if (confirm("Cancel this scheduled item?")) Promise.resolve(onDelete(s.id)).catch(reportError("Couldn't cancel it")); }} aria-label="Cancel" className="text-slate-300 hover:text-red-500 flex-shrink-0"><Trash2 className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => { if (confirm("Cancel this scheduled item?")) Promise.resolve(onDelete(s.id)).catch(reportError("Couldn't cancel it")); }} aria-label="Cancel scheduled item" className="text-slate-400 hover:text-red-500 flex-shrink-0 p-2.5 -m-2"><Trash2 className="w-3.5 h-3.5" /></button>
                     </li>
                   );
                 })}
@@ -789,7 +803,7 @@ export const PushNotificationModal = ({ pushNotifications = [], onAdd, onDelete,
       <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-1.5"><Bell className="w-4 h-4" style={{ color: COLORS.primary }} /> Send notification</h3>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
         </div>
         <div className="p-5 space-y-4">
           <div className="flex gap-2">
@@ -866,13 +880,18 @@ export const PushNotificationModal = ({ pushNotifications = [], onAdd, onDelete,
                   return (
                     <li key={n.id} className="flex items-center gap-2 bg-slate-50 rounded-xl px-3 py-2">
                       <div className="flex-1 min-w-0">
-                        <div className="text-xs font-semibold text-slate-800 truncate">🔔 {n.title || n.body || "Notification"}</div>
-                        <div className="text-[10px] text-slate-500 truncate">{n.body && n.title ? n.body : ""}{sent ? "Sent" : ""}{!sent && n.sendAt ? new Date(tsMillis(n.sendAt)).toLocaleString([], { weekday: rep ? "short" : undefined, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}</div>
+                        <div className="text-xs font-semibold text-slate-800 truncate">{n.title || n.body || "Notification"}</div>
+                        {/* body, then Sent or the send time, with a separator
+                            (they used to run together: "Practice movedSent") */}
+                        <div className="text-[10px] text-slate-500 truncate">{[
+                          n.body && n.title ? n.body : "",
+                          sent ? "Sent" : n.sendAt ? new Date(tsMillis(n.sendAt)).toLocaleString([], { weekday: rep ? "short" : undefined, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "",
+                        ].filter(Boolean).join(" · ")}</div>
                       </div>
                       {rep
                         ? <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md flex-shrink-0 flex items-center gap-0.5" style={{ backgroundColor: COLORS.primary, color: "white" }}><Repeat className="w-2.5 h-2.5" />{rep}</span>
                         : sent ? <Check className="w-3.5 h-3.5 flex-shrink-0" style={{ color: COLORS.success }} /> : <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md flex-shrink-0" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.primary }}>Scheduled</span>}
-                      <button onClick={() => { if (confirm("Delete this notification?")) Promise.resolve(onDelete(n.id)).catch(reportError("Couldn't delete it")); }} aria-label="Delete" className="text-slate-300 hover:text-red-500 flex-shrink-0"><Trash2 className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => { if (confirm("Delete this notification?")) Promise.resolve(onDelete(n.id)).catch(reportError("Couldn't delete it")); }} aria-label="Delete notification" className="text-slate-400 hover:text-red-500 flex-shrink-0 p-2.5 -m-2"><Trash2 className="w-3.5 h-3.5" /></button>
                     </li>
                   );
                 })}
@@ -892,7 +911,7 @@ export const ViewersModal = ({ title, groups = [], onClose }) => (
     <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[80vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
       <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
         <h3 className="text-base font-bold text-slate-900 truncate pr-2">{title}</h3>
-        <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><X className="w-4 h-4" /></button>
+        <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><X className="w-4 h-4" /></button>
       </div>
       <div className="p-5 space-y-4">
         {groups.map((g, gi) => (
@@ -965,6 +984,12 @@ export const LibraryLinkCard = ({ a, own, onOpen }) => {
     </button>
   );
 };
+
+// Attachment icon. Module level: defined inside MessagesPage it was a new
+// component type every render, so its icons remounted on every keystroke.
+const AttIcon = ({ type }) => type === "image" ? <ImageIcon className="w-4 h-4" /> : type === "video" ? <Video className="w-4 h-4" /> : <FileText className="w-4 h-4" />;
+// First name for compact labels; tolerates a message with no sender.
+const firstName = (name) => String(name || "Member").split(" ")[0];
 
 export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeamId, isOrgAdmin = false, hasOlderMessages = false, onLoadOlder, messages, addMessage, togglePinMessage, deleteMessage, markMessagesRead, voteOnPoll, reactToMessage, rosterCount = 0, chatGroups = [], addChatGroup, deleteChatGroup, updateChatGroup, onPinChannel, groups = [], invites = [], allUsers = [], announcements = [], addAnnouncement, deleteAnnouncement, dms = [], addDM, markDMsRead, scheduled = [], addScheduled, deleteScheduled }) => {
   const isAdmin = user.role === "admin";
@@ -1115,7 +1140,11 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
   const downscaleImage = (file, maxDim = 1600, quality = 0.86) =>
     new Promise((resolve, reject) => {
       const img = new Image();
+      // Free the decoded file once read; each photo sent used to keep its
+      // full-size copy in memory until the page closed.
+      const src = URL.createObjectURL(file);
       img.onload = () => {
+        URL.revokeObjectURL(src);
         const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
         const w = Math.round(img.width * scale);
         const h = Math.round(img.height * scale);
@@ -1124,8 +1153,8 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
         canvas.getContext("2d").drawImage(img, 0, 0, w, h);
         canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("toBlob failed")), "image/jpeg", quality);
       };
-      img.onerror = () => reject(new Error("Could not read image"));
-      img.src = URL.createObjectURL(file);
+      img.onerror = () => { URL.revokeObjectURL(src); reject(new Error("Could not read that photo")); };
+      img.src = src;
     });
 
   const sendImage = async (file) => {
@@ -1342,8 +1371,6 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
   const mediaMsgs = channelMessages.filter((m) => m.attachment);
   const linkMsgs = channelMessages.filter((m) => URL_RE.test(m.text || ""));
 
-  const AttIcon = ({ type }) => type === "image" ? <ImageIcon className="w-4 h-4" /> : type === "video" ? <Video className="w-4 h-4" /> : <FileText className="w-4 h-4" />;
-
   // Build the message stream with date dividers interleaved.
   const stream = useMemo(() => {
     // In the Team channel, announcements appear inline as broadcast cards,
@@ -1380,6 +1407,19 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
   const call = useCallback((name, ...args) => h.current[name]?.(...args), []);
   const removeAnnouncement = useCallback((id) => { Promise.resolve(h.current.deleteAnnouncement?.(id)).catch(reportError("Couldn't delete the announcement")); }, []);
   const vis = useMemo(() => stream.slice(-shownN), [stream, shownN]);
+  // Adding earlier messages above the view must not move what you're
+  // reading: remember the distance from the bottom, restore it after layout.
+  const anchorRef = useRef(null);
+  const keepScrollPos = () => {
+    const el = feedRef.current;
+    anchorRef.current = el ? el.scrollHeight - el.scrollTop : null;
+  };
+  useLayoutEffect(() => {
+    const el = feedRef.current;
+    if (anchorRef.current == null || !el) return;
+    el.scrollTop = el.scrollHeight - anchorRef.current;
+    anchorRef.current = null;
+  }, [vis]);
   // The handlers below only read the ref when tapped, never while drawing.
   /* eslint-disable react-hooks/refs */
   const feedItems = useMemo(() => vis.map((item, idx) => {
@@ -1390,7 +1430,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
                   <div key={item.id} className="mt-3 rounded-2xl p-3.5 shadow-sm border" style={{ backgroundColor: COLORS.accentSoft, borderColor: COLORS.accent }}>
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5" style={{ color: COLORS.accent }}><Bell className="w-3 h-3" /> Announcement</span>
-                      {isAdmin && hasDeleteAnnouncement && <button onClick={() => { if (confirm("Delete this announcement?")) removeAnnouncement(a.id); }} className="text-slate-400 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>}
+                      {isAdmin && hasDeleteAnnouncement && <button onClick={() => { if (confirm("Delete this announcement?")) removeAnnouncement(a.id); }} aria-label="Delete announcement" className="text-slate-400 hover:text-red-500 p-2.5 -m-2"><Trash2 className="w-3.5 h-3.5" /></button>}
                     </div>
                     <div className="text-sm font-bold text-slate-900 mt-1">{a.title}</div>
                     {a.body && <div className="text-xs text-slate-600 mt-0.5 leading-snug">{a.body}</div>}
@@ -1479,6 +1519,41 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
     });
     return out;
   }, [dmMessages]);
+
+  // DM thread rows, memoized like the channel feed so typing in the message
+  // box doesn't redraw every bubble in the thread.
+  const dmFeedItems = useMemo(() => dmStream.map((item, idx) => {
+              if (item.kind === "divider") return <div key={item.id} className="pt-3"><DateDivider label={item.label} /></div>;
+              const d = item.dm;
+              const own = d.senderUid === user.uid;
+              const sameSender = (o) => o && o.kind !== "divider" && o.dm?.senderUid === d.senderUid
+                && Math.abs(tsMs(o.dm.createdAt) - tsMs(d.createdAt)) < GROUP_GAP_MS;
+              const first = !sameSender(dmStream[idx - 1]);
+              const last = !sameSender(dmStream[idx + 1]);
+              return (
+                <div key={d.id} className={`flex flex-col ${own ? "items-end" : "items-start"} ${first ? "mt-3" : "mt-0.5"}`}>
+                  {!own && first && <div className="px-3 mb-0.5 text-[11px] font-semibold text-slate-500">{d.senderName}{d.isCoach ? " · Coach" : ""}</div>}
+                  <LongPress onLong={() => (d.text ? setDmAction(d) : null)} className="max-w-[78%] select-none">
+                    <div className="overflow-hidden" style={{ borderRadius: bubbleRadius(own, first, last), backgroundColor: own ? COLORS.primary : IOS_GRAY, color: own ? "#fff" : "#0F172A" }}>
+                      {d.attachment?.type === "image" && d.attachment.url && (
+                        <img src={d.attachment.url} alt="" className="w-full max-h-80 object-cover" loading="lazy" />
+                      )}
+                      {d.attachment?.type === "video" && d.attachment.url && (
+                        <div className="relative">
+                          <video src={d.attachment.url} controls playsInline preload="metadata" className="w-full max-h-80 object-cover" />
+                          <button onClick={() => setVideoViewer(d.attachment.url)} aria-label="Watch fullscreen" title="Watch fullscreen" className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center"><Maximize2 className="w-4 h-4" /></button>
+                        </div>
+                      )}
+                      {d.attachment?.type === "file" && d.attachment.url && (
+                        <a href={d.attachment.url} target="_blank" rel="noopener noreferrer" className={`mx-2 my-2 rounded-xl p-2 flex items-center gap-2 ${own ? "bg-white/15" : "bg-white/70"}`}><AttIcon type={d.attachment.type} /><span className="text-[12px] font-semibold truncate">{d.attachment.name}</span></a>
+                      )}
+                      {d.text && <p className="px-3.5 py-2 text-[15px] leading-snug break-words"><Linkify>{d.text}</Linkify></p>}
+                    </div>
+                  </LongPress>
+                  {last && <div className="mt-1 px-1 text-[11px] text-slate-400">{formatTime(d.createdAt)}</div>}
+                </div>
+              );
+            }), [dmStream, user.uid]);
 
   const msOf = (ts) => (ts?.toMillis ? ts.toMillis() : ts?.seconds ? ts.seconds * 1000 : 0);
   const convMetaById = useMemo(() => {
@@ -1672,19 +1747,19 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
                     <a key={m.id} href={m.attachment.url} target="_blank" rel="noopener noreferrer" className="bg-white rounded-xl border border-slate-100 p-3 flex flex-col items-center text-center">
                       <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-1.5" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}><AttIcon type={m.attachment.type} /></div>
                       <div className="text-[10px] font-semibold text-slate-700 truncate w-full">{m.attachment.name}</div>
-                      <div className="text-[10px] text-slate-500">{m.sender.split(" ")[0]}</div>
+                      <div className="text-[10px] text-slate-500">{firstName(m.sender)}</div>
                     </a>
                   ) : isTrainLink(m.attachment) ? (
                     <button key={m.id} onClick={() => onOpenDocument?.(m.attachment)} className="bg-white rounded-xl border border-slate-100 p-3 flex flex-col items-center text-center">
                       <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-1.5" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>{m.attachment.type === "folder" || m.attachment.type === "videoFolder" ? <Folder className="w-4 h-4" /> : m.attachment.type === "videoLink" ? <Video className="w-4 h-4" /> : <FileText className="w-4 h-4" />}</div>
                       <div className="text-[10px] font-semibold text-slate-700 truncate w-full">{m.attachment.name}</div>
-                      <div className="text-[10px] text-slate-500">{m.sender.split(" ")[0]}</div>
+                      <div className="text-[10px] text-slate-500">{firstName(m.sender)}</div>
                     </button>
                   ) : (
                     <div key={m.id} className="bg-white rounded-xl border border-slate-100 p-3 flex flex-col items-center text-center">
                       <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-1.5" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}><AttIcon type={m.attachment.type} /></div>
                       <div className="text-[10px] font-semibold text-slate-700 truncate w-full">{m.attachment.name}</div>
-                      <div className="text-[10px] text-slate-500">{m.sender.split(" ")[0]}</div>
+                      <div className="text-[10px] text-slate-500">{firstName(m.sender)}</div>
                     </div>
                   )
                 ))}
@@ -1698,7 +1773,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
                 {linkMsgs.map((m) => { const url = (m.text.match(URL_RE) || [])[0]; return (
                   <li key={m.id} className="bg-white rounded-xl border border-slate-100 p-3 flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: "#E0F2FE", color: "#0284c7" }}><LinkIcon className="w-4 h-4" /></div>
-                    <div className="flex-1 min-w-0"><div className="text-xs font-semibold text-slate-900 truncate">{url}</div><div className="text-[10px] text-slate-500">shared by {m.sender.split(" ")[0]}</div></div>
+                    <div className="flex-1 min-w-0"><div className="text-xs font-semibold text-slate-900 truncate">{url}</div><div className="text-[10px] text-slate-500">shared by {firstName(m.sender)}</div></div>
                   </li>
                 ); })}
               </ul>
@@ -1710,38 +1785,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
           <div ref={feedRef} onScroll={onFeedScroll} className="flex-1 min-h-0 overflow-y-auto" style={{ backgroundColor: COLORS.bg }}>
             <div className="min-h-full flex flex-col justify-end px-3 py-4">
             {isLoading(dms) ? <LoadingNote /> : dmMessages.length === 0 && <p className="text-center text-xs text-slate-400 italic py-6">{isAdmin ? "No messages in this thread yet." : "Message your coaches privately. Only you, your team's coaches and the program admin can see this."}</p>}
-            {dmStream.map((item, idx) => {
-              if (item.kind === "divider") return <div key={item.id} className="pt-3"><DateDivider label={item.label} /></div>;
-              const d = item.dm;
-              const own = d.senderUid === user.uid;
-              const sameSender = (o) => o && o.kind !== "divider" && o.dm?.senderUid === d.senderUid
-                && Math.abs(tsMs(o.dm.createdAt) - tsMs(d.createdAt)) < GROUP_GAP_MS;
-              const first = !sameSender(dmStream[idx - 1]);
-              const last = !sameSender(dmStream[idx + 1]);
-              return (
-                <div key={d.id} className={`flex flex-col ${own ? "items-end" : "items-start"} ${first ? "mt-3" : "mt-0.5"}`}>
-                  {!own && first && <div className="px-3 mb-0.5 text-[11px] font-semibold text-slate-500">{d.senderName}{d.isCoach ? " · Coach" : ""}</div>}
-                  <LongPress onLong={() => (d.text ? setDmAction(d) : null)} className="max-w-[78%] select-none">
-                    <div className="overflow-hidden" style={{ borderRadius: bubbleRadius(own, first, last), backgroundColor: own ? COLORS.primary : IOS_GRAY, color: own ? "#fff" : "#0F172A" }}>
-                      {d.attachment?.type === "image" && d.attachment.url && (
-                        <img src={d.attachment.url} alt="" className="w-full max-h-80 object-cover" loading="lazy" />
-                      )}
-                      {d.attachment?.type === "video" && d.attachment.url && (
-                        <div className="relative">
-                          <video src={d.attachment.url} controls playsInline preload="metadata" className="w-full max-h-80 object-cover" />
-                          <button onClick={() => setVideoViewer(d.attachment.url)} aria-label="Watch fullscreen" title="Watch fullscreen" className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center"><Maximize2 className="w-4 h-4" /></button>
-                        </div>
-                      )}
-                      {d.attachment?.type === "file" && d.attachment.url && (
-                        <a href={d.attachment.url} target="_blank" rel="noopener noreferrer" className={`mx-2 my-2 rounded-xl p-2 flex items-center gap-2 ${own ? "bg-white/15" : "bg-white/70"}`}><AttIcon type={d.attachment.type} /><span className="text-[12px] font-semibold truncate">{d.attachment.name}</span></a>
-                      )}
-                      {d.text && <p className="px-3.5 py-2 text-[15px] leading-snug break-words"><Linkify>{d.text}</Linkify></p>}
-                    </div>
-                  </LongPress>
-                  {last && <div className="mt-1 px-1 text-[11px] text-slate-400">{formatTime(d.createdAt)}</div>}
-                </div>
-              );
-            })}
+            {dmFeedItems}
             </div>
           </div>
           <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) sendImage(f); e.target.value = ""; }} />
@@ -1777,21 +1821,22 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
                 {showPinned ? <ChevronUp className="w-3.5 h-3.5 text-orange-400" /> : <ChevronDown className="w-3.5 h-3.5 text-orange-400" />}
               </button>
               {showPinned && <ul className="px-4 pb-2 space-y-1">{pinnedMsgs.map((m) => (
-                <li key={m.id} className="flex items-center gap-2 text-xs"><span className="font-bold text-slate-700">{m.sender.split(" ")[0]}:</span><span className="text-slate-600 truncate flex-1">{m.text}</span>{isAdmin && <button onClick={() => togglePin(m)} className="text-orange-400"><X className="w-3 h-3" /></button>}</li>
+                <li key={m.id} className="flex items-center gap-2 text-xs"><span className="font-bold text-slate-700">{firstName(m.sender)}:</span><span className="text-slate-600 truncate flex-1">{m.kind === "poll" ? `Poll: ${m.question || ""}` : m.text || (m.attachment ? (m.attachment.name || "Attachment") : "")}</span>{isAdmin && <button onClick={() => togglePin(m)} aria-label="Unpin" className="text-orange-400 p-2.5 -m-2"><X className="w-3.5 h-3.5" /></button>}</li>
               ))}</ul>}
             </div>
           )}
 
           <div ref={feedRef} onScroll={onFeedScroll} className="flex-1 min-h-0 overflow-y-auto" style={{ backgroundColor: COLORS.bg }}>
             <div className="min-h-full flex flex-col justify-end px-3 py-4">
-            {hasOlderMessages && onLoadOlder && (
-              <button onClick={onLoadOlder} className="self-center text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-500">Load older messages</button>
+            {/* Earlier messages already loaded are shown first; only once
+                they're all on screen does the button fetch more. */}
+            {stream.length > vis.length ? (
+              <button onClick={() => { keepScrollPos(); setWin({ conv: winKey, n: shownN + FEED_STEP }); }} className="self-center min-h-11 text-[12px] font-semibold px-4 py-2 rounded-full bg-white border border-slate-200 text-slate-600">Show earlier messages</button>
+            ) : hasOlderMessages && onLoadOlder && (
+              <button onClick={() => { keepScrollPos(); onLoadOlder(); }} className="self-center min-h-11 text-[12px] font-semibold px-4 py-2 rounded-full bg-white border border-slate-200 text-slate-600">Load older messages</button>
             )}
             {isLoading(messages) && <p className="text-center text-xs text-slate-400 py-6">Loading messages…</p>}
-            {!isLoading(messages) && stream.length === 0 && <p className="text-center text-xs text-slate-400 italic py-6">No messages here yet. Say hello!</p>}
-            {stream.length > vis.length && (
-              <button onClick={() => setWin({ conv: winKey, n: shownN + FEED_STEP })} className="self-center text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-500">Show earlier messages</button>
-            )}
+            {!isLoading(messages) && stream.length === 0 && <p className="text-center text-xs text-slate-400 py-6">No messages yet</p>}
             {feedItems}
             </div>
           </div>
@@ -1800,14 +1845,14 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
             <div className="bg-white border-t border-slate-200 px-4 py-3 space-y-2 shrink-0">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5"><BarChart3 className="w-3 h-3" /> Create poll</span>
-                <button onClick={() => { setPollOpen(false); setPollDraft({ question: "", options: ["", ""] }); }} className="text-slate-400 hover:text-slate-700"><X className="w-4 h-4" /></button>
+                <button onClick={() => { setPollOpen(false); setPollDraft({ question: "", options: ["", ""] }); }} aria-label="Close poll" className="text-slate-400 hover:text-slate-700 p-2.5 -m-2"><X className="w-4 h-4" /></button>
               </div>
               <input value={pollDraft.question} onChange={(e) => setPollDraft({ ...pollDraft, question: e.target.value })} placeholder="Ask the team a question…" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
               {pollDraft.options.map((opt, i) => (
                 <div key={i} className="flex gap-2">
                   <input value={opt} onChange={(e) => { const copy = [...pollDraft.options]; copy[i] = e.target.value; setPollDraft({ ...pollDraft, options: copy }); }} placeholder={`Option ${i + 1}`} className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
                   {pollDraft.options.length > 2 && (
-                    <button onClick={() => setPollDraft({ ...pollDraft, options: pollDraft.options.filter((_, j) => j !== i) })} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                    <button onClick={() => setPollDraft({ ...pollDraft, options: pollDraft.options.filter((_, j) => j !== i) })} aria-label={`Remove option ${i + 1}`} className="text-slate-400 hover:text-red-500 px-2"><Trash2 className="w-4 h-4" /></button>
                   )}
                 </div>
               ))}
@@ -1846,7 +1891,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
                     <div className="text-[10px] font-bold text-slate-700">Replying to {replyTo.sender}</div>
                     <div className="text-[11px] text-slate-600 truncate">{replyTo.kind === "poll" ? `📊 ${replyTo.question}` : replyTo.text}</div>
                   </div>
-                  <button onClick={cancelReply} aria-label="Cancel reply" className="text-slate-400 hover:text-slate-700"><X className="w-4 h-4" /></button>
+                  <button onClick={cancelReply} aria-label="Cancel reply" className="text-slate-400 hover:text-slate-700 p-2.5 -m-2"><X className="w-4 h-4" /></button>
                 </div>
               )}
               {isAdmin && pinOnSend && <div className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}><Pin className="w-3 h-3" /> Next message will be pinned</div>}

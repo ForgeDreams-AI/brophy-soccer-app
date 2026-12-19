@@ -11,11 +11,15 @@ export function useRecipes({ noData }) {
     addDoc(collection(db, "recipes"), { ...data, createdAt: serverTimestamp() });
   const updateRecipe = (id, data) => updateDoc(doc(db, "recipes", id), data);
   const deleteRecipe = (id) => deleteDoc(doc(db, "recipes", id));
-  const importRecipes = async (rows) => {
-    const batch = writeBatch(db);
-    rows.forEach((r) => batch.set(doc(collection(db, "recipes")), { ...r, createdAt: serverTimestamp() }));
-    await batch.commit();
+  // Firestore caps a batch at 500 writes, so large sheets go in chunks.
+  const writeRecipes = async (rows) => {
+    for (let i = 0; i < rows.length; i += 400) {
+      const batch = writeBatch(db);
+      rows.slice(i, i + 400).forEach((r) => batch.set(doc(collection(db, "recipes")), { ...r, createdAt: serverTimestamp() }));
+      await batch.commit();
+    }
   };
+  const importRecipes = (rows) => writeRecipes(rows);
 
   const categoryDocs = useCollection(noData ? null : ("categories"), orderBy("name"));
   const categories = useMemo(() => categoryDocs.map((c) => c.name).filter(Boolean), [categoryDocs]);
@@ -30,11 +34,7 @@ export function useRecipes({ noData }) {
     const have = new Set(recipes.map(key));
     const all = recipeSeedDocs();
     const fresh = all.filter((r) => !have.has(key(r)));
-    if (fresh.length) {
-      const batch = writeBatch(db);
-      fresh.forEach((r) => batch.set(doc(collection(db, "recipes")), { ...r, createdAt: serverTimestamp() }));
-      await batch.commit();
-    }
+    if (fresh.length) await writeRecipes(fresh);
     return { added: fresh.length, skipped: all.length - fresh.length };
   };
 

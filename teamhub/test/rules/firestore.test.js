@@ -236,6 +236,13 @@ describe('wellness / water / mealLogActivity (F10)', () => {
     await assertFails(setDoc(doc(db, 'mealLogActivity/p2_2026-11-20'), { uid: 'p1', teamId: 'varsity', date: '2026-11-20' }))
     await assertSucceeds(setDoc(doc(db, 'mealLogActivity/p1_2026-11-20'), { uid: 'p1', teamId: 'varsity', date: '2026-11-20' }))
   })
+  test('mealLogActivity: coaches can\'t see who logged; nobody squats a teammate\'s day (audit 2026-12-19)', async () => {
+    await seed(env, 'mealLogActivity/p2_2026-11-20', { uid: 'p2', teamId: 'varsity', date: '2026-11-20' })
+    await assertFails(getDoc(doc(as(env, 'coachV').firestore(), 'mealLogActivity/p2_2026-11-20')))
+    await assertFails(getDocs(query(collection(as(env, 'coachV').firestore(), 'mealLogActivity'), where('teamId', '==', 'varsity'))))
+    await assertSucceeds(getDoc(doc(as(env, 'p2').firestore(), 'mealLogActivity/p2_2026-11-20')))
+    await assertFails(setDoc(doc(as(env, 'p1').firestore(), 'mealLogActivity/p2_2026-12-30'), { uid: 'p1', teamId: 'varsity', date: '2026-12-30' }))
+  })
 })
 
 describe('e-signatures (F38 redesign)', () => {
@@ -300,6 +307,14 @@ describe('appConfig (F17)', () => {
     await assertSucceeds(setDoc(doc(as(env, 'org').firestore(), 'appConfig/lineupLogo_jva'), { url: 'x' }))
     await assertFails(setDoc(doc(as(env, 'p1').firestore(), 'appConfig/lineupLogo_varsity'), { url: 'x' }))
     await assertFails(setDoc(doc(as(env, 'p1').firestore(), 'appConfig/rosterPositions_varsity'), { byUid: { p1: 'FWD' } }))
+  })
+  test("a team's own docs are readable only by that team", async () => {
+    await seed(env, 'appConfig/statKeepers_jvb', { uids: [], roster: [{ name: 'JV Kid' }] })
+    await seed(env, 'appConfig/statKeepers_varsity', { uids: [], roster: [] })
+    await assertSucceeds(getDoc(doc(as(env, 'p1').firestore(), 'appConfig/statKeepers_varsity')))
+    await assertFails(getDoc(doc(as(env, 'p1').firestore(), 'appConfig/statKeepers_jvb')))
+    await assertSucceeds(getDoc(doc(as(env, 'coachJ').firestore(), 'appConfig/statKeepers_jvb')))
+    await assertSucceeds(getDoc(doc(as(env, 'org').firestore(), 'appConfig/statKeepers_jvb')))
   })
   test('read needs a team-app profile', async () => {
     await seed(env, 'appConfig/lineupLogo', { url: 'x' })
@@ -555,5 +570,22 @@ describe('shared curriculum (programs + practices)', () => {
     const player = as(env, 'pJ').firestore()
     await assertFails(getDoc(doc(player, 'programs/shared1')))
     await assertFails(getDoc(doc(player, 'practices/pr1')))
+  })
+})
+
+describe('drill suggestions are coach-only (audit 2026-12-19)', () => {
+  const sug = { name: 'Rondo', videoUrl: 'https://example.com/v', suggestedByUid: 'p2' }
+  test('coaches and drill builders read the queue; a player sees only their own', async () => {
+    await seed(env, 'drillSuggestions/s1', sug)
+    await seed(env, 'drillSuggestions/s2', { ...sug, suggestedByUid: 'p1' })
+    await assertSucceeds(getDoc(doc(as(env, 'coachV').firestore(), 'drillSuggestions/s1')))
+    await assertSucceeds(getDocs(collection(as(env, 'builder').firestore(), 'drillSuggestions')))
+    await assertFails(getDoc(doc(as(env, 'p1').firestore(), 'drillSuggestions/s1')))
+    await assertFails(getDocs(collection(as(env, 'p1').firestore(), 'drillSuggestions')))
+    await assertSucceeds(getDoc(doc(as(env, 'p1').firestore(), 'drillSuggestions/s2')))
+    await assertSucceeds(getDocs(query(collection(as(env, 'p1').firestore(), 'drillSuggestions'), where('suggestedByUid', '==', 'p1'))))
+  })
+  test('a player can still suggest', async () => {
+    await assertSucceeds(setDoc(doc(as(env, 'p1').firestore(), 'drillSuggestions/s3'), { ...sug, suggestedByUid: 'p1' }))
   })
 })

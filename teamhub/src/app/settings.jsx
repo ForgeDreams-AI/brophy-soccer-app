@@ -1,17 +1,16 @@
 // Split out of TeamHubRoles.jsx (F81). Area: settings.
 // Every top-level declaration here is exported for the other app modules.
-import { useMemo, useRef, useState } from "react";
-import { Camera, X } from "lucide-react";
-import { signOut } from "firebase/auth";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Camera, Compass, Eye, RefreshCw, Smartphone, X } from "lucide-react";
 import { doc, updateDoc } from "firebase/firestore";
-import { auth, db } from "../firebase";
+import { db } from "../firebase";
 import { getDownloadURL } from "firebase/storage";
 import { currentPermission, disablePushOnThisDevice, enablePushNotifications, notificationsSupported, pushDiagnostics, pushEnabledOnThisDevice, sendTestPush } from "../lib/notifications";
 import { toast } from "../lib/toast";
 import { DEFAULT_TEAM_ID, TEAMS, getTeamShortName, isValidTeamId } from "../data/teams";
 import { BUILD_ID, APP_VERSION } from "../lib/appVersion";
 import { NotificationPrefs } from "./home";
-import { Avatar, COLORS, deleteStorageFile, uploadFacePhoto } from "./shared";
+import { Avatar, COLORS, deleteStorageFile, signOutUser, uploadFacePhoto } from "./shared";
 
 
 /* ─── SETTINGS MODAL ─── */
@@ -69,10 +68,17 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
         || window.navigator?.standalone === true);
   const needsIOSInstall = isIOS && !isStandalone;
 
+  // Escape closes Settings, like any dialog.
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   const saveName = async () => {
-    const name = nameInput.trim();
-    if (!name || name === user.name) { setEditingName(false); return; }
-    if (name.split(/\s+/).length < 2) { setErr("Please enter your first and last name."); return; }
+    const name = nameInput.replace(/\s+/g, " ").trim();
+    if (!name || name === user.name) { setEditingName(false); setErr(""); return; }
+    if (name.split(" ").length < 2) { setErr("Please enter your first and last name."); return; }
     if (badPlayerName(user, name)) { setErr(BAD_NAME_MSG); return; }
     setSavingName(true);
     setErr("");
@@ -126,7 +132,7 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
         note: !result ? "The server didn't answer — try again in a minute."
           : result.sent > 0 ? `Sent to ${result.sent} of ${result.devices} device${result.devices === 1 ? "" : "s"}. If nothing showed up, check iPhone Settings → Notifications → Brophy (Allow, Banners, Lock Screen) and that Focus / Do Not Disturb is off.`
           : result.errors?.some((x) => x.startsWith("server:")) ? `Server error: ${result.errors.join(" · ")}`
-          : result.devices === 0 ? "Your account has no phone saved — tap Turn Off then Turn On." : `Apple/Google rejected it (${result.errors.join(", ")}). Tap Turn Off then Turn On and test again.`,
+          : result.devices === 0 ? "Your account has no phone saved. Tap Turn off, then Turn on." : `Apple/Google rejected it (${result.errors.join(", ")}). Tap Turn off, then Turn on, and test again.`,
       });
     } catch (e) {
       setTest({ busy: false, checks: test?.checks || [], note: e?.message || "Test failed." });
@@ -185,10 +191,10 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="settings-title" className="bg-white rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
-          <h3 className="font-bold text-base text-slate-900">Settings</h3>
-          <button onClick={onClose} aria-label="Close settings" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <h3 id="settings-title" className="font-bold text-base text-slate-900">Settings</h3>
+          <button onClick={onClose} aria-label="Close settings" className="w-11 h-11 -mr-2 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
         </div>
 
         <div className="p-5 space-y-5">
@@ -197,15 +203,16 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
             <h4 className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 mb-2 px-1">Profile</h4>
             <div className="bg-slate-50 rounded-2xl p-4 flex items-start gap-3">
               <div className="relative flex-shrink-0">
-                <Avatar photoURL={photo} initials={user.initials} size={48} bg={COLORS.accent} color={COLORS.primary} />
                 <button
                   onClick={() => photoInputRef.current?.click()}
                   disabled={photoBusy}
                   aria-label="Change profile photo"
-                  className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center text-white shadow border-2 border-white disabled:opacity-60"
-                  style={{ backgroundColor: COLORS.primary }}
+                  className="relative block rounded-full disabled:opacity-60"
                 >
-                  {photoBusy ? <span className="inline-block w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <Camera className="w-3 h-3" />}
+                  <Avatar photoURL={photo} initials={user.initials} size={48} bg={COLORS.accentSoft} color={COLORS.primary} />
+                  <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center text-white shadow border-2 border-white" style={{ backgroundColor: COLORS.primary }}>
+                    {photoBusy ? <span className="inline-block w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <Camera className="w-3 h-3" />}
+                  </span>
                 </button>
                 <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; uploadPhoto(f); }} />
               </div>
@@ -215,21 +222,26 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                     <input
                       autoFocus
                       value={nameInput}
-                      onChange={(e) => setNameInput(e.target.value)}
+                      onChange={(e) => { setNameInput(e.target.value); setErr(""); }}
                       onKeyDown={(e) => e.key === "Enter" && saveName()}
-                      placeholder="Your name"
-                      className="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200"
+                      placeholder="First and last name"
+                      aria-label="Your name"
+                      maxLength={60}
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200"
                     />
+                    {/* Shown here, next to the field: at the bottom of
+                        Settings it was off-screen while typing. */}
+                    {err && <p className="text-[11px] text-red-600 font-medium leading-snug">{err}</p>}
                     <div className="flex gap-2">
-                      <button onClick={() => { setEditingName(false); setNameInput(user.name); }} disabled={savingName} className="flex-1 py-1.5 rounded-full bg-slate-200 text-[11px] font-bold text-slate-700 disabled:opacity-50">Cancel</button>
-                      <button onClick={saveName} disabled={savingName || !nameInput.trim()} className="flex-1 py-1.5 rounded-full text-[11px] font-bold text-white disabled:opacity-50" style={{ backgroundColor: COLORS.primary }}>{savingName ? "Saving…" : "Save"}</button>
+                      <button onClick={() => { setEditingName(false); setNameInput(user.name); setErr(""); }} disabled={savingName} className="flex-1 min-h-[44px] rounded-full bg-slate-200 text-xs font-bold text-slate-700 disabled:opacity-50">Cancel</button>
+                      <button onClick={saveName} disabled={savingName || !nameInput.trim()} className="flex-1 min-h-[44px] rounded-full text-xs font-bold text-white disabled:opacity-50" style={{ backgroundColor: COLORS.primary }}>{savingName ? "Saving…" : "Save"}</button>
                     </div>
                   </div>
                 ) : (
                   <>
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-sm text-slate-900 truncate">{user.name}</span>
-                      <button onClick={() => setEditingName(true)} className="text-[11px] font-semibold text-slate-500 hover:text-slate-700 underline flex-shrink-0">Edit</button>
+                      <button onClick={() => { setNameInput(user.name || ""); setErr(""); setEditingName(true); }} aria-label="Edit your name" className="min-h-[44px] -my-3 px-2 text-xs font-semibold text-slate-600 hover:text-slate-800 underline flex-shrink-0">Edit</button>
                     </div>
                     <div className="text-[11px] text-slate-500 truncate font-mono">{user.email}</div>
                   </>
@@ -283,7 +295,7 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                       return (
                         <li key={u.id} className="px-3 py-2.5">
                           <div className="flex items-center gap-3">
-                            <Avatar photoURL={u.photoURL} initials={u.initials} size={36} bg={COLORS.accent} color={COLORS.primary} />
+                            <Avatar photoURL={u.photoURL} initials={u.initials} size={36} bg={COLORS.accentSoft} color={COLORS.primary} />
                             <div className="flex-1 min-w-0">
                               <div className="text-sm font-semibold text-slate-900 truncate">
                                 {u.name || u.email}
@@ -305,7 +317,8 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                             {!isSelf && (
                               <button
                                 onClick={() => (editing ? setEditingUid(null) : openEditor(u))}
-                                className="text-[11px] font-bold text-slate-600 underline flex-shrink-0"
+                                aria-expanded={editing}
+                                className="min-h-[44px] px-2 text-xs font-bold text-slate-600 underline flex-shrink-0"
                               >
                                 {editing ? "Close" : "Manage"}
                               </button>
@@ -320,7 +333,8 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                                     <button
                                       key={r}
                                       onClick={() => setEditRole(r)}
-                                      className="flex-1 py-2 rounded-full text-[11px] font-bold disabled:opacity-50"
+                                      aria-pressed={editRole === r}
+                                      className="flex-1 min-h-[44px] rounded-full text-xs font-bold disabled:opacity-50"
                                       style={editRole === r
                                         ? { backgroundColor: COLORS.primary, color: "white" }
                                         : { backgroundColor: COLORS.bg, color: COLORS.textSecondary, border: `1px solid ${COLORS.border}` }}
@@ -343,7 +357,7 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                                           key={t.id}
                                           onClick={() => toggleEditTeam(t.id)}
                                           aria-pressed={on}
-                                          className="px-3 py-1.5 rounded-full text-[11px] font-bold"
+                                          className="min-h-[44px] px-4 rounded-full text-xs font-bold"
                                           style={on
                                             ? { backgroundColor: COLORS.primary, color: "white" }
                                             : { backgroundColor: COLORS.bg, color: COLORS.textSecondary, border: `1px solid ${COLORS.border}` }}
@@ -357,11 +371,11 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                               </div>
                               {editErr && <p className="text-[11px] text-red-500 font-medium">{editErr}</p>}
                               <div className="flex gap-2">
-                                <button onClick={() => setEditingUid(null)} disabled={editBusy} className="flex-1 py-2 rounded-full bg-slate-200 text-[11px] font-bold text-slate-700 disabled:opacity-50">Cancel</button>
+                                <button onClick={() => setEditingUid(null)} disabled={editBusy} className="flex-1 min-h-[44px] rounded-full bg-slate-200 text-xs font-bold text-slate-700 disabled:opacity-50">Cancel</button>
                                 <button
                                   onClick={() => saveEditor(u)}
                                   disabled={editBusy || (editRole !== "orgAdmin" && editTeams.length === 0)}
-                                  className="flex-1 py-2 rounded-full text-[11px] font-bold text-white disabled:opacity-50"
+                                  className="flex-1 min-h-[44px] rounded-full text-xs font-bold text-white disabled:opacity-50"
                                   style={{ backgroundColor: COLORS.primary }}
                                 >
                                   {editBusy ? "Saving…" : "Save changes"}
@@ -383,7 +397,7 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
             <h4 className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 mb-2 px-1">Notifications</h4>
             {needsIOSInstall ? (
               <div className="bg-slate-50 rounded-2xl p-4 space-y-2">
-                <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5">📱 Install for notifications</div>
+                <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5"><Smartphone className="w-4 h-4 text-slate-500" aria-hidden="true" /> Install for notifications</div>
                 <p className="text-[11px] text-slate-600 leading-relaxed">
                   On iPhone, push notifications only work when the app is installed to your home screen.
                 </p>
@@ -410,18 +424,21 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                 <button
                   onClick={togglePush}
                   disabled={pushBusy || denied}
-                  className="text-[10px] font-black uppercase tracking-[0.14em] px-3 py-2 rounded-full disabled:opacity-50 flex-shrink-0"
+                  role="switch"
+                  aria-checked={pushOn}
+                  aria-label="Push notifications"
+                  className="min-h-[44px] text-xs font-bold px-4 rounded-full disabled:opacity-50 flex-shrink-0"
                   style={pushOn
                     ? { backgroundColor: COLORS.bg, color: COLORS.textSecondary, border: `1px solid ${COLORS.border}` }
                     : { backgroundColor: COLORS.primary, color: "white" }}
                 >
-                  {pushBusy ? "…" : pushOn ? "Turn Off" : "Turn On"}
+                  {pushBusy ? "…" : pushOn ? "Turn off" : "Turn on"}
                 </button>
               </div>
             )}
             {!needsIOSInstall && notificationsSupported() && (
               <div className="mt-2 bg-slate-50 rounded-2xl p-4 space-y-2">
-                <button onClick={runTest} disabled={test?.busy} className="w-full py-2.5 rounded-full text-[11px] font-black uppercase tracking-[0.14em] text-white disabled:opacity-60" style={{ backgroundColor: COLORS.primary }}>
+                <button onClick={runTest} disabled={test?.busy} className="w-full min-h-[44px] rounded-full text-xs font-bold text-white disabled:opacity-60" style={{ backgroundColor: COLORS.primary }}>
                   {test?.busy ? "Testing…" : "Send me a test notification"}
                 </button>
                 {test?.checks?.length > 0 && (
@@ -447,13 +464,13 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                 {onPreview && (
                   <button onClick={onPreview} className="w-full bg-slate-50 rounded-2xl p-4 text-left flex items-center justify-between hover:bg-slate-100">
                     <span><span className="block text-sm font-semibold text-slate-900">View as player</span><span className="block text-[11px] text-slate-500">See the app the way your players do</span></span>
-                    <span className="text-lg" aria-hidden="true">👁️</span>
+                    <Eye className="w-5 h-5 text-slate-500" aria-hidden="true" />
                   </button>
                 )}
                 {onRefresh && (
                   <button onClick={onRefresh} className="w-full bg-slate-50 rounded-2xl p-4 text-left flex items-center justify-between hover:bg-slate-100">
                     <span><span className="block text-sm font-semibold text-slate-900">Refresh</span><span className="block text-[11px] text-slate-500">Reload the latest from the server</span></span>
-                    <span className="text-lg" aria-hidden="true">🔄</span>
+                    <RefreshCw className="w-5 h-5 text-slate-500" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -467,7 +484,7 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
               <div className="space-y-2">
                 <button onClick={onReplayTour} className="w-full bg-slate-50 rounded-2xl p-4 text-left flex items-center justify-between hover:bg-slate-100">
                   <span className="text-sm font-semibold text-slate-900">Replay the welcome tour</span>
-                  <span className="text-lg" aria-hidden="true">🎟️</span>
+                  <Compass className="w-5 h-5 text-slate-500" aria-hidden="true" />
                 </button>
               </div>
             </section>
@@ -477,15 +494,15 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
             <h4 className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 mb-2 px-1">About</h4>
             <div className="bg-slate-50 rounded-2xl p-4 text-[11px] space-y-1.5">
               <div className="flex justify-between"><span className="text-slate-500">App</span><span className="font-semibold text-slate-900">Brophy Soccer</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Version</span><span className="text-slate-700"><span className="font-semibold">{APP_VERSION}</span> <span className="font-mono text-[10px] text-slate-400">({String(BUILD_ID).slice(0, 7)})</span></span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Version</span><span className="text-slate-700"><span className="font-semibold">{APP_VERSION}</span> <span className="font-mono text-[10px] text-slate-500">({String(BUILD_ID).slice(0, 7)})</span></span></div>
             </div>
           </section>
 
-          {err && <p className="text-xs text-red-500 text-center px-1">{err}</p>}
+          {err && !editingName && <p className="text-xs text-red-600 text-center px-1">{err}</p>}
 
           {/* SIGN OUT */}
-          <button onClick={() => { onClose(); onSignOut(); }} className="w-full py-3 rounded-full text-xs font-black uppercase tracking-[0.16em] text-red-600 border-2 border-red-100 hover:bg-red-50">
-            Sign Out
+          <button onClick={() => { onClose(); onSignOut(); }} className="w-full min-h-[44px] rounded-full text-sm font-bold text-red-600 border-2 border-red-100 hover:bg-red-50">
+            Sign out
           </button>
         </div>
       </div>
@@ -524,11 +541,11 @@ export const NameGate = ({ user, onDone }) => {
           <h2 className="text-lg font-bold text-slate-900">Add your name</h2>
           <p className="text-xs text-slate-500 mt-1">So your coach and teammates know who's who on the roster.</p>
         </div>
-        <input autoFocus value={first} onChange={(e) => setFirst(e.target.value)} placeholder="First name" className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-        <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-        {err && <p className="text-[11px] text-red-500 font-medium">{err}</p>}
-        <button onClick={save} disabled={busy || !first.trim() || !last.trim()} className="w-full py-2.5 rounded-full text-sm font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Saving…" : "Save & continue"}</button>
-        <button onClick={() => signOut(auth)} className="w-full text-[11px] font-semibold text-slate-400">Not you? Sign out</button>
+        <input autoFocus value={first} onChange={(e) => { setFirst(e.target.value); setErr(""); }} placeholder="First name" aria-label="First name" autoComplete="given-name" maxLength={40} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+        <input value={last} onChange={(e) => { setLast(e.target.value); setErr(""); }} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Last name" aria-label="Last name" autoComplete="family-name" maxLength={40} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+        {err && <p role="alert" className="text-[11px] text-red-600 font-medium">{err}</p>}
+        <button onClick={save} disabled={busy || !first.trim() || !last.trim()} className="w-full min-h-[44px] rounded-full text-sm font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Saving…" : "Save & continue"}</button>
+        <button onClick={() => signOutUser(user.uid)} className="w-full min-h-[44px] text-xs font-semibold text-slate-600">Not you? Sign out</button>
       </div>
     </div>
   );

@@ -170,8 +170,12 @@ export function seasonRecord(list = []) {
 // Upcoming games from the team schedule: from today on, minus any day that
 // already has a result. schedule = [{ date, start, title, location }].
 export function upcomingGames(schedule = [], list = [], today = "") {
-  const played = new Set(list.map((g) => g.date));
-  return schedule.filter((e) => e.date >= today && !played.has(e.date)).sort((a, b) => (a.date + (a.start || "")).localeCompare(b.date + (b.start || "")));
+  // A result hides the scheduled game on its day whose title names that
+  // opponent, so the other game of a doubleheader still shows. A result
+  // with no opponent name hides the whole day (the old behavior).
+  const norm = (s) => String(s || "").toLowerCase().trim();
+  const isPlayed = (e) => list.some((g) => g.date === e.date && (!norm(g.opponent) || norm(g.opponent) === "opponent" || norm(e.title).includes(norm(g.opponent))));
+  return schedule.filter((e) => e.date >= today && !isPlayed(e)).sort((a, b) => (a.date + (a.start || "")).localeCompare(b.date + (b.start || "")));
 }
 // Which game the season link shows: the live one (newest), else none.
 // games = { shareId: summary }. Returns { liveId, list (newest first) }.

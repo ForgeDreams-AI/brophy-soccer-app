@@ -366,3 +366,51 @@ describe("opponent scouting line", () => {
     expect(opponentScoutingLine({}, [])).toBeNull();
   });
 });
+
+describe("audit fixes 2026-12-19", () => {
+  it("overtime possession counts with the 2nd half, like every other half split", () => {
+    const g = { possession: { byHalf: { 1: { us: 50, them: 50 }, 2: { us: 30, them: 70 }, 3: { us: 100, them: 0 } } } };
+    expect(possessionByHalf(g)).toEqual({ 1: 50, 2: 65 });
+  });
+  it("overtime with the clock still running counts with the 2nd half", () => {
+    const g = { possession: { holder: "us", since: 0, half: 3, byHalf: { 2: { us: 0, them: 100 } } } };
+    expect(possessionByHalf(g, 100)["2"]).toBe(50);
+  });
+  it("a holder left running for days is capped like the overall possession", () => {
+    const g = { possession: { holder: "us", since: 0, half: 1, byHalf: { 1: { us: 0, them: 120 * M } } } };
+    expect(possessionByHalf(g, 3 * 24 * 3600000)["1"]).toBe(50);
+  });
+  it("events from before halves were stamped fall back to the clock for pass completion and goals by half", () => {
+    const ev = [
+      { type: "pass", ms: 10 * M }, { type: "lost", ms: 50 * M }, { type: "pass", ms: 55 * M },
+    ];
+    expect(passCompletion(ev)).toMatchObject({ half1: 100, half2: 50 });
+    const gp = goalsByPeriod([{ id: "g" }], { g: [{ type: "goal", ms: 60 * M }, { type: "opp_goal", ms: 5 * M }] });
+    expect(gp.halves).toEqual({ 1: { for: 0, against: 1 }, 2: { for: 1, against: 0 } });
+  });
+  it("the scouting line doesn't count an own goal as one of their shots", () => {
+    const ev = [
+      { type: "opp_shot", x: 0.1, y: 0.2 }, { type: "opp_shot", x: 0.1, y: 0.25 }, { type: "opp_shot", x: 0.15, y: 0.2 },
+      { type: "opp_goal", how: "own", x: 0.1, y: 0.05 },
+    ];
+    expect(opponentScoutingLine({ opponent: "Jesuit" }, ev)).toBeNull();
+  });
+});
+
+describe("audit follow-ups 2026-12-19", () => {
+  const full = (id, date, starters) => ({ id, date, status: "final", starters, clock: { running: false, elapsedMs: 80 * M } });
+  it("minutes load: last 3 are the player's own games, and a game not kicked off is skipped", () => {
+    const games = [full("g1", "2026-11-01", ["a"]), full("g2", "2026-11-08", ["a"]), full("g3", "2026-11-15", ["b"]),
+      full("g4", "2026-11-22", ["a"]), { id: "g5", date: "2026-11-29", status: "live", starters: ["a"], clock: { running: false, elapsedMs: 0 } }];
+    const ml = minutesLoad(games, {}, ["a", "b"]);
+    expect(ml.a.last3.map((x) => x.m)).toEqual([80, 80, 80]);
+    expect(ml.a.heavy).toBe(true);
+    expect(ml.b.last3).toHaveLength(1);
+  });
+  it("a keeper who came on in a shutout gets the clean sheet", () => {
+    const g = full("g", "2026-11-01", ["k1"]);
+    const t = teamSeason([g], { g: [{ type: "sub", outUid: "k1", inUid: "k2", ms: 40 * M }] }, ["k1", "k2"]);
+    expect(t.keepers.k1.cleanSheets).toBe(1);
+    expect(t.keepers.k2.cleanSheets).toBe(1);
+  });
+});

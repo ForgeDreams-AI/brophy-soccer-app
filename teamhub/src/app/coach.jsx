@@ -6,7 +6,7 @@ import { storage } from "../firebase";
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { isLoading } from "../hooks/useCollection";
 import { toast } from "../lib/toast";
-import { teamDateKey } from "../lib/dates";
+import { teamDateKey, zonedDate } from "../lib/dates";
 import { TEAMS, getTeam } from "../data/teams";
 import { POSITIONS, groupByPosition } from "../data/rosterPositions";
 import GameStatsPage from "../components/GameStats";
@@ -260,7 +260,7 @@ export const SendLineupSheet = ({ title, formation, slots, logoUrl, teamShortNam
       <div className="bg-white rounded-3xl w-full max-w-md max-h-[80vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between">
           <h3 className="font-bold text-base text-slate-900">Send line-up to…</h3>
-          <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <div className="p-4 space-y-2">
           {channels.map((ch) => (
@@ -295,10 +295,10 @@ export const PlayerPickerSheet = ({ roster, activeTeamId, positionsByUid = EMPTY
       <div className="bg-white rounded-3xl w-full max-w-md max-h-[80vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
           <h3 className="font-bold text-base text-slate-900">Pick a player</h3>
-          <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <div className="p-4 space-y-2">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players…" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players…" aria-label="Search players" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm" />
           <button onClick={onClear} className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold uppercase tracking-wider text-red-500 bg-red-50">Clear this position</button>
           {sections.length === 0 && <p className="text-sm text-slate-400 italic text-center py-4">No players found.</p>}
           {sections.map((sec) => (
@@ -468,9 +468,9 @@ export const GameDayPage = ({ user, lineups = [], addLineup, updateLineup, delet
                     <div className="font-bold text-sm text-slate-900 truncate">{l.name || "Untitled line-up"}</div>
                     <div className="text-[11px] text-slate-500">{filled}/11 players{l.formation ? ` · ${l.formation}` : ""}</div>
                   </div>
-                  <button onClick={() => setSending(l)} aria-label="Send to chat" className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.primary }}><Send className="w-4 h-4" /></button>
-                  <button onClick={() => editLineup(l)} aria-label="Edit" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><Pencil className="w-4 h-4 text-slate-500" /></button>
-                  <button onClick={() => { if (window.confirm(`Delete "${l.name || "this line-up"}"?`)) Promise.resolve(deleteLineup(l.id)).catch(reportError("Couldn't delete the line-up")); }} aria-label="Delete" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><Trash2 className="w-4 h-4 text-slate-400" /></button>
+                  <button onClick={() => setSending(l)} aria-label="Send to chat" className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.primary }}><Send className="w-4 h-4" /></button>
+                  <button onClick={() => editLineup(l)} aria-label={`Edit ${l.name || "line-up"}`} className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><Pencil className="w-4 h-4 text-slate-500" /></button>
+                  <button onClick={() => { if (window.confirm(`Delete "${l.name || "this line-up"}"?`)) Promise.resolve(deleteLineup(l.id)).catch(reportError("Couldn't delete the line-up")); }} aria-label={`Delete ${l.name || "line-up"}`} className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><Trash2 className="w-4 h-4 text-slate-400" /></button>
                 </div>
               );
             })}
@@ -796,8 +796,12 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
     setLinkBusy(true);
     try {
       const maxUses = linkMaxUses.trim() ? Math.max(1, parseInt(linkMaxUses, 10) || 0) : null;
-      const day = linkExpiry && linkExpiry <= plusDays(30) ? linkExpiry : plusDays(linkExpiry ? 30 : 7);
-      const expiresAt = new Date(`${day}T23:59:59`);
+      // Clamp to today..today+30 (a typed or stale past date used to
+      // create a link that was already expired). End of day on the team's
+      // clock, not the phone's.
+      const today = plusDays(0), latest = plusDays(30);
+      const day = !linkExpiry ? plusDays(7) : linkExpiry < today ? today : linkExpiry > latest ? latest : linkExpiry;
+      const expiresAt = new Date((zonedDate(day, "23:59")?.getTime() ?? Date.now() + 7 * 86400000) + 59000);
       const code = await addInviteLink(linkTeamId, { expiresAt, maxUses });
       const url = `${window.location.origin}/?invite=${code}`;
       setLastLink({ code, url });
@@ -980,7 +984,7 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
         {lastLink && (
           <div className="flex gap-2 items-center">
             <input readOnly value={lastLink.url} onFocus={(e) => e.target.select()} className="flex-1 min-w-0 border border-slate-200 rounded-lg px-3 py-2 text-[11px] font-mono text-slate-700 bg-slate-50 focus:outline-none" />
-            <button onClick={() => copyLink(lastLink.url)} className="py-2 px-3 rounded-full text-[11px] font-bold uppercase tracking-wider text-white flex items-center gap-1 flex-shrink-0" style={{ backgroundColor: COLORS.primary }}>
+            <button onClick={() => copyLink(lastLink.url)} aria-label="Copy invite link" className="min-h-[44px] px-4 rounded-full text-xs font-bold text-white flex items-center gap-1 flex-shrink-0" style={{ backgroundColor: COLORS.primary }}>
               <Copy className="w-3.5 h-3.5" /> Copy
             </button>
           </div>
@@ -1000,11 +1004,11 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
                   </span>
                   <span className="text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-md flex-shrink-0" style={status === "Active" ? { backgroundColor: COLORS.success + "1A", color: COLORS.success } : { backgroundColor: "#fee2e2", color: "#dc2626" }}>{status}</span>
                   {status === "Active" && (
-                    <button onClick={() => copyLink(`${window.location.origin}/?invite=${l.code || l.id}`)} title="Copy link" aria-label="Copy link" className="text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-md bg-slate-100 text-slate-700 flex items-center gap-1 flex-shrink-0">
+                    <button onClick={() => copyLink(`${window.location.origin}/?invite=${l.code || l.id}`)} aria-label="Copy invite link" className="min-h-[44px] text-xs font-bold px-3 rounded-lg bg-slate-100 text-slate-700 flex items-center gap-1 flex-shrink-0">
                       <Copy className="w-3 h-3" /> Copy
                     </button>
                   )}
-                  <button onClick={() => { if (confirm("Revoke this invite link? Anyone who hasn't joined yet won't be able to use it.")) removeInviteLink(l.id).catch(reportError("Couldn't revoke the link")); }} title="Revoke link" aria-label="Revoke link" className="text-slate-300 hover:text-red-500 flex-shrink-0">
+                  <button onClick={() => { if (confirm("Revoke this invite link? Anyone who hasn't joined yet won't be able to use it.")) removeInviteLink(l.id).catch(reportError("Couldn't revoke the link")); }} title="Revoke link" aria-label="Revoke link" className="w-11 h-11 -my-2 -mr-2 flex items-center justify-center text-slate-400 hover:text-red-500 flex-shrink-0">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </li>
@@ -1045,7 +1049,7 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
                 ) : (
                   <RoleBadge role={role} />
                 )}
-                <button onClick={() => { if (confirm(`Remove ${inv.email} from the roster? They won't be able to sign up with this invite.`)) Promise.resolve(removeInvite(inv.id)).catch(reportError("Couldn't remove the invite")); }} disabled={isSelf} title={isSelf ? "You can't remove yourself." : `Remove ${inv.email}`} aria-label={`Remove ${inv.email}`} className="text-slate-300 hover:text-red-500 disabled:opacity-40 disabled:cursor-not-allowed">
+                <button onClick={() => { if (confirm(`Remove ${inv.email} from the roster? They won't be able to sign up with this invite.`)) Promise.resolve(removeInvite(inv.id)).catch(reportError("Couldn't remove the invite")); }} disabled={isSelf} title={isSelf ? "You can't remove yourself." : `Remove ${inv.email}`} aria-label={`Remove ${inv.email}`} className="w-11 h-11 -my-2 -mr-2 flex items-center justify-center text-slate-400 hover:text-red-500 disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </li>
@@ -1075,7 +1079,7 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
                   }} />
                 ) : <RoleBadge role={u.role || "player"} />}
                 {isOrgAdmin && removeUser && u.id !== user.uid && (
-                  <button onClick={() => { if (confirm(`Remove ${displayName || u.email} from the team? They'll lose access until invited again.`)) Promise.resolve(removeUser(u.id)).catch(reportError("Couldn't remove the player")); }} aria-label={`Remove ${displayName || u.email}`} className="text-slate-300 hover:text-red-500">
+                  <button onClick={() => { if (confirm(`Remove ${displayName || u.email} from the team? They'll lose access until invited again.`)) Promise.resolve(removeUser(u.id)).catch(reportError("Couldn't remove the player")); }} aria-label={`Remove ${displayName || u.email}`} className="w-11 h-11 -my-2 -mr-2 flex items-center justify-center text-slate-400 hover:text-red-500 flex-shrink-0">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -1091,7 +1095,7 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
 // Announcements — management moved out of the coach Home tab into Coach
 // Tools (§9 Option B). Home keeps a read-only news list; posting, editing,
 // pinning and deleting live here.
-export const AnnouncementsPage = ({ announcements, addAnnouncement, updateAnnouncement, togglePinAnnouncement, deleteAnnouncement }) => {
+export const AnnouncementsPage = ({ announcements = [], addAnnouncement, updateAnnouncement, togglePinAnnouncement, deleteAnnouncement }) => {
   const [adding, setAdding] = useState(false);
   const [editingAnnouncementId, setEditingAnnouncementId] = useState(null);
   const [form, setForm] = useState({ title: "", body: "" });
@@ -1151,7 +1155,7 @@ export const AnnouncementsPage = ({ announcements, addAnnouncement, updateAnnoun
                 <div className="flex items-center gap-2 mb-1">{a.pinned && <Pin className="w-3 h-3 flex-shrink-0" style={{ color: COLORS.accent }} />}<h4 className="font-semibold text-slate-900 text-sm">{a.title}</h4></div>
                 <p className="text-xs text-slate-500 leading-snug">{a.body}</p><span className="text-[10px] text-slate-500 font-medium">{formatAgo(a.createdAt)}</span>
               </div>
-              <div className="flex flex-col gap-1.5"><button onClick={() => togglePin(a.id, a.pinned)} title="Pin" className="text-slate-300 hover:text-orange-500"><Pin className="w-4 h-4" /></button><button onClick={() => startEdit(a)} title="Edit" className="text-slate-300 hover:text-slate-600"><Pencil className="w-4 h-4" /></button><button onClick={() => del(a.id)} title="Delete" className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button></div>
+              <div className="flex flex-col -my-2 -mr-2"><button onClick={() => togglePin(a.id, a.pinned)} aria-label={a.pinned ? "Unpin" : "Pin to top"} aria-pressed={!!a.pinned} className="w-11 h-11 flex items-center justify-center hover:text-orange-500" style={{ color: a.pinned ? COLORS.accent : "#94a3b8" }}><Pin className="w-4 h-4" /></button><button onClick={() => startEdit(a)} aria-label="Edit announcement" className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600"><Pencil className="w-4 h-4" /></button><button onClick={() => del(a.id)} aria-label="Delete announcement" className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button></div>
             </div>
           </li>
         ))}
@@ -1165,7 +1169,7 @@ export const AnnouncementsPage = ({ announcements, addAnnouncement, updateAnnoun
 // Option B). Same upload + sign flow as Home, grouped into folders by file
 // type. The org admin sees one team at a time via the team switcher, so
 // folders stay per-team.
-export const DocumentsPage = ({ user, documents, rosterCount = 0, roster = [], onRemind, onUpload, onDelete, onSign }) => {
+export const DocumentsPage = ({ user, documents = [], rosterCount = 0, roster = [], onRemind, onUpload, onDelete, onSign }) => {
   return (
     <div className="pt-4 pb-6 px-5">
       <div className="mb-3">
@@ -1200,12 +1204,16 @@ export const CoachCenterPage = ({ initialView = null, liveGameCount = 0, practic
   // roster is small, so this is computed inline (no memo needed).
   const signedEmails = new Set(allUsers.map((u) => (u.email || "").toLowerCase()));
   const pendingCount = invites.filter((inv) => inv.email && !signedEmails.has(inv.email.toLowerCase())).length;
+  // Same total the Roster page shows: invited emails plus players who joined
+  // through a link (they have no invite entry).
+  const invitedSet = new Set(invites.map((inv) => (inv.email || "").toLowerCase()));
+  const rosterTotal = invites.length + allUsers.filter((u) => (u.email || u.name) && !invitedSet.has((u.email || "").toLowerCase())).length;
 
   const tiles = [
     { id: "practice", label: "Practice", sub: "Drill library, sessions & programs", icon: ClipboardList, badge: `${practices.length} session${practices.length === 1 ? "" : "s"} · ${programs.length} program${programs.length === 1 ? "" : "s"}` },
     { id: "gameday", label: "Game Day", sub: "Build & share your starting line-up", icon: Goal, badge: gameToday ? "Game today" : `${lineups.length} saved line-up${lineups.length === 1 ? "" : "s"}`, highlight: gameToday },
     { id: "stats", label: "Game Stats", sub: "Track games live, season stats", icon: BarChart3, badge: "Live tracker", alert: liveGameCount > 0 ? `${liveGameCount} live now` : null },
-    { id: "roster", label: "Roster & Invites", sub: "Players, coaches & invite links", icon: Users, badge: `${invites.length} on roster`, alert: pendingCount > 0 ? `${pendingCount} pending` : null },
+    { id: "roster", label: "Roster & Invites", sub: "Players, coaches & invite links", icon: Users, badge: `${rosterTotal} on roster`, alert: pendingCount > 0 ? `${pendingCount} pending` : null },
     { id: "calendar", label: "Calendar", sub: "Practices, games & events", icon: CalendarIcon, badge: `${upcomingCount} upcoming` },
     { id: "documents", label: "Documents", sub: "Handbooks, itineraries & forms", icon: FileText, badge: `${documents.length} file${documents.length === 1 ? "" : "s"}` },
     { id: "announcements", label: "Announcements", sub: "News for the team", icon: Megaphone, badge: `${announcements.length} post${announcements.length === 1 ? "" : "s"}` },

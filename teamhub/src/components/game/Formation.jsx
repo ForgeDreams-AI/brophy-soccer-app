@@ -22,7 +22,7 @@ export const FormationPitch = ({ slots = [], renderSpot, onPick, picked = null }
     </svg>
     {slots.map((sl) => (
       <button key={sl.id} type="button" disabled={!onPick} onClick={() => onPick?.(sl)}
-        className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center text-center ${picked === sl.id ? "scale-110" : ""}`}
+        className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center text-center motion-safe:transition-transform ${picked === sl.id ? "scale-110" : ""}`}
         style={{ left: `${sl.x * 100}%`, top: `${sl.y * 100}%`, width: "26%" }}>
         {renderSpot(sl)}
       </button>
@@ -110,10 +110,10 @@ export function FormationSheet({ game, events = [], players, playerById, onClose
     <Sheet title="Formation & positions" onClose={onClose}>
       {moments.length > 0 && (
         <>
-          <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Positions at</div>
+          <div className="text-[12px] font-semibold text-slate-500 mb-1">Positions at</div>
           <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1">
             {[0, ...moments].map((m) => (
-              <button key={m} onClick={() => openMoment(m)} className={`flex-shrink-0 h-9 px-3 rounded-full text-xs font-bold border ${moment === m ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={moment === m ? { backgroundColor: "#0f172a" } : undefined}>
+              <button key={m} onClick={() => openMoment(m)} className={`flex-shrink-0 h-11 px-3.5 rounded-full text-[13px] font-bold border ${moment === m ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={moment === m ? { backgroundColor: "#0f172a" } : undefined}>
                 {m === 0 ? "Start" : `${minuteOf(m)}′`}{m && shapeAt(m) ? " ✓" : ""}
               </button>
             ))}
@@ -123,7 +123,7 @@ export function FormationSheet({ game, events = [], players, playerById, onClose
       {!moment && (
         <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1">
           {Object.keys(FORMATIONS).map((f) => (
-            <button key={f} onClick={() => changeFormation(f)} className={`flex-shrink-0 h-9 px-3 rounded-full text-xs font-bold border ${formation === f ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={formation === f ? { backgroundColor: RED } : undefined}>{f}</button>
+            <button key={f} onClick={() => changeFormation(f)} className={`flex-shrink-0 h-11 px-3.5 rounded-full text-[13px] font-bold border ${formation === f ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={formation === f ? { backgroundColor: RED } : undefined}>{f}</button>
           ))}
         </div>
       )}
@@ -140,7 +140,7 @@ export function FormationSheet({ game, events = [], players, playerById, onClose
       <button onClick={save} disabled={busy} className="w-full h-14 mt-3 rounded-2xl text-white text-base font-black disabled:opacity-50" style={{ backgroundColor: RED }}>
         {busy ? "…" : moment ? `Save ${minuteOf(moment)}′${moments.find((m) => m > moment) != null ? " & next" : ""}` : moments.length ? "Save start & next" : "Save positions"}
       </button>
-      {moment > 0 && shapeAt(moment) && <button onClick={resetMoment} className="w-full mt-2 text-xs font-bold text-slate-500 py-2">Undo fixes at {minuteOf(moment)}′</button>}
+      {moment > 0 && shapeAt(moment) && <button onClick={resetMoment} className="w-full h-11 mt-1 text-[13px] font-bold text-slate-600">Undo fixes at {minuteOf(moment)}′</button>}
     </Sheet>
   );
 }
@@ -156,7 +156,7 @@ export function FormationCard({ game, events, playerById, onEdit, ratings = null
     <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 sheet-keep">
       <div className="flex items-center justify-between mb-2">
         <h4 className="font-bold text-sm text-slate-900">Formation · {game.formation || "Custom"}</h4>
-        {onEdit && <button onClick={onEdit} className="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600">Edit positions</button>}
+        {onEdit && <button onClick={onEdit} className="h-11 -my-2 px-3.5 rounded-full bg-slate-100 text-[12px] font-bold text-slate-600">Edit positions</button>}
       </div>
       <div className="max-w-[360px] mx-auto">
         <FormationPitch slots={game.slots} renderSpot={(sl) => {

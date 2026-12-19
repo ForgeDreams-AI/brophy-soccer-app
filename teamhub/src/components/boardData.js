@@ -108,9 +108,28 @@ export function normalizeBoardState(initial) {
   const preset = BOARD_PRESETS.find((p) => p.id === field);
   const tokenMap = { home: "focus", away: "opp" };
   const arrowMap = { run: "run", pass: "pass", dribble: "dribble", line: "direction" };
-  const tokens = (raw.tokens || []).map((t) => dropUndefined({ ...t, kind: tokenMap[t.kind] || t.kind || "focus" }));
-  const arrows = (raw.arrows || []).map((a) => dropUndefined({ ...a, kind: arrowMap[a.kind] || a.kind || "run" }));
-  const zones = (raw.zones || []).filter((z) => z && (z.shape === "rect" || z.shape === "circle"));
+  // A damaged doc (hand-edited, or written by an older build) must not crash
+  // every board that renders it: tokens without a usable position sit at the
+  // centre, and an arrow with no endpoints (and no freehand points) is
+  // dropped, since there is nothing to draw.
+  const num01 = (v) => (Number.isFinite(v) ? v : 0.5);
+  const isPt = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
+  const tokens = (Array.isArray(raw.tokens) ? raw.tokens : [])
+    .filter((t) => t && typeof t === "object")
+    .map((t, i) => dropUndefined({ ...t, id: t.id || `t${i}`, x: num01(t.x), y: num01(t.y), kind: tokenMap[t.kind] || t.kind || "focus" }));
+  const arrows = (Array.isArray(raw.arrows) ? raw.arrows : [])
+    .filter((a) => a && ((isPt(a.from) && isPt(a.to)) || (Array.isArray(a.points) && a.points.filter(isPt).length > 1)))
+    .map((a, i) => {
+      const out = dropUndefined({ ...a, id: a.id || `a${i}`, kind: arrowMap[a.kind] || a.kind || "run" });
+      if (Array.isArray(out.points)) {
+        out.points = out.points.filter(isPt);
+        if (!isPt(out.from)) out.from = out.points[0];
+        if (!isPt(out.to)) out.to = out.points[out.points.length - 1];
+      }
+      if (out.bend && !isPt(out.bend)) delete out.bend;
+      return out;
+    });
+  const zones = (Array.isArray(raw.zones) ? raw.zones : []).filter((z) => z && (z.shape === "rect" || z.shape === "circle"));
   const sec = defaultSections(field);
   return {
     field,

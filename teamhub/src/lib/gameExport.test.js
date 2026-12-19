@@ -60,3 +60,24 @@ describe("scorers: assists stay with their own goal", () => {
     expect(out[1].assist).toBe("Kellen Choi");
   });
 });
+
+describe("audit fixes 2026-12-19", () => {
+  it("a typed name that starts like a spreadsheet formula is written as plain text", () => {
+    expect(toCsv([["=HYPERLINK(\"http://x\",\"hi\")", "+1", "@SUM(A1)", "Joey"]]))
+      .toBe(`"'=HYPERLINK(""http://x"",""hi"")",'+1,'@SUM(A1),Joey\r\n`);
+    expect(toCsv([[-3, 0, "1-0"]])).toBe("-3,0,1-0\r\n");
+  });
+});
+
+describe("audit follow-ups 2026-12-19", () => {
+  const live = { ...game, id: "g2", status: "live", date: "2026-11-27" };
+  const ebg = { g1: ev, g2: [{ type: "goal", uid: "a", ms: 60000, ts: 1 }] };
+  it("a live game gets no W/L letter in its own CSV", () => {
+    expect(gameCsv(live, ebg.g2, P)).toContain("Result,Live 1-0");
+  });
+  it("season player rows leave out a game still being played", () => {
+    const csv = seasonCsv([game, live], ebg, P);
+    const row = csv.split("\r\n").find((l) => l.startsWith("Joey Fritz,"));
+    expect(row.split(",")[3]).toBe("1"); // Goals column: only the finished game's goal
+  });
+});

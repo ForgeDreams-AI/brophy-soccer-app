@@ -340,3 +340,48 @@ describe("audit fixes 2026-12-18", () => {
     expect(plusMinus(game, ev, "b").ga).toBe(0);
   });
 });
+
+describe("audit fixes 2026-12-19", () => {
+  it("two logged shots on target then two keeper saves are two shots, not three", () => {
+    const t = teamTotals({}, [
+      { type: "shot_on", uid: "a", ms: 60000, ts: 1000 },
+      { type: "shot_on", uid: "b", ms: 62000, ts: 3000 },
+      { type: "opp_save", ms: 63000, ts: 4000 },
+      { type: "opp_save", ms: 64000, ts: 5000 },
+    ]);
+    expect(t.shots).toBe(2);
+    expect(t.shotsOn).toBe(2);
+    expect(t.oppSaves).toBe(2);
+  });
+  it("an own goal we put in our net is not an opponent shot on the shot map", async () => {
+    const { oppShotMarks: marks } = await import("./gameStats");
+    const ev = [
+      { id: "1", type: "opp_goal", how: "own", x: 0.5, y: 0.05, ms: 60000 },
+      { id: "2", type: "opp_goal", x: 0.4, y: 0.2, ms: 120000 },
+    ];
+    expect(marks(ev).map((m) => m.id)).toEqual(["2"]);
+  });
+  it("the per-half possession split stops counting at the longest possible game", async () => {
+    const { MAX_GAME_MS } = await import("./gameStats");
+    const p = switchPossession({ holder: "us", since: 0, usMs: 0, themMs: 0, half: 1 }, "them", 3 * 24 * 3600000);
+    expect(p.byHalf["1"].us).toBe(MAX_GAME_MS);
+    expect(p.usMs).toBe(MAX_GAME_MS);
+  });
+});
+
+describe("audit follow-ups 2026-12-19", () => {
+  const g = { id: "g", date: "2026-11-01", status: "final", starters: ["f", "k"], clock: { elapsedMs: 80 * 60000 },
+    slots: [{ id: "gk", group: "GK", uid: "k" }, { id: "s0", group: "DEF", uid: "f" }] };
+  const ev = { g: [{ type: "save", uid: "f", ms: 60000 }, { type: "shot_on", uid: "f", ms: 120000 }, { type: "save", uid: "k", ms: 180000 }, { type: "opp_goal", ms: 240000 }] };
+  it("a field player with a stray save isn't a keeper; the player in the GK spot is", () => {
+    expect(playerProfile("f", [g], ev).totals.oppGoalsWhileKeeping).toBe(0);
+    expect(playerProfile("k", [g], ev).totals.oppGoalsWhileKeeping).toBe(1);
+    expect(playerProfile("k", [g], ev).rates.savePct).toBe(50);
+  });
+  it("without a formation, 2+ saves and no field stats mark the keeper", () => {
+    const g2 = { ...g, slots: undefined };
+    const ev2 = { g: [{ type: "save", uid: "k", ms: 60000 }, { type: "save", uid: "k", ms: 70000 }, { type: "save", uid: "f", ms: 80000 }, { type: "opp_goal", ms: 240000 }] };
+    expect(playerProfile("k", [g2], ev2).totals.oppGoalsWhileKeeping).toBe(1);
+    expect(playerProfile("f", [g2], ev2).totals.oppGoalsWhileKeeping).toBe(0);
+  });
+});

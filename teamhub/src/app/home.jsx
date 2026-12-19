@@ -8,7 +8,7 @@ import { db } from "../firebase";
 import { isLoading } from "../hooks/useCollection";
 import { NOTIF_CATEGORIES, currentPermission, enablePushNotifications, isChatMuted, isIOS, isStandalone, mutedLabel, notificationsSupported, pushEnabledOnThisDevice, pushTurnedOffByUser } from "../lib/notifications";
 import { toast } from "../lib/toast";
-import { teamDateKey, zonedDate } from "../lib/dates";
+import { TEAM_TZ, teamDateKey, zonedDate } from "../lib/dates";
 import { formatPrescription, resolveLoad } from "../lib/lifting";
 import { getTeam, getTeamShortName } from "../data/teams";
 import QuoteOfDay from "../components/QuoteOfDay";
@@ -56,7 +56,7 @@ export const ChecklistRow = ({ done, icon: Icon, label, sub, onClick, accent, on
 // three quick 1–5 taps (Energy / Soreness / Tiredness, high = ready) and the
 // player gets a decisive readiness verdict back.
 export const PrefToggle = ({ on, onChange, label, sub }) => (
-  <button type="button" onClick={() => onChange(!on)} className="w-full flex items-center gap-3 py-2.5 text-left">
+  <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="w-full min-h-[44px] flex items-center gap-3 py-2.5 text-left">
     <span className="flex-1 min-w-0"><span className="block text-sm font-semibold text-slate-900">{label}</span>{sub ? <span className="block text-[11px] text-slate-500 leading-snug">{sub}</span> : null}</span>
     <span className={`w-11 h-6 rounded-full p-0.5 transition flex-shrink-0 ${on ? "" : "bg-slate-300"}`} style={on ? { backgroundColor: COLORS.primary } : undefined}>
       <span className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${on ? "translate-x-5" : ""}`} />
@@ -90,7 +90,7 @@ export const NotificationPrefs = ({ user }) => {
             <div key={k} className="flex items-center gap-2 py-2">
               <BellOff className="w-4 h-4 text-slate-400" />
               <span className="flex-1 text-sm text-slate-800">{chatName(k)} <span className="text-[11px] text-slate-500">· {mutedLabel(until)}</span></span>
-              <button onClick={() => set(`muted.${k}`, deleteField())} className="text-[11px] font-bold px-3 py-1.5 rounded-full text-white" style={{ backgroundColor: COLORS.primary }}>Unmute</button>
+              <button onClick={() => set(`muted.${k}`, deleteField())} className="min-h-[44px] text-xs font-bold px-4 rounded-full text-white" style={{ backgroundColor: COLORS.primary }}>Unmute</button>
             </div>
           ))}
         </>
@@ -146,7 +146,7 @@ export const MaxesSheet = ({ uid, maxes, workouts = [], focus, onClose }) => {
       <div className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-4 pb-[calc(16px+env(safe-area-inset-bottom))] max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-1">
           <h3 className="font-bold text-base text-slate-900">My maxes</h3>
-          <button onClick={onClose} aria-label="Close" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
         </div>
         <p className="text-[12px] text-slate-500 mb-3">Your training max (best weight for 1 rep) for each lift. Workouts written as "% of max" then show your exact weight.</p>
         {lifts.length === 0 && <p className="text-sm text-slate-400 text-center py-6">No workouts use % of max yet.</p>}
@@ -242,7 +242,7 @@ export const PushApprovalSheet = ({ user }) => {
             {busy ? "Turning on…" : "Turn on notifications"}
           </button>
         )}
-        <button onClick={hide} className="w-full h-10 rounded-2xl text-sm font-bold text-slate-500">Not now</button>
+        <button onClick={hide} className="w-full h-11 rounded-2xl text-sm font-bold text-slate-600">Not now</button>
       </div>
     </div>
   );
@@ -279,11 +279,11 @@ export const PushPrompt = ({ user }) => {
           {err && <div className="text-[11px] text-red-500 font-medium mt-0.5">{err}</div>}
         </div>
         {!iosNeedsInstall && perm !== "denied" && (
-          <button onClick={enable} disabled={busy} className="text-[10px] font-bold uppercase tracking-wider px-3 py-2 rounded-full text-white flex-shrink-0 disabled:opacity-50" style={{ backgroundColor: COLORS.primary }}>
+          <button onClick={enable} disabled={busy} className="min-h-[44px] text-xs font-bold px-4 rounded-full text-white flex-shrink-0 disabled:opacity-50" style={{ backgroundColor: COLORS.primary }}>
             {busy ? "…" : "Turn on"}
           </button>
         )}
-        <button onClick={hide} aria-label="Not now" className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 flex-shrink-0"><X className="w-3.5 h-3.5" /></button>
+        <button onClick={hide} aria-label="Not now" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center text-slate-500 flex-shrink-0"><X className="w-4 h-4" /></button>
       </div>
       {iosNeedsInstall && (
         <ol className="mt-2 ml-12 text-[11px] text-slate-600 leading-relaxed list-decimal pl-4">
@@ -330,7 +330,7 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
   const nowHM = new Date().toLocaleTimeString("en-GB", { timeZone: "America/Phoenix", hour: "2-digit", minute: "2-digit" });
   const hero = todays.find((e) => (e.end || e.start || "24:00") > nowHM) || todays[todays.length - 1];
   const laterToday = todays.filter((e) => e !== hero);
-  const upcoming = !hero ? [...events].filter((e) => e.date > todayStr).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))[0] : null;
+  const upcoming = !hero ? [...events].filter((e) => (e.date || "") > todayStr).sort((a, b) => (a.date + (a.start || "")).localeCompare(b.date + (b.start || "")))[0] : null;
   const sortedAnnouncements = [...announcements].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
   const WATER_GOAL = WATER_CUPS_GOAL;
   const setMetric = (k, v) => { setCheckin({ ...checkin, [k]: v }); setSaved(false); };
@@ -350,7 +350,7 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
     <div className="px-5 pt-5 pb-4 space-y-5">
       <div>
         <h2 className="text-xl font-bold text-slate-900 leading-tight">Hey, <span style={{ color: COLORS.primary }}>{firstName}.</span></h2>
-        <p className="text-xs font-semibold text-slate-500 mt-0.5">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · <span style={{ color: COLORS.accent }}>{teamName}</span></p>
+        <p className="text-xs font-semibold text-slate-500 mt-0.5">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: TEAM_TZ })} · <span style={{ color: COLORS.accent }}>{teamName}</span></p>
       </div>
 
       {showPhotoNudge && (
@@ -363,8 +363,8 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
               <div className="text-sm font-bold text-slate-900">Add your face photo</div>
               <div className="text-[11px] text-slate-600">So your coach can put you on the game day roster.</div>
             </div>
-            <button onClick={() => photoInputRef.current?.click()} disabled={photoBusy} className="px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider text-white flex-shrink-0 disabled:opacity-50" style={{ backgroundColor: COLORS.primary }}>{photoBusy ? "Adding..." : "Add photo"}</button>
-            <button onClick={() => setPhotoDismissed(true)} className="text-slate-400 flex-shrink-0" aria-label="Dismiss"><X className="w-4 h-4" /></button>
+            <button onClick={() => photoInputRef.current?.click()} disabled={photoBusy} className="min-h-[44px] px-4 rounded-full text-xs font-bold text-white flex-shrink-0 disabled:opacity-50" style={{ backgroundColor: COLORS.primary }}>{photoBusy ? "Adding…" : "Add photo"}</button>
+            <button onClick={() => setPhotoDismissed(true)} className="w-11 h-11 -mr-2 flex items-center justify-center text-slate-500 flex-shrink-0" aria-label="Not now"><X className="w-4 h-4" /></button>
             <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; handlePhotoFile(f); }} />
           </div>
           {photoErr && <p className="text-xs text-red-600 leading-snug mt-2">{photoErr}</p>}
@@ -377,14 +377,14 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
             <div className="text-sm font-bold text-slate-900">Update your info</div>
             <div className="text-[11px] text-slate-600">Your coach asked everyone to confirm their name.</div>
           </div>
-          <button onClick={() => { onOpenProfile?.(); dismissProfile(); }} className="px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider text-white flex-shrink-0" style={{ backgroundColor: COLORS.primary }}>Update now</button>
-          <button onClick={dismissProfile} className="text-slate-400 flex-shrink-0"><X className="w-4 h-4" /></button>
+          <button onClick={() => { onOpenProfile?.(); dismissProfile(); }} className="min-h-[44px] px-4 rounded-full text-xs font-bold text-white flex-shrink-0" style={{ backgroundColor: COLORS.primary }}>Update now</button>
+          <button onClick={dismissProfile} aria-label="Dismiss" className="w-11 h-11 -mr-2 flex items-center justify-center text-slate-500 flex-shrink-0"><X className="w-4 h-4" /></button>
         </div>
       )}
 
       {/* HERO — today's session */}
       <div>
-        <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">Today</h3>
+        <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-600 mb-2">Today</h3>
         {hero ? (
           <button onClick={onOpenSchedule} className="w-full text-left rounded-3xl p-5 shadow-sm" style={{ backgroundColor: COLORS.primary }}>
             <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: "rgba(255,255,255,0.15)", color: "#fff" }}>{hero.type || "Session"}</span>
@@ -413,7 +413,14 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
           (high = ready to go) and a decisive verdict back: Ready / Modified /
           Rest. The coach sees it live on their wellness list. */}
       <div className="rounded-2xl p-4 shadow-sm border" style={{ backgroundColor: wellnessLoggedToday && myVerdictStyle ? myVerdictStyle.bg : "white", borderColor: wellnessLoggedToday && myVerdictStyle ? myVerdictStyle.color : "#e2e8f0" }}>
-        <button onClick={() => setWellnessOpen((o) => !o)} className="w-full flex items-center gap-3 text-left">
+        <button
+          onClick={() => {
+            // Opening a logged check-in starts from today's answers.
+            if (wellnessLoggedToday && !wellnessOpen) { setCheckin({ energy: myWellness?.energy || 0, soreness: myWellness?.soreness || 0, tiredness: myWellness?.tiredness || 0 }); setSaved(false); }
+            setWellnessOpen((o) => !o);
+          }}
+          aria-expanded={!wellnessLoggedToday || wellnessOpen}
+          className="w-full flex items-center gap-3 text-left">
           <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: wellnessLoggedToday && myVerdictStyle ? myVerdictStyle.color : COLORS.accentSoft }}>
             {wellnessLoggedToday ? <Check className="w-5 h-5 text-white" /> : <Activity className="w-5 h-5" style={{ color: COLORS.accent }} />}
           </div>
@@ -428,7 +435,7 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
             )}
           </div>
           {wellnessLoggedToday ? (
-            <span className="px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white border border-slate-200 text-slate-600 flex-shrink-0" onClick={(e) => { e.stopPropagation(); setCheckin({ energy: myWellness?.energy || 0, soreness: myWellness?.soreness || 0, tiredness: myWellness?.tiredness || 0 }); setSaved(false); setWellnessOpen(true); }}>Update</span>
+            <span className="px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white border border-slate-200 text-slate-600 flex-shrink-0">{wellnessOpen ? "Close" : "Update"}</span>
           ) : (
             wellnessOpen ? <ChevronUp className="w-4 h-4 text-slate-400 flex-shrink-0" /> : <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0" />
           )}
@@ -439,14 +446,14 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
             <div><div className="text-xs font-semibold text-slate-700 mb-1.5">Energy</div><Scale value={checkin.energy} onChange={(v) => setMetric("energy", v)} lowLabel="Wiped out" highLabel="Full tank" /></div>
             <div><div className="text-xs font-semibold text-slate-700 mb-1.5">Soreness</div><Scale value={checkin.soreness} onChange={(v) => setMetric("soreness", v)} lowLabel="Very sore" highLabel="Feeling great" /></div>
             <div><div className="text-xs font-semibold text-slate-700 mb-1.5">Tiredness</div><Scale value={checkin.tiredness} onChange={(v) => setMetric("tiredness", v)} lowLabel="Exhausted" highLabel="Fresh" /></div>
-            <button onClick={submit} disabled={!checkin.energy || !checkin.soreness || !checkin.tiredness} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>Log wellness</button>
+            <button onClick={submit} disabled={!checkin.energy || !checkin.soreness || !checkin.tiredness} className="w-full min-h-[44px] rounded-full text-sm font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>Log wellness</button>
           </div>
         )}
       </div>
 
       {/* NEWS — coach announcements, pinned first */}
       <div>
-        <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">News</h3>
+        <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-600 mb-2">News</h3>
         {isLoading(announcements) ? <LoadingNote /> : sortedAnnouncements.length === 0 ? (
           <p className="text-sm text-slate-400 italic">No news from your coach yet.</p>
         ) : (
@@ -473,20 +480,20 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
 
       {/* CHECKLIST — daily habits with completion ticks (secondary, kept low) */}
       <div>
-        <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">Your day</h3>
+        <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-600 mb-2">Your day</h3>
         <div className="space-y-2">
           {nutritionTarget && (nutritionTarget.protein > 0 || nutritionTarget.cal > 0) ? (
             <ChecklistRow
               done={nutritionTarget.protein > 0 ? nutritionTotals.protein >= nutritionTarget.protein : nutritionTotals.cal >= nutritionTarget.cal}
               icon={Apple}
               label="Nutrition target"
-              sub={[nutritionTarget.protein > 0 ? `Protein ${nutritionTotals.protein}/${nutritionTarget.protein}g` : null, nutritionTarget.cal > 0 ? `${nutritionTotals.cal}/${nutritionTarget.cal} kcal` : null].filter(Boolean).join(" · ")}
+              sub={[nutritionTarget.protein > 0 ? `Protein ${Math.round(nutritionTotals.protein)}/${nutritionTarget.protein}g` : null, nutritionTarget.cal > 0 ? `${Math.round(nutritionTotals.cal)}/${nutritionTarget.cal} kcal` : null].filter(Boolean).join(" · ")}
               onClick={() => onOpenTrain("nutrition")}
             />
           ) : (
             <ChecklistRow done={loggedToday} icon={Apple} label={loggedToday ? "Meals logged" : "Log your meals"} sub={loggedToday ? "Nice work" : "Open nutrition"} onClick={() => onOpenTrain("nutrition")} />
           )}
-          <ChecklistRow done={waterCups >= WATER_GOAL} icon={Droplet} accent="#0ea5e9" label={`Water · ${waterCups}/${WATER_GOAL} cups`} sub={waterCups >= WATER_GOAL ? "Hydrated!" : "Tap to add a cup"} onClick={() => setWaterCups(waterCups + 1)} onMinus={waterCups > 0 ? () => setWaterCups(waterCups - 1) : undefined} />
+          <ChecklistRow done={waterCups >= WATER_GOAL} icon={Droplet} accent="#0ea5e9" label={`Water · ${waterCups}/${WATER_GOAL} cups`} sub={waterCups >= WATER_GOAL ? "Goal reached" : "Tap to add a cup"} onClick={() => setWaterCups(waterCups + 1)} onMinus={waterCups > 0 ? () => setWaterCups(waterCups - 1) : undefined} />
         </div>
       </div>
     </div>
@@ -516,10 +523,11 @@ export const TrainHub = ({ onPick, info = {} }) => {
 /* ─── HOME ─── */
 // Coach Home. (Players get PlayerTodayPage — this component is only mounted
 // for coaches; see the tab router in TeamHubRolesApp.)
-export const HomePage = ({ user, practices = [], announcements = [], events = [], wellness: wellnessAll = [], wellnessHistory = [], wellnessLoading = false, invites = [], mealLogActivityToday: mealActivityAll = [], groups = [], addGroup, updateGroupMembers, deleteGroup, allUsers = [], pushNotifications = [], addPushNotification, deletePushNotification, sendPushNotificationNow, activeTeamId, todayQuote, addQuote }) => {
+export const HomePage = ({ user, practices = [], announcements = [], events = [], wellness: wellnessAll = [], wellnessHistory = [], wellnessLoading = false, invites = [], groups = [], addGroup, updateGroupMembers, deleteGroup, allUsers = [], pushNotifications = [], addPushNotification, deletePushNotification, sendPushNotificationNow, activeTeamId, todayQuote, addQuote }) => {
   const nameByEmail = useMemo(() => Object.fromEntries((allUsers || []).filter((u) => u.email).map((u) => [u.email, u.name])), [allUsers]);
   const uidByEmail = useMemo(() => Object.fromEntries((allUsers || []).filter((u) => u.email).map((u) => [u.email.toLowerCase(), u.id])), [allUsers]);
   const emailByUid = useMemo(() => Object.fromEntries((allUsers || []).filter((u) => u.email).map((u) => [u.id, u.email])), [allUsers]);
+  const nameByUid = useMemo(() => Object.fromEntries((allUsers || []).map((u) => [u.id, u.name || ""])), [allUsers]);
   // Unique players on the team: signed-up players plus invited emails that
   // haven't signed up yet (coaches excluded) — one denominator everywhere.
   const playersTotal = useMemo(() => {
@@ -532,7 +540,6 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
   // (so "Logged 24/23" can't happen).
   const nonPlayerUids = useMemo(() => new Set((allUsers || []).filter((u) => u.role && u.role !== "player").map((u) => u.id)), [allUsers]);
   const wellness = useMemo(() => wellnessAll.filter((w) => !nonPlayerUids.has(w.uid || w.id)), [wellnessAll, nonPlayerUids]);
-  const mealLogActivityToday = useMemo(() => mealActivityAll.filter((a) => !nonPlayerUids.has(a.uid)), [mealActivityAll, nonPlayerUids]);
   const teamPeople = useMemo(() => teamPeopleOf(invites, allUsers), [invites, allUsers]);
   const [openPlayer, setOpenPlayer] = useState(null);
   const [showPlayers, setShowPlayers] = useState(false);
@@ -568,7 +575,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
   const greeting = (
     <div>
       <h2 className="text-xl font-bold text-slate-900 leading-tight">Welcome, <span style={{ color: COLORS.primary }}>{(user.name || "Coach").split(" ")[0]}.</span></h2>
-      <p className="text-xs font-semibold text-slate-500 mt-0.5">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · <span style={{ color: COLORS.accent }}>{getTeam(activeTeamId).name}</span></p>
+      <p className="text-xs font-semibold text-slate-500 mt-0.5">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: TEAM_TZ })} · <span style={{ color: COLORS.accent }}>{getTeam(activeTeamId).name}</span></p>
     </div>
   );
 
@@ -576,7 +583,10 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
   // otherwise the next upcoming event. This is the big card at the top.
   const todayStr = teamDateKey();
   const todays = [...events].filter((e) => e.date === todayStr).sort((a, b) => (a.start || "").localeCompare(b.start || ""));
-  const hero = todays[0] || null;
+  // The next session today that hasn't ended yet (else the last one), the
+  // same pick as the player's Today card.
+  const nowHM = new Date(nowMs).toLocaleTimeString("en-GB", { timeZone: TEAM_TZ, hour: "2-digit", minute: "2-digit" });
+  const hero = todays.find((e) => (e.end || e.start || "24:00") > nowHM) || todays[todays.length - 1] || null;
   const heroPlan = hero?.practiceId ? practices.find((pl) => pl.id === hero.practiceId) : null;
   const todaySection = (
     <section>
@@ -602,8 +612,8 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
           </div>
           <h4 className="text-lg font-bold leading-tight">{nextEvent.title}</h4>
           <div className="flex items-center gap-4 mt-2 text-xs opacity-90">
-            <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{formatHourTime(nextEvent.start)}–{formatHourTime(nextEvent.end)}</span>
-            <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{nextEvent.location}</span>
+            {nextEvent.start && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{formatHourTime(nextEvent.start)}{nextEvent.end ? `–${formatHourTime(nextEvent.end)}` : ""}</span>}
+            {nextEvent.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{nextEvent.location}</span>}
           </div>
         </div>
       ) : <p className="text-sm text-slate-400 italic">No upcoming events.</p>}
@@ -631,7 +641,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
           </li>
         ))}
       </ul>
-      {isAdmin && <p className="text-[10px] text-slate-500 px-1 pt-2">Post or edit announcements from Coach Tools → Announcements.</p>}
+      {isAdmin && <p className="text-[11px] text-slate-500 px-1 pt-2">Post or edit announcements from the Coach tab → Announcements.</p>}
       </>)}
     </section>
   );
@@ -676,10 +686,11 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
         {wellness.length === 0 && <p className="text-sm text-slate-400 italic">{wellnessLoading ? "Loading check-ins…" : "No check-ins yet today."}</p>}
         {wellnessSorted.map((w) => {
           const vStyle = VERDICTS[w.verdict] || VERDICTS.Modified;
-          const open = openPlayer === w.name;
+          const rowKey = w.uid || w.id || w.name;
+          const open = openPlayer === rowKey;
           return (
-            <li key={w.name} className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-              <button onClick={() => setOpenPlayer(open ? null : w.name)} className="w-full p-3 flex items-center gap-3">
+            <li key={rowKey} className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+              <button onClick={() => setOpenPlayer(open ? null : rowKey)} aria-expanded={open} className="w-full p-3 flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0" style={{ backgroundColor: vStyle.color }}>{w.initials}</div>
                 <div className="flex-1 text-left min-w-0">
                   <div className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">{w.name}<span className="text-[8px] font-bold uppercase tracking-wider text-white px-1.5 py-0.5 rounded" style={{ backgroundColor: vStyle.color }}>{w.verdict}</span></div>
@@ -739,7 +750,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
       {r.signedUp && (
         <div className="text-right flex-shrink-0">
           <div className="text-xs font-bold text-slate-900">{r.days7}/7 · {r.days14}/14</div>
-          <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">days logged</div>
+          <div className="text-[10px] text-slate-500 font-semibold">days logged</div>
         </div>
       )}
       {r.loggedToday
@@ -761,11 +772,11 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
       <div className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-4 pb-[calc(16px+env(safe-area-inset-bottom))] max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-1">
           <h3 className="font-bold text-base text-slate-900">Didn't log today · {compliance.notToday.length + compliance.notSignedUp.length}</h3>
-          <button onClick={() => setShowNonLoggers(false)} aria-label="Close" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={() => setShowNonLoggers(false)} aria-label="Close" className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
         </div>
         <p className="text-[12px] text-slate-500 mb-2">{getTeam(activeTeamId).name} wellness check-in · {compliance.loggedTodayCount}/{compliance.total + compliance.notSignedUp.length} logged</p>
         {compliance.notToday.length === 0 && compliance.notSignedUp.length === 0
-          ? <p className="text-sm text-slate-400 text-center py-6">{wellnessLoading ? "Loading check-ins…" : "Everyone logged today. 🎯"}</p>
+          ? <p className="text-sm text-slate-400 text-center py-6">{wellnessLoading ? "Loading check-ins…" : "Everyone logged today."}</p>
           : (
             <div>
               {compliance.notToday.length > 0 && <ul className="divide-y divide-slate-50">{compliance.notToday.map(complianceRow)}</ul>}
@@ -790,7 +801,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
       // Store the uid once the player has signed in; drop any legacy email
       // key for the same player so membership isn't double-counted.
       const email = emailByUid[uid];
-      if (email) set.delete(email);
+      if (email) { set.delete(email); set.delete(email.toLowerCase()); }
       updateGroupMembers(group.id, [...set]).catch(reportError("Couldn't update the group"));
     };
     return (
@@ -827,23 +838,27 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
                   </button>
                   {open && (
                     <div className="px-3 pb-3 border-t border-slate-100 pt-2 space-y-2">
-                      {(invites || []).length === 0 ? (
-                        <p className="text-[10px] text-slate-500 italic">Add roster players first, then come back to assign them.</p>
+                      {teamPeople.length === 0 ? (
+                        <p className="text-[11px] text-slate-500 italic">Add roster players first, then come back to assign them.</p>
                       ) : (
                         <ul className="max-h-56 overflow-y-auto divide-y divide-slate-100">
-                          {invites.map((inv) => {
-                            // Use email as id for ones without a uid; here we don't know uid for not-yet-signed-in players.
-                            // We'll fall back to the doc id (email) — works for filter once player signs in and uid is known.
-                            // Better future: resolve email→uid via users collection.
-                            // uid when the player has signed in (preferred),
-                            // else the invite email until they do.
-                            const uid = uidByEmail[(inv.email || "").toLowerCase()];
-                            const memberKey = uid || inv.email;
-                            const isMember = members.has(memberKey) || members.has(inv.email);
+                          {/* Everyone on the team: roster invites AND people
+                              who joined by invite link (no invite doc). Keyed
+                              by uid once they've signed in, else by email. */}
+                          {teamPeople.map((p) => {
+                            const uid = uidByEmail[p.email];
+                            const memberKey = uid || p.email;
+                            const isMember = members.has(memberKey) || members.has(p.email);
+                            const label = (uid && nameByUid[uid]) || p.email;
                             return (
-                              <li key={inv.id} className="flex items-center gap-2 py-1.5">
-                                <button onClick={() => toggleMember(g, memberKey)} className="flex-1 text-left text-xs font-mono text-slate-700 truncate">{inv.email}</button>
-                                <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md ${isMember ? "text-white" : "text-slate-500 bg-slate-100"}`} style={isMember ? { backgroundColor: COLORS.success } : {}}>{isMember ? "In" : "Out"}</span>
+                              <li key={p.email}>
+                                <button onClick={() => toggleMember(g, memberKey)} aria-pressed={isMember} className="w-full min-h-[44px] flex items-center gap-2 py-1.5 text-left">
+                                  <span className="flex-1 min-w-0">
+                                    <span className="block text-xs font-semibold text-slate-800 truncate">{label}</span>
+                                    {label !== p.email && <span className="block text-[11px] text-slate-500 truncate">{p.email}</span>}
+                                  </span>
+                                  <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md flex-shrink-0 ${isMember ? "text-white" : "text-slate-500 bg-slate-100"}`} style={isMember ? { backgroundColor: COLORS.success } : {}}>{isMember ? "In" : "Out"}</span>
+                                </button>
                               </li>
                             );
                           })}
@@ -863,31 +878,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
 
   // Coaches don't see who logged meals (players' choice), so this card is
   // off: it could only ever read 0.
-  const nutritionComplianceSection = (() => {
-    if (!isAdmin || !mealLogActivityToday.length) return null;
-    const loggedUids = new Set(mealLogActivityToday.map((a) => a.uid));
-    const rosterEmails = playersTotal;
-    const loggedCount = loggedUids.size;
-    const pct = rosterEmails ? Math.round((loggedCount / rosterEmails) * 100) : 0;
-    return (
-      <section className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-        <div className="flex items-center justify-between mb-2">
-          <h3 className="font-bold text-sm text-slate-900">Nutrition Today</h3>
-          <span className="text-[10px] text-slate-500 font-medium">{loggedCount} / {rosterEmails} logged</span>
-        </div>
-        <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-          <div className="h-full transition-all" style={{ width: `${pct}%`, backgroundColor: COLORS.success }} />
-        </div>
-        <p className="text-[10px] text-slate-500 mt-2 leading-relaxed">
-          {loggedCount === 0
-            ? "Nobody on the roster has logged a meal today yet."
-            : loggedCount === rosterEmails
-            ? "Everyone's logged at least one meal today. 🎯"
-            : `${rosterEmails - loggedCount} player${rosterEmails - loggedCount === 1 ? "" : "s"} haven't logged anything yet today.`}
-        </p>
-      </section>
-    );
-  })();
+  const nutritionComplianceSection = null;
 
 
   // Custom push notifications — the coach's way to reach the team directly
@@ -921,7 +912,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
     ["Players", playersTotal, ""],
   ];
   const coachDashboard = (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid grid-cols-3 gap-2">
       {dashStats.map(([label, value, sub]) => {
         const card = (
           <>
@@ -934,7 +925,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
         return label === "Logged" ? (
           <button key={label} onClick={() => setShowNonLoggers(true)} className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 text-center active:bg-slate-50" aria-label="See who didn't log wellness today">
             {card}
-            <div className="text-[10px] font-semibold mt-1" style={{ color: COLORS.primary }}>Who's missing ›</div>
+            <div className="text-[10px] font-semibold mt-1" style={{ color: COLORS.primary }}>Who's missing</div>
           </button>
         ) : (
           <div key={label} className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 text-center">{card}</div>

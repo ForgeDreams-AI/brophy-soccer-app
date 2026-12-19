@@ -94,6 +94,7 @@ export const SUPERSET_LABELS = ["", "A", "B", "C", "D", "E", "F"];
 export const epley1RM = (weight, reps) => {
   const w = Number(weight), r = Number(reps);
   if (!(w > 0) || !(r > 0)) return 0;
+  if (r === 1) return Math.round(w); // a single is the max itself (Epley would add 3%)
   return Math.round(w * (1 + r / 30));
 };
 

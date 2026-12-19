@@ -80,7 +80,7 @@ const HalfPitch = ({ onTap, shots = [], className = "", onShotTap = null, select
 const HowChips = ({ value, onChange, own = false }) => (
   <div className="flex flex-wrap gap-1.5 justify-center mb-3">
     {[...GOAL_HOW, ...(own ? [["own", "Own goal"]] : [])].map(([id, label]) => (
-      <button key={id} onClick={() => onChange(id)} className={`h-9 px-3 rounded-full text-xs font-bold ${value === id ? "text-white" : "bg-slate-100 text-slate-700"}`} style={value === id ? { backgroundColor: RED } : undefined}>{label}</button>
+      <button key={id} onClick={() => onChange(id)} className={`h-11 px-3.5 rounded-full text-[13px] font-bold ${value === id ? "text-white" : "bg-slate-100 text-slate-700"}`} style={value === id ? { backgroundColor: RED } : undefined}>{label}</button>
     ))}
   </div>
 );
@@ -142,7 +142,7 @@ function PlaceSubsSheet({ game, events, pairs, playerById, onConfirm, onClose })
       <div className="space-y-2.5">
         {pairs.map((pr) => (
           <div key={pr.inUid} className="rounded-2xl border border-slate-200 p-2.5">
-            <div className="text-sm font-black text-slate-900 mb-1.5">{nm(pr.inUid)}{pr.outUid !== "__none__" && <span className="font-semibold text-slate-400"> for {nm(pr.outUid)}</span>}</div>
+            <div className="text-sm font-black text-slate-900 mb-1.5">{nm(pr.inUid)}{pr.outUid !== "__none__" && <span className="font-semibold text-slate-500"> for {nm(pr.outUid)}</span>}</div>
             <div className="flex flex-wrap gap-1.5">
               {options.map((sl) => {
                 const on = assign[pr.inUid] === sl.id;
@@ -491,7 +491,7 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
       {lock !== "mine" && game.tracker?.uid && game.tracker.uid !== user.uid && game.status !== "final" && (
         <div className="absolute inset-0 z-[80] bg-slate-900/85 flex items-center justify-center p-6" role="dialog" aria-label="Someone else is tracking">
           <div className="bg-white rounded-3xl p-5 w-full max-w-sm text-center space-y-3">
-            <div className="w-12 h-12 mx-auto rounded-2xl flex items-center justify-center text-white text-[11px] font-black animate-pulse" style={{ backgroundColor: RED }}>LIVE</div>
+            <div className="w-12 h-12 mx-auto rounded-2xl flex items-center justify-center text-white text-[11px] font-black motion-safe:animate-pulse" style={{ backgroundColor: RED }}>LIVE</div>
             <h3 className="font-black text-lg text-slate-900 leading-tight">
               {game.tracker?.from === user.uid ? `${game.tracker?.name || "Someone"} took over tracking` : lock === "free" ? `${game.tracker?.name || "Someone"} was tracking — their phone has gone quiet` : `${game.tracker?.name || "Someone"} is tracking this game`}
             </h3>
@@ -505,15 +505,15 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
       {/* Score + clock */}
       <div className="text-white px-3 pt-2 pb-2.5" style={{ backgroundColor: RED }}>
         <div className="flex items-center justify-between">
-          <button onClick={onClose} aria-label="Close tracker" className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center"><ChevronLeft className="w-5 h-5" /></button>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-white/80">{periodName(half)}{pens ? ` · ${pensText(game)}` : ""}</div>
-          <button onClick={endHalf} className="text-[11px] font-bold uppercase tracking-wider px-3 h-10 rounded-full bg-white/15">{half === 1 ? "Halftime" : half === 2 ? "End game" : "End period"}</button>
+          <button onClick={onClose} aria-label="Close tracker" className="w-11 h-11 rounded-full bg-white/15 flex items-center justify-center"><ChevronLeft className="w-5 h-5" /></button>
+          <div className="text-[12px] font-semibold text-white/80">{periodName(half)}{pens ? ` · ${pensText(game)}` : ""}</div>
+          <button onClick={endHalf} className="text-[13px] font-bold px-4 h-11 rounded-full bg-white/15 active:bg-white/25">{half === 1 ? "Halftime" : half === 2 ? "End game" : "End period"}</button>
         </div>
         <div className="flex items-center justify-center gap-4 mt-0.5">
           <div className="text-center"><div className="text-[11px] font-bold text-white/80">BRO</div><div className="text-4xl font-black leading-none tabular-nums">{sc.us}</div></div>
           <button onClick={toggleClock} className="flex flex-col items-center px-4 py-1.5 rounded-2xl bg-white/15 active:bg-white/25 min-w-[112px]" aria-label={running ? "Pause clock" : "Start clock"}>
             <span className="text-2xl font-black tabular-nums leading-tight">{fmtClock(ms)}</span>
-            <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-white/85">{running ? <><Pause className="w-3 h-3" /> Pause</> : <><Play className="w-3 h-3" /> {ms ? "Resume" : "Kick off"}</>}</span>
+            <span className="flex items-center gap-1 text-[12px] font-semibold text-white/85">{running ? <><Pause className="w-3 h-3" /> Pause</> : <><Play className="w-3 h-3" /> {ms ? "Resume" : "Kick off"}</>}</span>
           </button>
           <div className="text-center"><div className="text-[11px] font-bold text-white/80">{abbr(game.opponent)}</div><div className="text-4xl font-black leading-none tabular-nums">{sc.them}</div></div>
         </div>
@@ -523,10 +523,10 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
 
       {/* Who has the ball — the Opponent tile stays put; players scroll if needed */}
       <div className="px-3 pt-2">
-        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1 pb-1.5">
-          {carrier ? <>⚽ {shortName(carrier.name)} has the ball</> : oppHas ? <>{game.opponent || "Opponent"} has the ball</> : <>Tap who has the ball{ms === 0 ? " — first tap starts the clock" : ""}</>}
+        <div className="text-[13px] font-semibold text-slate-600 px-1 pb-1.5" aria-live="polite">
+          {carrier ? <>{shortName(carrier.name)} has the ball</> : oppHas ? <>{game.opponent || "Opponent"} has the ball</> : <>Tap who has the ball{ms === 0 ? " — first tap starts the clock" : ""}</>}
         </div>
-        <button onClick={tapOpponent} onContextMenu={(e) => { e.preventDefault(); setTheirOpen(true); }} className={`w-full h-12 mb-2 rounded-2xl font-black uppercase tracking-wide text-sm flex items-center justify-center gap-2 active:scale-[.99] transition [touch-action:manipulation] select-none ${oppHas ? "text-white shadow" : "bg-white text-slate-600 border border-slate-200"}`} style={oppHas ? { backgroundColor: "#334155" } : undefined}>
+        <button onClick={tapOpponent} onContextMenu={(e) => { e.preventDefault(); setTheirOpen(true); }} className={`w-full h-12 mb-2 rounded-2xl font-black text-[15px] flex items-center justify-center gap-2 active:scale-[.99] transition [touch-action:manipulation] select-none ${oppHas ? "text-white shadow" : "bg-white text-slate-600 border border-slate-200"}`} style={oppHas ? { backgroundColor: "#334155" } : undefined}>
           {oppHas && <span>⚽</span>}{game.opponent || "Opponent"}{oppHas ? "" : " — tap when they have it"}
         </button>
       </div>
@@ -539,7 +539,7 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
         ) : null}
         <div className={fieldRows && fieldRows.rows.length > 0 ? "hidden" : "grid grid-cols-3 gap-1.5"}>
           {fieldPlayers.map(tile)}
-          {fieldPlayers.length === 0 && <p className="col-span-3 text-sm text-slate-400 text-center py-6">No starters set. Use Sub to put players on.</p>}
+          {fieldPlayers.length === 0 && <p className="col-span-3 text-sm text-slate-500 text-center py-6">No starters set. Use Sub to put players on.</p>}
         </div>
         <p className="text-[10px] text-slate-500 text-center mt-2">Tap each player as the ball moves — passes count on their own. Double-tap a player when something happens.</p>
       </div>
@@ -563,7 +563,7 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
             <button onClick={() => setTheirOpen(true)} className="h-14 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 leading-tight">Their<br />stats</button>
           </div>
         ) : (
-          <p className="h-14 flex items-center justify-center text-sm text-slate-400">Tap the player on the ball (or {game.opponent || "Opponent"})</p>
+          <p className="h-14 flex items-center justify-center text-sm text-slate-500">Tap the player on the ball (or {game.opponent || "Opponent"})</p>
         )}
         <div className="grid grid-cols-3 gap-1.5 pt-1.5 pb-[calc(8px+env(safe-area-inset-bottom))]">
           <button onClick={undo} disabled={!events.length} className="h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center gap-1.5 text-xs font-bold disabled:opacity-40"><Undo2 className="w-4 h-4" />Undo</button>
@@ -581,7 +581,7 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
             ["Ball", ["won", "lost"]],
           ].map(([group, ids]) => (
             <div key={group} className="mb-3">
-              <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1.5">{group}</div>
+              <div className="text-[12px] font-semibold text-slate-500 mb-1.5">{group}</div>
               <div className="grid grid-cols-2 gap-2">
                 {ids.map((id) => {
                   const a = PLAYER_ACTIONS.find((x) => x.id === id);
@@ -605,7 +605,7 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
             ["Ball", [["opp_pass", "Pass"], ["opp_won", "Won the ball"], ["opp_lost", "Lost the ball"]]],
           ].map(([group, items]) => (
             <div key={group} className="mb-3">
-              <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1.5">{group}</div>
+              <div className="text-[12px] font-semibold text-slate-500 mb-1.5">{group}</div>
               <div className="grid grid-cols-2 gap-2">
                 {items.map(([type, label]) => (
                   <button key={type} onClick={() => {
@@ -619,7 +619,7 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
               </div>
             </div>
           ))}
-          <p className="text-[11px] text-slate-400 mb-2">Keeper save means their keeper saved our shot on target. Possession is still just the ball-owner tap.</p>
+          <p className="text-[11px] text-slate-500 mb-2">Keeper save means their keeper saved our shot on target. Possession is still just the ball-owner tap.</p>
           <button onClick={() => { undo(); setTheirOpen(false); }} disabled={!events.length} className="w-full h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center gap-1.5 text-sm font-bold disabled:opacity-40"><Undo2 className="w-4 h-4" />Undo last tap</button>
         </Sheet>
       )}
@@ -710,9 +710,9 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
         return (
           <Sheet title="Several subs at once" onClose={() => setMassSub(null)}>
             <p className="text-[12px] text-slate-500 mb-2">Tap everyone coming <b>off</b>, then everyone coming <b>on</b>. They're paired in the order you tap (1 for 1, 2 for 2…).</p>
-            <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Coming off · {off.length}</div>
+            <div className="text-[12px] font-semibold text-slate-500 mb-1">Coming off · {off.length}</div>
             <ByPosition list={fieldPlayers} players={players}>{(p) => tile(p, "off", off.indexOf(p.id) + 1)}</ByPosition>
-            <div className="text-[11px] font-black uppercase tracking-wider mt-3 mb-1" style={{ color: RED }}>Coming on · {on.length}</div>
+            <div className="text-[12px] font-semibold mt-3 mb-1" style={{ color: RED }}>Coming on · {on.length}</div>
             <ByPosition list={bench} players={players}>{(p) => tile(p, "on", on.indexOf(p.id) + 1)}</ByPosition>
             {on.length > 0 && on.length < off.length && <p className="text-[12px] text-amber-700 font-semibold mt-2">Pick {off.length - on.length} more coming on.</p>}
             {on.length - off.length > room && <p className="text-[12px] text-amber-700 font-semibold mt-2">That would put more than 11 on the field — pick who's coming off.</p>}
@@ -796,7 +796,7 @@ const EDITABLE_PLAYER_STAT = new Set(["goal", "shot_on", "shot_off", "shot_block
 function EventFeed({ events, playerById, canDelete, people = [] }) {
   const [fixing, setFixing] = useState(null);
   const list = [...events].filter((e) => e.type !== "shape").sort((a, b) => (b.ts || 0) - (a.ts || 0));
-  if (!list.length) return <p className="text-sm text-slate-400 text-center py-4">Nothing recorded yet.</p>;
+  if (!list.length) return <p className="text-sm text-slate-500 text-center py-4">Nothing recorded yet.</p>;
   // fixing = the event; field = "uid" (who did it / passed it) or "toUid"
   // (who received a pass).
   const reassign = async (field, uid) => {
@@ -816,6 +816,7 @@ function EventFeed({ events, playerById, canDelete, people = [] }) {
     try { await Promise.all([e, assist].filter(Boolean).map((x) => deleteDoc(doc(db, "gameEvents", x.id)))); } catch (err) { toast("Couldn't delete — " + (err?.message || "")); }
   };
   return (
+    <>
     <ul className="divide-y divide-slate-100">
       {list.map((e) => {
         const who = e.type === "sub"
@@ -824,17 +825,18 @@ function EventFeed({ events, playerById, canDelete, people = [] }) {
             : (playerById[e.uid] ? shortName(playerById[e.uid].name) : "");
         return (
           <li key={e.id} className="flex items-center gap-2 py-2">
-            <span className="w-9 text-[11px] font-bold text-slate-400 tabular-nums">{minuteOf(e.ms || 0)}′</span>
+            <span className="w-9 text-[11px] font-bold text-slate-500 tabular-nums">{minuteOf(e.ms || 0)}′</span>
             <button type="button" disabled={!canFix(e)} onClick={() => setFixing(e)} className="flex-1 min-w-0 text-left text-sm text-slate-800 disabled:cursor-default"><span className="font-semibold">{ACTION_LABEL[e.type] || e.type}</span>{who ? <span className={canFix(e) ? "text-slate-500 underline decoration-dotted" : "text-slate-500"}> · {who}</span> : null}</button>
-            {canDelete && <button onClick={() => del(e)} aria-label="Delete" className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 active:bg-slate-100"><Trash2 className="w-4 h-4" /></button>}
+            {canDelete && <button onClick={() => del(e)} aria-label={`Delete ${ACTION_LABEL[e.type] || e.type}`} className="w-11 h-11 -my-1.5 rounded-full flex items-center justify-center text-slate-500 active:bg-slate-100"><Trash2 className="w-4 h-4" /></button>}
           </li>
         );
       })}
+    </ul>
       {fixing && (
         <Sheet title={fixing.type === "pass" ? "Fix this pass" : `${ACTION_LABEL[fixing.type]} — who was it?`} onClose={() => setFixing(null)}>
           {(fixing.type === "pass" ? [["uid", "Passed by"], ["toUid", "Passed to"]] : [["uid", null]]).map(([field, label]) => (
             <div key={field} className={label ? "mb-3" : ""}>
-              {label && <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">{label}</div>}
+              {label && <div className="text-[12px] font-semibold text-slate-500 mb-1.5">{label}</div>}
               <div className="grid grid-cols-3 gap-2">
                 {people.map((p) => {
                   const cur = p.id === fixing[field];
@@ -849,7 +851,7 @@ function EventFeed({ events, playerById, canDelete, people = [] }) {
           ))}
         </Sheet>
       )}
-    </ul>
+    </>
   );
 }
 
@@ -868,7 +870,7 @@ export function StatsTable({ lines, playerById, season = false, highlightUid = n
     .map(([uid, l]) => ({ uid, p: playerById[uid], l }))
     .filter((r) => r.p)
     .sort((a, b) => (val(b, sort) - val(a, sort)) || String(a.p.name).localeCompare(String(b.p.name)));
-  if (!rows.length) return <p className="text-sm text-slate-400 text-center py-4">No player stats yet.</p>;
+  if (!rows.length) return <p className="text-sm text-slate-500 text-center py-4">No player stats yet.</p>;
   return (
     <div className="overflow-x-auto -mx-1">
       <table className="w-full text-[13px] tabular-nums">
@@ -897,10 +899,6 @@ export function StatsTable({ lines, playerById, season = false, highlightUid = n
   );
 }
 
-// FotMob-style stat row: Brophy value left, label center, opponent right,
-// dual split bar underneath. The leading side gets the strong color
-// (Brophy red on the left, dark slate on the right). them = null means we
-// do not track it for the opponent, so it shows a dash and no right bar.
 // FotMob-style stat row: Brophy left, label in the middle, opponent right.
 // Whoever leads gets their value in a colored pill (Brophy red / slate).
 // them = null: not logged for the opponent, shown as a dash.
@@ -917,7 +915,7 @@ const StatRow = ({ label, us, them, pct = false, lowerBetter = false, seasonAvg 
       <span className="w-[72px] shrink-0">
         <span className={usLead ? `${pill} text-white` : `${pill} text-slate-800`} style={usLead ? { backgroundColor: RED } : undefined}>{fmt(us)}</span>
         {avgDiff != null && (
-          <span className="block pl-1 text-[10px] font-bold tabular-nums" style={{ color: avgDiff === 0 ? "#94a3b8" : avgGood ? "#15803d" : "#b91c1c" }} title={`Season average ${seasonAvg}${pct ? "%" : ""}`}>
+          <span className="block pl-1 text-[10px] font-bold tabular-nums" style={{ color: avgDiff === 0 ? "#64748b" : avgGood ? "#15803d" : "#b91c1c" }} title={`Season average ${seasonAvg}${pct ? "%" : ""}`}>
             {avgDiff > 0 ? "▲" : avgDiff < 0 ? "▼" : "="} avg {seasonAvg}{pct ? "%" : ""}
           </span>
         )}
@@ -935,7 +933,7 @@ const PossessionBar = ({ us, label = "Ball possession" }) => (
   <div className="py-2">
     <div className="text-center text-[13px] font-semibold text-slate-600 mb-1.5">{label}</div>
     <div className="flex h-8 rounded-full overflow-hidden text-[13px] font-black text-white tabular-nums">
-      <div className="flex items-center pl-3" style={{ width: `${Math.max(us, 12)}%`, backgroundColor: RED }}>{us}%</div>
+      <div className="flex items-center pl-3" style={{ width: `${Math.min(88, Math.max(us, 12))}%`, backgroundColor: RED }}>{us}%</div>
       <div className="flex-1 flex items-center justify-end pr-3 bg-slate-800">{100 - us}%</div>
     </div>
   </div>
@@ -969,9 +967,9 @@ export function MomentumCard({ game, events, opponent, half = 0 }) {
     <div className="bg-white rounded-2xl border border-slate-100 shadow-sm px-4 py-3">
       <div className="flex items-baseline justify-between gap-2">
         <h4 className="font-black text-[15px] text-slate-900">Momentum</h4>
-        <span className="text-[11px] font-bold text-slate-400 truncate">Brophy up · {opponent || "Opponent"} down</span>
+        <span className="text-[11px] font-bold text-slate-500 truncate">Brophy up · {opponent || "Opponent"} down</span>
       </div>
-      <p className="text-[11px] text-slate-400 mt-0.5">
+      <p className="text-[11px] text-slate-500 mt-0.5">
         {m.possessionOnly
           ? "Pressure by minute from possession taps. Log shots and chances and this gets sharper."
           : "Pressure by minute. Goals, shots and big chances move it most."}
@@ -1023,10 +1021,10 @@ export function MatchStats({ game, events, opponent, seasonOthers = [] }) {
         <div className="flex rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Half">
           {[[0, "Full"], [1, "1st half"], [2, "2nd half"]].map(([id, label]) => (
             <button key={id} role="tab" aria-selected={half === id} onClick={() => setHalf(id)}
-              className={`px-3.5 h-9 rounded-lg text-xs font-bold ${half === id ? "bg-white shadow text-slate-900" : "text-slate-500"}`}>{label}</button>
+              className={`px-3.5 h-10 rounded-lg text-[13px] font-bold ${half === id ? "bg-white shadow text-slate-900" : "text-slate-500"}`}>{label}</button>
           ))}
         </div>
-        {hasSeason && <span className="text-[10px] font-bold text-slate-400 text-right">▲▼ vs season average</span>}
+        {hasSeason && <span className="text-[10px] font-bold text-slate-500 text-right">▲▼ vs season average</span>}
       </div>
       {sections.map((sec, i) => (
         <div key={sec.title} className="space-y-4">
@@ -1035,10 +1033,10 @@ export function MatchStats({ game, events, opponent, seasonOthers = [] }) {
           <div className="flex items-baseline justify-between gap-2">
             <h4 className="font-black text-[15px] text-slate-900">{sec.title}</h4>
             {sec.title === "Top stats" && (
-              <span className="text-[11px] font-bold text-slate-400 truncate">Brophy · {opponent || "Opponent"}</span>
+              <span className="text-[11px] font-bold text-slate-500 truncate">Brophy · {opponent || "Opponent"}</span>
             )}
           </div>
-          {sec.note && <p className="text-[11px] text-slate-400 mt-0.5">{sec.note}</p>}
+          {sec.note && <p className="text-[11px] text-slate-500 mt-0.5">{sec.note}</p>}
           <div className="divide-y divide-slate-100">
             {sec.rows.map((r) => (r.pct && r.label === "Ball possession" && r.us != null
               ? <PossessionBar key={r.label} us={r.us} />
@@ -1061,7 +1059,7 @@ export function TopPerformersStrip({ game, events, playerById, ratings }) {
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Top performers">
       {cards.map((c) => (
         <div key={c.kind} className="bg-white rounded-2xl border border-slate-100 shadow-sm px-3 py-2.5 text-center">
-          <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">{c.label}</div>
+          <div className="text-[12px] font-semibold text-slate-500">{c.label}</div>
           <div className="text-xl font-black tabular-nums" style={{ color: RED }}>{c.value}</div>
           <div className="text-[12px] font-bold text-slate-800 truncate">{shortName(playerById[c.uid].name)}</div>
         </div>
@@ -1089,7 +1087,7 @@ const DangerGrid = ({ title, dz, base }) => {
           </div>
         )))}
       </div>
-      <div className="flex justify-between text-[9px] font-bold text-slate-400 mt-1 px-0.5"><span>Left</span><span>Center</span><span>Right</span></div>
+      <div className="flex justify-between text-[9px] font-bold text-slate-500 mt-1 px-0.5"><span>Left</span><span>Center</span><span>Right</span></div>
     </div>
   );
 };
@@ -1116,7 +1114,7 @@ export function ScoutingCard({ game, events }) {
   if (!line) return null;
   return (
     <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-      <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Opponent look</div>
+      <div className="text-[12px] font-semibold text-slate-500">Opponent look</div>
       <p className="text-[13px] font-semibold text-slate-800 mt-0.5">{line}</p>
     </div>
   );
@@ -1129,7 +1127,7 @@ export function ScoutingCard({ game, events }) {
 function PrintTimeline({ events, playerById }) {
   const nm = (u) => shortName(playerById[u]?.name) || "?";
   const list = [...events].filter((e) => e.type !== "shape").sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0));
-  if (!list.length) return <p className="text-sm text-slate-400">Nothing recorded.</p>;
+  if (!list.length) return <p className="text-sm text-slate-500">Nothing recorded.</p>;
   return (
     <ol className="text-[11px] leading-snug" style={{ columnCount: 2, columnGap: "1.5rem" }}>
       {list.map((e) => {
@@ -1137,7 +1135,7 @@ function PrintTimeline({ events, playerById }) {
           : e.type === "pass" ? `${nm(e.uid)} → ${nm(e.toUid)}` : e.uid ? nm(e.uid) : "";
         return (
           <li key={e.id} className="break-inside-avoid py-0.5 border-b border-slate-100">
-            <span className="tabular-nums text-slate-400 inline-block w-8">{minuteOf(e.ms || 0)}′</span>
+            <span className="tabular-nums text-slate-500 inline-block w-8">{minuteOf(e.ms || 0)}′</span>
             <b>{ACTION_LABEL[e.type] || e.type}</b>{who ? <span className="text-slate-600"> · {who}</span> : null}
           </li>
         );
@@ -1187,7 +1185,7 @@ function GameReportSheet({ game, events, playerById, highlightUid, isCoach = fal
             <div className="flex items-center gap-3">
               <img src="/brand/logo.png" alt="" className="h-12 w-auto" />
               <div>
-                <div className="text-[11px] font-black tracking-[0.2em] text-slate-400">GAME REPORT</div>
+                <div className="text-[11px] font-black tracking-[0.2em] text-slate-500">GAME REPORT</div>
                 <div className="text-xl font-black">{gameTitle(game)}</div>
                 <div className="text-xs text-slate-500">{game.date} · {game.homeAway === "away" ? "Away" : "Home"}</div>
               </div>
@@ -1263,7 +1261,7 @@ function GameReportSheet({ game, events, playerById, highlightUid, isCoach = fal
                   <div key={sec.title} className="sheet-keep">
                     {sec.title === "Summary" ? <p className="text-sm font-black">{sec.lines[0]}</p> : (
                       <>
-                        <div className="text-[10px] font-black uppercase tracking-wider" style={{ color: sec.title === "Work on" ? RED : sec.title === "Keep doing" ? "#047857" : "#64748b" }}>{sec.title}</div>
+                        <div className="text-[12px] font-semibold" style={{ color: sec.title === "Work on" ? RED : sec.title === "Keep doing" ? "#047857" : "#64748b" }}>{sec.title}</div>
                         <ul className="text-[12px] leading-snug">{sec.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
                       </>
                     )}
@@ -1377,7 +1375,7 @@ function WorkOnDrills({ line, drills, onPick }) {
   return (
     <div className="flex flex-wrap gap-1.5 mt-1.5">
       {list.map((d) => (
-        <button key={d.id} onClick={() => onPick(d, line)} className="h-8 px-3 rounded-full bg-white border border-red-200 text-[11px] font-bold text-slate-800 flex items-center gap-1 active:bg-red-50">
+        <button key={d.id} onClick={() => onPick(d, line)} className="min-h-11 px-3 py-1.5 rounded-full bg-white border border-red-200 text-[12px] font-bold text-slate-800 flex items-center gap-1 active:bg-red-50">
           <Plus className="w-3 h-3" style={{ color: RED }} />{d.title || d.name}
         </button>
       ))}
@@ -1407,7 +1405,7 @@ function AddDrillToPracticeSheet({ drill, line, game, practices, userUid, userNa
   return (
     <Sheet title={drill.title || drill.name} onClose={onClose}>
       <p className="text-[12px] text-slate-500 mb-3">{[drill.cat, drill.dur && `${parseInt(drill.dur, 10) || drill.dur} min`].filter(Boolean).join(" · ")}{drill.desc ? ` — ${String(drill.desc).slice(0, 140)}` : ""}</p>
-      <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Add this drill to</div>
+      <div className="text-[12px] font-semibold text-slate-500 mb-1.5">Add this drill to</div>
       <button onClick={createNew} disabled={busy} className="w-full h-12 rounded-2xl text-white text-sm font-black mb-2 disabled:opacity-50" style={{ backgroundColor: RED }}>A new practice for these work-ons</button>
       <div className="space-y-1.5">
         {recent.map((p) => (
@@ -1441,7 +1439,7 @@ function GameAnalysisCard({ game, events, playerById, userUid, userName = "", se
     <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
       <div className="flex items-center justify-between gap-2 mb-1">
         <h4 className="font-bold text-sm text-slate-900">Game analysis</h4>
-        {saved && <button onClick={run} disabled={busy} className="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600 disabled:opacity-50">{busy ? "…" : "Regenerate"}</button>}
+        {saved && <button onClick={run} disabled={busy} className="h-11 -my-2 text-[12px] font-bold px-3 rounded-full bg-slate-100 text-slate-600 disabled:opacity-50">{busy ? "…" : "Regenerate"}</button>}
       </div>
       {!saved ? (
         <>
@@ -1456,7 +1454,7 @@ function GameAnalysisCard({ game, events, playerById, userUid, userName = "", se
             <p key={sec.title} className="text-[15px] font-black text-slate-900 leading-snug">{sec.lines[0]}</p>
           ) : (sec.title === "Keep doing" || sec.title === "Work on") ? (
             <div key={sec.title} className={`rounded-xl p-3 ${sec.title === "Keep doing" ? "bg-emerald-50" : "bg-red-50"}`}>
-              <div className={`text-[10px] font-black uppercase tracking-wider mb-1 ${sec.title === "Keep doing" ? "text-emerald-700" : ""}`} style={sec.title === "Work on" ? { color: RED } : undefined}>{sec.title === "Keep doing" ? "✓ Keep doing" : "→ Work on"}</div>
+              <div className={`text-[12px] font-semibold mb-1 ${sec.title === "Keep doing" ? "text-emerald-700" : ""}`} style={sec.title === "Work on" ? { color: RED } : undefined}>{sec.title === "Keep doing" ? "✓ Keep doing" : "→ Work on"}</div>
               <ul className="space-y-2">{sec.lines.map((l, i) => (
                 <li key={i} className="text-[13px] text-slate-800 leading-snug">{l}
                   {sec.title === "Work on" && <WorkOnDrills line={l} drills={drills} onPick={(drill, line) => setAddDrill({ drill, line })} />}
@@ -1466,7 +1464,7 @@ function GameAnalysisCard({ game, events, playerById, userUid, userName = "", se
             </div>
           ) : (
             <div key={sec.title}>
-              <div className="text-[10px] font-black uppercase tracking-wider mb-0.5 text-slate-500">{sec.title}</div>
+              <div className="text-[12px] font-semibold mb-0.5 text-slate-500">{sec.title}</div>
               <ul className="space-y-0.5">{sec.lines.map((l, i) => <li key={i} className="text-[13px] text-slate-800 leading-snug">{l}</li>)}</ul>
             </div>
           ))}
@@ -1522,7 +1520,7 @@ function KeyEvents({ game, events, playerById }) {
     rows.push({ key: e.id || `${i}`, side: e.type.startsWith("opp_") ? "them" : "us", min: minuteOf(e.ms || 0), icon, main, sub, big: e.type === "goal" || e.type === "opp_goal" });
   }
   const pens = shootoutScore(game);
-  if (!rows.length && !pens) return <p className="text-sm text-slate-400 text-center py-6">No goals, cards or subs yet.</p>;
+  if (!rows.length && !pens) return <p className="text-sm text-slate-500 text-center py-6">No goals, cards or subs yet.</p>;
   const Side = ({ r, align }) => (
     <div className={`flex-1 min-w-0 flex items-center gap-2 ${align === "right" ? "flex-row-reverse text-right" : ""}`}>
       <span className="text-base shrink-0">{r.icon}</span>
@@ -1534,10 +1532,10 @@ function KeyEvents({ game, events, playerById }) {
   );
   return (
     <div>
-      <div className="flex justify-between text-[11px] font-black uppercase tracking-wider text-slate-400 pb-1"><span>Brophy</span><span className="truncate max-w-[50%]">{game.opponent || "Opponent"}</span></div>
+      <div className="flex justify-between text-[12px] font-semibold text-slate-500 pb-1"><span>Brophy</span><span className="truncate max-w-[50%]">{game.opponent || "Opponent"}</span></div>
       <ul className="divide-y divide-slate-100">
         {rows.map((r) => r.divider ? (
-          <li key={r.key} className="py-2 text-center text-[11px] font-black uppercase tracking-wider text-slate-400 bg-slate-50 rounded-lg my-1">{r.divider}</li>
+          <li key={r.key} className="py-2 text-center text-[12px] font-semibold text-slate-500 bg-slate-50 rounded-lg my-1">{r.divider}</li>
         ) : (
           <li key={r.key} className="py-2.5 flex items-center gap-2">
             {r.side === "us" ? <Side r={r} /> : <div className="flex-1" />}
@@ -1632,7 +1630,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
     if (!confirm(`Post the game report to team chat? Everyone gets a notification${game.reportSentAt ? " (it was already sent once)" : ""}.`)) return;
     setSending(true);
     try {
-      const blob = await renderReportCard(game, events, playerById);
+      const blob = await renderReportCard(game, events, playerById, ratings);
       await onSendReport(blob, reportText(game, events, playerById), `${fileSafe(gameTitle(game))}.jpg`);
       await updateDoc(doc(db, "games", game.id), { reportSentAt: new Date().toISOString() });
       toast("Report sent to the team chat.", "success");
@@ -1675,9 +1673,9 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
     <div className="pb-8">
       {/* ── Header: score and scorers, FotMob style ── */}
       <div className="text-white px-5 pt-3 pb-4" style={{ backgroundColor: RED }}>
-        {onBack && <button onClick={onBack} className="text-xs font-semibold text-white/80 flex items-center gap-1 mb-2"><ChevronLeft className="w-3 h-3" /> Game Stats</button>}
-        <div className="text-center text-[11px] font-bold uppercase tracking-wider text-white/80">
-          {isLive ? "🔴 Live" : "Full time"} · {game.date} · {game.homeAway === "away" ? "Away" : "Home"}
+        {onBack && <button onClick={onBack} className="h-11 -ml-1 pr-3 -mt-1 text-[13px] font-semibold text-white/85 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Game Stats</button>}
+        <div className="text-center text-[12px] font-semibold text-white/80">
+          {isLive ? <><span className="inline-block w-1.5 h-1.5 rounded-full bg-white align-middle mr-1.5 -mt-px" />Live</> : "Full time"} · {game.date} · {game.homeAway === "away" ? "Away" : "Home"}
         </div>
         {isLive && (trackerStatus(game.tracker, "", nowMs()) !== "free" || game.createdByName) && (
           <div className="text-center text-[11px] font-semibold text-white/75 mt-0.5">
@@ -1714,7 +1712,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
       {/* ── Tabs ── */}
       <div className="sticky top-0 z-10 bg-white border-b border-slate-200 flex">
         {PAGE_TABS.map(([k, label]) => (
-          <button key={k} onClick={() => setTab(k)} className={`flex-1 h-11 text-[13px] font-black border-b-[3px] ${tab === k ? "text-slate-900" : "text-slate-400 border-transparent"}`} style={tab === k ? { borderColor: RED } : undefined}>{label}</button>
+          <button key={k} onClick={() => setTab(k)} className={`flex-1 h-11 text-[13px] font-black border-b-[3px] ${tab === k ? "text-slate-900" : "text-slate-500 border-transparent"}`} style={tab === k ? { borderColor: RED } : undefined}>{label}</button>
         ))}
       </div>
 
@@ -1738,7 +1736,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
             <button onClick={() => setTab("players")} className={`${card} w-full text-left flex items-center gap-3`}>
               <RatingChip rating={best.rating} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[11px] font-black uppercase tracking-wider text-slate-400">Player of the match</span>
+                <span className="block text-[12px] font-semibold text-slate-500">Player of the match</span>
                 <span className="block text-[15px] font-black text-slate-900 truncate">{shortName(playerById[best.uid].name)}</span>
                 <span className="block text-[11px] text-slate-500">{best.minutes} min · highest rating</span>
               </span>
@@ -1822,7 +1820,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
                 <Send className="w-4 h-4" /> {sending ? "Sending…" : game.reportSentAt ? "Send report to team again" : "Send report to team chat"}
               </button>
             )}
-            {isCoach && game.reportSentAt && <p className="text-[11px] text-slate-400 text-center">Sent to team chat {new Date(game.reportSentAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>}
+            {isCoach && game.reportSentAt && <p className="text-[11px] text-slate-500 text-center">Sent to team chat {new Date(game.reportSentAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>}
           </div>
         </Sheet>
       )}
@@ -1852,7 +1850,7 @@ function GameSummary({ game, events, playerById, isCoach, canRecord = isCoach, o
           )}
           <p className="text-[12px] text-slate-500 mb-1">Every stat logged, newest first. Wrong player? Tap the name. Wrong stat? Tap the bin.</p>
           <EventFeed events={events} playerById={playerById} canDelete={canRecord} people={people} />
-          {isCoach && <button onClick={del} className="w-full text-xs font-bold text-red-500 py-3 mt-2">Delete this game</button>}
+          {isCoach && <button onClick={del} className="w-full h-11 text-sm font-bold text-red-700 mt-2">Delete this game</button>}
         </Sheet>
       )}
       {formationOpen && <FormationSheet game={game} events={events} players={people} playerById={playerById} onClose={() => setFormationOpen(false)} />}
@@ -1938,7 +1936,7 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
           <span className="text-sm font-bold text-slate-700">Minute</span>
           <input type="number" min="1" max="120" inputMode="numeric" value={form.minute} onChange={(e) => setForm((f) => ({ ...f, minute: e.target.value }))} className="w-20 h-11 border border-slate-200 rounded-xl px-3 text-base" />
         </label>
-        <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Player who moved {cur ? `· was ${cur.label}` : ""}</div>
+        <div className="text-[12px] font-semibold text-slate-500 mb-1">Player who moved {cur ? `· was ${cur.label}` : ""}</div>
         <ByPosition list={on} players={players} gridClass="grid grid-cols-3 gap-1.5">{(p) => (
           <button key={p.id} onClick={() => setForm((f) => ({ ...f, uid: p.id, slotId: "" }))} className={`rounded-xl py-2 px-1 flex flex-col items-center gap-1 border ${form.uid === p.id ? "border-transparent text-white" : "border-slate-200 bg-white text-slate-800"}`} style={form.uid === p.id ? { backgroundColor: RED } : undefined}>
             <Face p={p} size={28} /><span className="text-[11px] font-bold leading-tight text-center">{shortName(p.name)}</span>
@@ -1946,11 +1944,11 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
         )}</ByPosition>
         {form.uid && (
           <>
-            <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mt-3 mb-1">Moved to</div>
+            <div className="text-[12px] font-semibold text-slate-500 mt-3 mb-1">Moved to</div>
             <div className="flex flex-wrap gap-1.5">
               {game.slots.filter((sl) => !cur || sl.id !== cur.id).map((sl) => {
                 const who = occupant(sl.id); const sel = form.slotId === sl.id;
-                return <button key={sl.id} onClick={() => setForm((f) => ({ ...f, slotId: sl.id }))} className={`h-9 px-3 rounded-full text-xs font-bold border ${sel ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={sel ? { backgroundColor: RED } : undefined}>{sl.label}{who ? ` · ${shortName(playerById[who]?.name)}` : ""}</button>;
+                return <button key={sl.id} onClick={() => setForm((f) => ({ ...f, slotId: sl.id }))} className={`h-11 px-3.5 rounded-full text-[13px] font-bold border ${sel ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={sel ? { backgroundColor: RED } : undefined}>{sl.label}{who ? ` · ${shortName(playerById[who]?.name)}` : ""}</button>;
               })}
             </div>
             {form.slotId && <p className="text-[11px] text-slate-500 mt-1">{nm(form.uid)} moves to {game.slots.find((x) => x.id === form.slotId)?.label}{occupant(form.slotId) ? `; ${nm(occupant(form.slotId))} swaps to ${cur?.label || "their old spot"}` : ""}.</p>}
@@ -1976,11 +1974,11 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
         <label className="flex items-center gap-2 mb-3">
           <span className="text-sm font-bold text-slate-700">Minute</span>
           <input type="number" min="1" max="120" inputMode="numeric" value={form.minute} onChange={(e) => setForm((f) => ({ ...f, minute: e.target.value, outUid: "", inUid: f.inUid }))} className="w-20 h-11 border border-slate-200 rounded-xl px-3 text-base" />
-          <span className="text-[11px] text-slate-400">({Number(form.minute) > HALF_MIN ? "2nd" : "1st"} half)</span>
+          <span className="text-[11px] text-slate-500">({Number(form.minute) > HALF_MIN ? "2nd" : "1st"} half)</span>
         </label>
-        <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Coming off {form.outUid ? `· ${nm(form.outUid)}` : "· tap one (or none)"}</div>
+        <div className="text-[12px] font-semibold text-slate-500 mb-1">Coming off {form.outUid ? `· ${nm(form.outUid)}` : "· tap one (or none)"}</div>
         <ByPosition list={offList} players={players} gridClass="grid grid-cols-3 gap-1.5">{(p) => pickTile(p, "outUid")}</ByPosition>
-        <div className="text-[11px] font-black uppercase tracking-wider mt-3 mb-1" style={{ color: RED }}>Coming on {form.inUid ? `· ${nm(form.inUid)}` : ""}</div>
+        <div className="text-[12px] font-semibold mt-3 mb-1" style={{ color: RED }}>Coming on {form.inUid ? `· ${nm(form.inUid)}` : ""}</div>
         <ByPosition list={benchList} players={players} gridClass="grid grid-cols-3 gap-1.5">{(p) => pickTile(p, "inUid")}</ByPosition>
         {hasSpots && (() => {
           // Spots as they were just before this sub (ignoring the sub being edited).
@@ -1988,13 +1986,13 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
           const offSpot = form.outUid ? before.slotAt(form.outUid, msFor(form.minute) - 1) : null;
           return (
             <div className="mt-3">
-              <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">Plays in</div>
+              <div className="text-[12px] font-semibold text-slate-500 mb-1">Plays in</div>
               <div className="flex flex-wrap gap-1.5">
-                <button onClick={() => setForm((f) => ({ ...f, slotId: "" }))} className={`h-9 px-3 rounded-full text-xs font-bold border ${!form.slotId ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={!form.slotId ? { backgroundColor: RED } : undefined}>{offSpot ? `Same spot (${offSpot.label})` : "Same spot"}</button>
+                <button onClick={() => setForm((f) => ({ ...f, slotId: "" }))} className={`h-11 px-3.5 rounded-full text-[13px] font-bold border ${!form.slotId ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={!form.slotId ? { backgroundColor: RED } : undefined}>{offSpot ? `Same spot (${offSpot.label})` : "Same spot"}</button>
                 {game.slots.filter((sl) => !offSpot || sl.id !== offSpot.id).map((sl) => {
                   const who = Object.entries(before.bySlot).find(([k]) => k === sl.id)?.[1]?.slice(-1)[0]?.uid;
                   const on = form.slotId === sl.id;
-                  return <button key={sl.id} onClick={() => setForm((f) => ({ ...f, slotId: sl.id }))} className={`h-9 px-3 rounded-full text-xs font-bold border ${on ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={on ? { backgroundColor: RED } : undefined}>{sl.label}{who ? ` · ${shortName(playerById[who]?.name)}` : ""}</button>;
+                  return <button key={sl.id} onClick={() => setForm((f) => ({ ...f, slotId: sl.id }))} className={`h-11 px-3.5 rounded-full text-[13px] font-bold border ${on ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={on ? { backgroundColor: RED } : undefined}>{sl.label}{who ? ` · ${shortName(playerById[who]?.name)}` : ""}</button>;
                 })}
               </div>
               {form.slotId && <p className="text-[11px] text-slate-500 mt-1">{nm(form.inUid) || "The sub"} plays {game.slots.find((x) => x.id === form.slotId)?.label}; {(() => { const w = before.bySlot[form.slotId]?.slice(-1)[0]?.uid; return w ? `${nm(w)} moves to ${offSpot?.label || "the open spot"}.` : "that spot was open."; })()}</p>}
@@ -2008,7 +2006,7 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
   return (
     <Sheet title={`Subs & position changes (${subs.length})`} onClose={onClose}>
       <p className="text-[12px] text-slate-500 mb-2">Fix a sub's minute, players or spot, record a player switching positions mid-game, delete one, or add one you missed. Minutes, plus/minus, the formation and pass direction update automatically. (Starting spots: the Formation button.)</p>
-      {subs.length === 0 && <p className="text-sm text-slate-400 text-center py-4">No subs recorded.</p>}
+      {subs.length === 0 && <p className="text-sm text-slate-500 text-center py-4">No subs recorded.</p>}
       <ul className="divide-y divide-slate-100 mb-3">
         {subs.map((e) => (
           <li key={e.id} className="flex items-center gap-2 py-2">
@@ -2018,8 +2016,8 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
             ) : (
               <span className="flex-1 min-w-0 text-sm text-slate-800"><b>{nm(e.inUid)}</b> on{e.outUid && e.outUid !== "__none__" ? <> for <b>{nm(e.outUid)}</b></> : ""}{e.slotId && hasSpots ? <span className="text-slate-500"> · plays {game.slots.find((x) => x.id === e.slotId)?.label}</span> : null}</span>
             )}
-            <button onClick={() => setForm(e.type === "move" ? { kind: "move", id: e.id, minute: String(minuteOf(e.ms || 0)), uid: e.uid, slotId: e.slotId } : { id: e.id, minute: String(minuteOf(e.ms || 0)), outUid: e.outUid === "__none__" ? "" : e.outUid || "", inUid: e.inUid || "", slotId: e.slotId || "" })} className="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700">Edit</button>
-            <button onClick={() => remove(e)} aria-label="Delete sub" className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400"><Trash2 className="w-4 h-4" /></button>
+            <button onClick={() => setForm(e.type === "move" ? { kind: "move", id: e.id, minute: String(minuteOf(e.ms || 0)), uid: e.uid, slotId: e.slotId } : { id: e.id, minute: String(minuteOf(e.ms || 0)), outUid: e.outUid === "__none__" ? "" : e.outUid || "", inUid: e.inUid || "", slotId: e.slotId || "" })} className="h-11 text-[12px] font-bold px-4 rounded-full bg-slate-100 text-slate-700">Edit</button>
+            <button onClick={() => remove(e)} aria-label="Delete" className="w-11 h-11 rounded-full flex items-center justify-center text-slate-500"><Trash2 className="w-4 h-4" /></button>
           </li>
         ))}
       </ul>
@@ -2027,7 +2025,7 @@ function SubsEditorSheet({ game, events, players, playerById, onClose }) {
         <button onClick={() => setForm({ minute: String(subs.length ? minuteOf(subs[subs.length - 1].ms || 0) : HALF_MIN), outUid: "", inUid: "" })} className="h-12 rounded-2xl text-white text-sm font-black" style={{ backgroundColor: RED }}>+ Add a sub</button>
         {hasSpots && <button onClick={() => setForm({ kind: "move", minute: String(HALF_MIN), uid: "", slotId: "" })} className="h-12 rounded-2xl bg-slate-800 text-white text-sm font-black">+ Position change</button>}
       </div>
-      {!hasSpots && <p className="text-[11px] text-slate-400 mt-2">Set the formation first to record position changes.</p>}
+      {!hasSpots && <p className="text-[11px] text-slate-500 mt-2">Set the formation first to record position changes.</p>}
     </Sheet>
   );
 }
@@ -2111,28 +2109,28 @@ function NewGameSheet({ players, lineups, onCreate, onClose }) {
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="flex-1 h-12 border border-slate-200 rounded-xl px-3 text-base bg-white" />
           <div className="flex rounded-xl bg-slate-100 p-1">
             {["home", "away"].map((h) => (
-              <button key={h} onClick={() => setHomeAway(h)} className={`px-3 rounded-lg text-sm font-bold capitalize ${homeAway === h ? "bg-white shadow text-slate-900" : "text-slate-500"}`}>{h}</button>
+              <button key={h} onClick={() => setHomeAway(h)} className={`h-10 px-3 rounded-lg text-sm font-bold capitalize ${homeAway === h ? "bg-white shadow text-slate-900" : "text-slate-500"}`}>{h}</button>
             ))}
           </div>
         </div>
         <div>
-          <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Formation</div>
+          <div className="px-1 text-[12px] font-semibold text-slate-500 mb-1">Formation</div>
           <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
             {Object.keys(FORMATIONS).map((f) => (
-              <button key={f} onClick={() => { setFormation(f); setLineupSlots(null); }} className={`flex-shrink-0 h-9 px-3 rounded-full text-xs font-bold border ${formation === f ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={formation === f ? { backgroundColor: RED } : undefined}>{f}</button>
+              <button key={f} onClick={() => { setFormation(f); setLineupSlots(null); }} className={`flex-shrink-0 h-11 px-3.5 rounded-full text-[13px] font-bold border ${formation === f ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={formation === f ? { backgroundColor: RED } : undefined}>{f}</button>
             ))}
           </div>
           <p className="px-1 text-[10px] text-slate-500">{lineupSlots ? "Positions from the line-up." : "Players are placed by roster position — fix spots later in More → Formation & positions."}</p>
         </div>
         <div>
           <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Starters ({starters.length}/11)</span>
-            {starters.length > 0 && <button onClick={() => setStarters([])} className="text-[11px] font-semibold text-slate-400">Clear</button>}
+            <span className="text-[12px] font-semibold text-slate-500">Starters ({starters.length}/11)</span>
+            {starters.length > 0 && <button onClick={() => setStarters([])} className="h-11 -my-3 px-2 -mr-2 text-[12px] font-semibold text-slate-500">Clear</button>}
           </div>
           {lineups.length > 0 && (
             <div className="flex gap-2 overflow-x-auto py-2 -mx-1 px-1">
               {lineups.map((l) => (
-                <button key={l.id} onClick={() => fromLineup(l)} className="flex-shrink-0 h-9 px-3 rounded-full border border-slate-200 text-xs font-bold text-slate-700 bg-white">Use “{l.name || l.formation || "Line-up"}”</button>
+                <button key={l.id} onClick={() => fromLineup(l)} className="flex-shrink-0 h-11 px-3.5 rounded-full border border-slate-200 text-[13px] font-bold text-slate-700 bg-white">Use “{l.name || l.formation || "Line-up"}”</button>
               ))}
             </div>
           )}
@@ -2167,7 +2165,7 @@ const sameRoster = (a, b) => {
 const Big = ({ label, value, sub }) => (
   <div className="bg-white rounded-2xl border border-slate-100 shadow-sm py-3 text-center">
     <div className="text-2xl font-black tabular-nums text-slate-900">{value}</div>
-    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</div>
+    <div className="text-[12px] font-semibold text-slate-500">{label}</div>
     {sub ? <div className="text-[10px] text-slate-500">{sub}</div> : null}
   </div>
 );
@@ -2228,20 +2226,20 @@ function PlayerProfile({ uid, games, eventsByGame, playerById, onOpenGame, isMe 
         <Meter label="Pass completion" value={r.passCompletion} hint="Passes completed vs. balls lost" />
         {t.save > 0 && <Meter label="Save %" value={r.savePct} hint="Saves vs. goals conceded (games in goal)" />}
         <div className="grid grid-cols-3 gap-2 mt-3 text-center">
-          <div><div className="text-lg font-black tabular-nums">{r.involvementPer80 ?? "–"}</div><div className="text-[10px] font-bold text-slate-500 uppercase">G+A per 80</div></div>
-          <div><div className="text-lg font-black tabular-nums">{r.shotsPer80 ?? "–"}</div><div className="text-[10px] font-bold text-slate-500 uppercase">Shots per 80</div></div>
-          <div><div className="text-lg font-black tabular-nums">{r.minutesPerGame ?? "–"}</div><div className="text-[10px] font-bold text-slate-500 uppercase">Min per game</div></div>
+          <div><div className="text-lg font-black tabular-nums">{r.involvementPer80 ?? "–"}</div><div className="text-[11px] font-semibold text-slate-500">G+A per 80</div></div>
+          <div><div className="text-lg font-black tabular-nums">{r.shotsPer80 ?? "–"}</div><div className="text-[11px] font-semibold text-slate-500">Shots per 80</div></div>
+          <div><div className="text-lg font-black tabular-nums">{r.minutesPerGame ?? "–"}</div><div className="text-[11px] font-semibold text-slate-500">Min per game</div></div>
         </div>
       </div>
       {(pr.passTo.length > 0 || pr.passFrom.length > 0) && (
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 grid grid-cols-2 gap-3">
           <div>
-            <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">{isMe ? "You pass most to" : "Passes most to"}</h4>
-            {pr.passTo.length ? pr.passTo.map((x) => <div key={x.uid} className="text-sm"><b>{nm(x.uid)}</b> <span className="text-slate-400">· {x.n}</span></div>) : <div className="text-sm text-slate-400">–</div>}
+            <h4 className="text-[12px] font-semibold text-slate-500 mb-1">{isMe ? "You pass most to" : "Passes most to"}</h4>
+            {pr.passTo.length ? pr.passTo.map((x) => <div key={x.uid} className="text-sm"><b>{nm(x.uid)}</b> <span className="text-slate-500">· {x.n}</span></div>) : <div className="text-sm text-slate-500">–</div>}
           </div>
           <div>
-            <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">{isMe ? "Gets you the ball" : "Gets the ball from"}</h4>
-            {pr.passFrom.length ? pr.passFrom.map((x) => <div key={x.uid} className="text-sm"><b>{nm(x.uid)}</b> <span className="text-slate-400">· {x.n}</span></div>) : <div className="text-sm text-slate-400">–</div>}
+            <h4 className="text-[12px] font-semibold text-slate-500 mb-1">{isMe ? "Gets you the ball" : "Gets the ball from"}</h4>
+            {pr.passFrom.length ? pr.passFrom.map((x) => <div key={x.uid} className="text-sm"><b>{nm(x.uid)}</b> <span className="text-slate-500">· {x.n}</span></div>) : <div className="text-sm text-slate-500">–</div>}
           </div>
         </div>
       )}
@@ -2263,7 +2261,7 @@ function PlayerProfile({ uid, games, eventsByGame, playerById, onOpenGame, isMe 
                 <button onClick={onOpenGame ? () => onOpenGame(g.id) : undefined} className="w-full flex items-center gap-2 py-2 text-left">
                   <span className={`w-9 h-9 rounded-lg flex items-center justify-center text-[11px] font-black ${res === "W" ? "bg-emerald-100 text-emerald-700" : res === "L" ? "bg-red-100 text-red-700" : res === "LIVE" ? "text-white" : "bg-slate-100 text-slate-600"}`} style={res === "LIVE" ? { backgroundColor: RED } : undefined}>{res}</span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-bold text-slate-900 truncate">{g.homeAway === "away" ? "@ " : "vs "}{g.opponent} <span className="text-slate-400 font-semibold">{sc.us}–{sc.them}</span></span>
+                    <span className="block text-sm font-bold text-slate-900 truncate">{g.homeAway === "away" ? "@ " : "vs "}{g.opponent} <span className="text-slate-500 font-semibold">{sc.us}–{sc.them}</span></span>
                     <span className="block text-[11px] text-slate-500">{g.date} · {started ? "Started" : "Sub"} · {l.minutes} min · {pm.diff > 0 ? `+${pm.diff}` : pm.diff}</span>
                   </span>
                   <span className="text-[12px] font-bold tabular-nums text-slate-700 text-right whitespace-nowrap">{[l.goal && `${l.goal}G`, l.assist && `${l.assist}A`, l.shots && `${l.shots}Sh`, l.pass && `${l.pass}P`, l.save && `${l.save}Sv`].filter(Boolean).join(" ") || "–"}</span>
@@ -2406,7 +2404,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
   if (profileUid && !openGame) {
     return (
       <div>
-        {!startProfileUid && <div className="px-5 pt-3"><button onClick={() => setProfileUid(null)} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Season</button></div>}
+        {!startProfileUid && <div className="px-5 pt-3"><button onClick={() => setProfileUid(null)} className="h-11 -ml-1 pr-3 text-[13px] font-semibold text-slate-600 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Season</button></div>}
         <PlayerProfile uid={profileUid} games={games} eventsByGame={eventsByGame} playerById={playerById} onOpenGame={setOpenId} isMe={profileUid === user?.uid} isKeeper={(players.gkIds || []).includes(profileUid)} />
       </div>
     );
@@ -2426,7 +2424,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
           <h3 className="text-base font-bold text-slate-900">Game Stats</h3>
           <p className="text-xs text-slate-500 mt-0.5">Record {rec.w}–{rec.d}–{rec.l} (W–D–L)</p>
           {isCoach && setStatKeepers && (
-            <button onClick={() => setKeepersOpen(true)} className="mt-1.5 text-[11px] font-bold px-2.5 h-7 rounded-full border border-slate-200 bg-white text-slate-700 inline-flex items-center gap-1">
+            <button onClick={() => setKeepersOpen(true)} className="mt-1.5 text-[12px] font-bold px-3 h-10 rounded-full border border-slate-200 bg-white text-slate-700 inline-flex items-center gap-1">
               <Users className="w-3.5 h-3.5" /> Stat keepers{keeperUids.length ? ` (${keeperUids.length})` : ""}
             </button>
           )}
@@ -2434,7 +2432,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
         </div>
         <div className="flex rounded-xl bg-slate-100 p-1">
           {[["games", "Games"], ["season", "Season"]].map(([id, label]) => (
-            <button key={id} onClick={() => setTab(id)} className={`px-3 h-8 rounded-lg text-xs font-bold ${tab === id ? "bg-white shadow text-slate-900" : "text-slate-500"}`}>{label}</button>
+            <button key={id} onClick={() => setTab(id)} className={`px-3.5 h-10 rounded-lg text-[13px] font-bold ${tab === id ? "bg-white shadow text-slate-900" : "text-slate-500"}`}>{label}</button>
           ))}
         </div>
       </div>
@@ -2449,12 +2447,12 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
           )}
           {isCoach && !isLoading(games) && <SeasonCastCard teamId={activeTeamId} games={games} eventsByGame={eventsByGame} playerById={playerById} ready={!isLoading(allEventsRaw) && !isLoading(gamesRaw)} />}
           {isLoading(games) ? (
-            <p className="text-sm text-slate-400 text-center py-6">Loading…</p>
+            <p className="text-sm text-slate-500 text-center py-6">Loading…</p>
           ) : games.length === 0 ? (
             <div className="rounded-2xl p-6 border border-dashed border-slate-200 bg-white text-center">
               <BarChart3 className="w-8 h-8 mx-auto text-slate-300" />
               <p className="text-sm font-semibold text-slate-600 mt-2">No games yet</p>
-              <p className="text-xs text-slate-400">Start one at kickoff: tap a player, then what they did.</p>
+              <p className="text-xs text-slate-500">Start one at kickoff: tap a player, then what they did.</p>
             </div>
           ) : (
             <ul className="space-y-2">
@@ -2464,7 +2462,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
                 return (
                   <li key={g.id}>
                     <button onClick={() => (g.status === "live" && !isAbandoned(g, teamDateKey(), nowMs()) && canRecord && trackerStatus(g.tracker, user.uid, nowMs()) !== "other" ? (setOpenId(g.id), setTracking(g.id)) : setOpenId(g.id))} className="w-full bg-white rounded-2xl border border-slate-100 shadow-sm px-4 py-3 flex items-center gap-3 text-left">
-                      <span className={`w-11 h-11 rounded-xl flex items-center justify-center text-sm font-black ${result === "LIVE" ? "text-white animate-pulse" : result === "W" ? "bg-emerald-100 text-emerald-700" : result === "L" ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600"}`} style={result === "LIVE" ? { backgroundColor: RED, fontSize: 10 } : undefined}>{result}</span>
+                      <span className={`w-11 h-11 rounded-xl flex items-center justify-center text-sm font-black ${result === "LIVE" ? "text-white" : result === "W" ? "bg-emerald-100 text-emerald-700" : result === "L" ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600"}`} style={result === "LIVE" ? { backgroundColor: RED, fontSize: 10 } : undefined}>{result}</span>
                       <span className="flex-1 min-w-0">
                         <span className="block font-bold text-slate-900 truncate">{g.homeAway === "away" ? "@ " : "vs "}{g.opponent}</span>
                         <span className="block text-xs text-slate-500">{g.date}{pensText(g) ? ` · ${pensText(g)}` : ""}{isAbandoned(g, teamDateKey(), nowMs()) && <b className="text-amber-600"> · never ended, tap to end</b>}</span>
@@ -2482,7 +2480,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
         <>
           <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
             {[["players", "Players"], ["team", "Team"], ["attack", "Attack"], ["passing", "Passing"], ["lineups", "Line-ups"]].map(([id, label]) => (
-              <button key={id} onClick={() => setSeasonView(id)} className={`flex-shrink-0 h-9 px-3.5 rounded-full text-xs font-bold ${seasonView === id ? "text-white" : "bg-white border border-slate-200 text-slate-600"}`} style={seasonView === id ? { backgroundColor: RED } : undefined}>{label}</button>
+              <button key={id} onClick={() => setSeasonView(id)} className={`flex-shrink-0 h-11 px-4 rounded-full text-[13px] font-bold ${seasonView === id ? "text-white" : "bg-white border border-slate-200 text-slate-600"}`} style={seasonView === id ? { backgroundColor: RED } : undefined}>{label}</button>
             ))}
           </div>
           {seasonView === "players" ? (
@@ -2491,7 +2489,7 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
             className="w-full h-12 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5"><SheetIcon className="w-4 h-4" /> Export season (CSV)</button>
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
             <h4 className="font-bold text-sm text-slate-900 mb-1 flex items-center gap-1.5"><Users className="w-4 h-4" /> Season — players</h4>
-            <p className="text-[11px] text-slate-400 mb-1">Tap a column to sort · tap a name for their profile.</p>
+            <p className="text-[11px] text-slate-500 mb-1">Tap a column to sort · tap a name for their profile.</p>
             <StatsTable lines={season} playerById={playerById} season highlightUid={isCoach ? null : user.uid} onPick={setProfileUid} />
           </div>
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
@@ -2550,7 +2548,7 @@ export function LatestGameCard({ user, activeTeamId, allUsers = [], positionsByU
     <div className="fixed inset-0 z-[60] bg-slate-50 overflow-y-auto" role="dialog" aria-label="My stats" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 h-14 flex items-center justify-between">
         <span className="font-bold text-slate-900">My stats</span>
-        <button onClick={() => setStatsOpen(false)} aria-label="Close" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+        <button onClick={() => setStatsOpen(false)} aria-label="Close" className="w-11 h-11 -mr-1 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
       </div>
       <div className="max-w-md mx-auto">
         <GameStatsPage user={user} activeTeamId={activeTeamId} allUsers={allUsers} positionsByUid={positionsByUid} statKeepers={statKeepers} startProfileUid={user.uid} />
@@ -2570,7 +2568,7 @@ export function LatestGameCard({ user, activeTeamId, allUsers = [], positionsByU
     <div className="fixed inset-0 z-[60] bg-slate-50 overflow-y-auto" role="dialog" aria-label="Game Stats" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 h-14 flex items-center justify-between">
         <span className="font-bold text-slate-900">Game Stats</span>
-        <button onClick={() => setRecordOpen(false)} aria-label="Close" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+        <button onClick={() => setRecordOpen(false)} aria-label="Close" className="w-11 h-11 -mr-1 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
       </div>
       <div className="max-w-md mx-auto">
         <GameStatsPage user={user} activeTeamId={activeTeamId} allUsers={allUsers} lineups={lineups} positionsByUid={positionsByUid} canRecord statKeepers={statKeepers} />
@@ -2603,7 +2601,7 @@ export function LatestGameCard({ user, activeTeamId, allUsers = [], positionsByU
         <div className="fixed inset-0 z-[60] bg-slate-50 overflow-y-auto" role="dialog" aria-label="Game report" style={{ paddingTop: "env(safe-area-inset-top)" }}>
           <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 h-14 flex items-center justify-between">
             <span className="font-bold text-slate-900">Game report</span>
-            <button onClick={() => setOpen(false)} aria-label="Close" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+            <button onClick={() => setOpen(false)} aria-label="Close" className="w-11 h-11 -mr-1 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
           </div>
           <div className="max-w-md mx-auto">
             <GameStatsPage user={user} activeTeamId={activeTeamId} allUsers={allUsers} positionsByUid={positionsByUid} startGameId={game.id} />

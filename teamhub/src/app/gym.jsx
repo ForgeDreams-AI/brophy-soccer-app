@@ -92,10 +92,10 @@ export const CustomExerciseForm = ({ item, uid, equipmentOptions = [], muscleOpt
       <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
           <h3 className="text-base font-bold text-slate-900">{editing ? "Edit exercise" : "New exercise"}</h3>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <div className="p-5 space-y-2">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Exercise name" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Exercise name" aria-label="Exercise name" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
           <div className="grid grid-cols-2 gap-2">
             <input list="ex-equip" value={equipment} onChange={(e) => setEquipment(e.target.value)} placeholder="Equipment" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" />
             <input list="ex-muscle" value={primary} onChange={(e) => setPrimary(e.target.value)} placeholder="Muscles (comma-sep)" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" />
@@ -115,7 +115,7 @@ export const CustomExerciseForm = ({ item, uid, equipmentOptions = [], muscleOpt
               {photos.map((src, i) => (
                 <div key={i} className="relative flex-shrink-0">
                   <img src={src} alt="" className="w-16 h-16 rounded-lg object-cover" />
-                  <button onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))} className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow"><X className="w-3 h-3 text-slate-500" /></button>
+                  <button onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`} className="absolute -top-1.5 -right-1.5 w-7 h-7 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow"><X className="w-3 h-3 text-slate-500" /></button>
                 </div>
               ))}
             </div>
@@ -223,7 +223,7 @@ export const ExerciseLibrary = ({ items, loading, err, onPick, picker, myWorkout
           )}
         </div>
       )}
-      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, nickname, or muscle…" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, nickname, or muscle…" aria-label="Search exercises" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
     </div>
   );
 
@@ -316,7 +316,7 @@ export const ExercisePicker = ({ items, loading, err, onPick, onClose }) => (
     <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
       <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
         <h3 className="text-base font-bold text-slate-900">Add an exercise</h3>
-        <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+        <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
       </div>
       <div className="py-3">
         <ExerciseLibrary items={items} loading={loading} err={err} onPick={onPick} picker />
@@ -411,7 +411,7 @@ export const WorkoutsView = ({ workouts, canEdit, add, update, del, readOnlyLabe
           <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2">
             <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder="Workout name (e.g. Pull Day)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
             <div className="flex flex-wrap gap-1.5">
-              {WORKOUT_STARTERS.map((s) => <button key={s} onClick={() => create(s)} className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">{s}</button>)}
+              {WORKOUT_STARTERS.map((s) => <button key={s} onClick={() => create(s)} className="min-h-[36px] text-xs font-semibold px-3 rounded-full bg-slate-100 text-slate-600">{s}</button>)}
             </div>
             <div className="flex gap-2">
               <button onClick={() => { setCreating(false); setNewName(""); }} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Cancel</button>
@@ -604,27 +604,27 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
                   {ex.name}
                   {ex.group && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full text-white" style={{ backgroundColor: COLORS.accent }}>SS {ex.group}</span>}
                 </div>
-                <div className="flex items-center gap-1">
-                  <button onClick={() => moveEx(i, -1)} disabled={i === 0} className="text-slate-300 hover:text-slate-600 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
-                  <button onClick={() => moveEx(i, +1)} disabled={i === exercises.length - 1} className="text-slate-300 hover:text-slate-600 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
-                  <button onClick={() => removeEx(i)} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                <div className="flex items-center -my-2 -mr-2 flex-shrink-0">
+                  <button onClick={() => moveEx(i, -1)} disabled={i === 0} aria-label={`Move ${ex.name || "exercise"} up`} className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
+                  <button onClick={() => moveEx(i, +1)} disabled={i === exercises.length - 1} aria-label={`Move ${ex.name || "exercise"} down`} className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
+                  <button onClick={() => removeEx(i)} aria-label={`Remove ${ex.name || "exercise"}`} className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                 </div>
               </div>
               <div className="space-y-2">
                 <div className="grid grid-cols-3 gap-2">
-                  <input value={ex.sets} onChange={(e) => setEx(i, "sets", e.target.value)} placeholder="Sets" className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center" />
-                  <input value={ex.reps} onChange={(e) => setEx(i, "reps", e.target.value)} placeholder="Reps" className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center" />
+                  <input value={ex.sets ?? ""} onChange={(e) => setEx(i, "sets", e.target.value)} placeholder="Sets" aria-label={`${ex.name} sets`} inputMode="numeric" className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center" />
+                  <input value={ex.reps ?? ""} onChange={(e) => setEx(i, "reps", e.target.value)} placeholder="Reps" aria-label={`${ex.name} reps`} className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center" />
                   <div className="flex items-stretch gap-1">
                     <button
                       type="button"
                       onClick={() => setEx(i, "loadMode", ex.loadMode === "percent" ? "weight" : "percent")}
-                      title="Toggle load: absolute weight or % of the athlete's max"
+                      aria-label={ex.loadMode === "percent" ? "Load is % of max. Switch to pounds" : "Load is in pounds. Switch to % of max"}
                       className="px-2 rounded-lg text-[10px] font-bold border border-slate-200 text-slate-600 bg-slate-50 flex-shrink-0"
                     >{ex.loadMode === "percent" ? "%" : "lb"}</button>
                     {ex.loadMode === "percent" ? (
-                      <input value={ex.pct || ""} onChange={(e) => setEx(i, "pct", e.target.value)} placeholder="% max" className="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center" />
+                      <input value={ex.pct || ""} onChange={(e) => setEx(i, "pct", e.target.value)} placeholder="% max" aria-label={`${ex.name} percent of max`} inputMode="decimal" className="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center" />
                     ) : (
-                      <input value={ex.weight || ""} onChange={(e) => setEx(i, "weight", e.target.value)} placeholder="Weight" className="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center" />
+                      <input value={ex.weight || ""} onChange={(e) => setEx(i, "weight", e.target.value)} placeholder="Weight" aria-label={`${ex.name} weight`} className="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center" />
                     )}
                   </div>
                 </div>
@@ -635,7 +635,7 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
                     <button type="button" onClick={() => cycleGroup(i)} title="Superset — adjacent exercises sharing a label run back-to-back" className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center font-semibold text-slate-600 bg-slate-50">{ex.group ? `Superset ${ex.group}` : "Superset"}</button>
                   </div>
                 )}
-                <input value={ex.notes || ""} onChange={(e) => setEx(i, "notes", e.target.value)} placeholder="Notes (optional)" className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs" />
+                <input value={ex.notes || ""} onChange={(e) => setEx(i, "notes", e.target.value)} placeholder="Notes (optional)" aria-label={`${ex.name} notes`} className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs" />
               </div>
             </li>
           ))}
@@ -707,7 +707,7 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
           <div className="bg-white rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
               <h3 className="text-base font-bold text-slate-900">Start from a template</h3>
-              <button onClick={() => setTplOpen(false)} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+              <button onClick={() => setTplOpen(false)} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
             </div>
             <div className="p-4 space-y-2">
               <p className="text-[11px] text-slate-500 px-1 pb-1">Adds ready-made exercises with %-of-max, RPE and supersets already prescribed. Loads individualize once each athlete has a max on file.</p>
@@ -758,7 +758,7 @@ export const GymPage = ({ user, myWorkouts, addMyWorkout, updateMyWorkout, delet
       <div className="px-5">
         <div className="bg-white rounded-full p-1 flex border border-slate-100 shadow-sm">
           {subtabs.map(([k, lbl]) => (
-            <button key={k} onClick={() => setView(k)} className={`flex-1 text-[11px] font-semibold py-2 rounded-full ${view === k ? "text-white" : "text-slate-500"}`} style={view === k ? { backgroundColor: COLORS.primary } : {}}>{lbl}</button>
+            <button key={k} onClick={() => setView(k)} aria-pressed={view === k} className={`flex-1 min-h-[40px] text-xs font-semibold rounded-full ${view === k ? "text-white" : "text-slate-500"}`} style={view === k ? { backgroundColor: COLORS.primary } : {}}>{lbl}</button>
           ))}
         </div>
         <p className="text-[11px] leading-snug text-slate-500 mt-2 px-1">Pre-Practice Prehab — bands only, ~12 min before every practice and at home. Your school lifting (2×/week) is separate.</p>
@@ -833,6 +833,7 @@ export const ExerciseModal = ({ item, onClose, myWorkouts = [], addMyWorkout, up
     setMsg("");
     try {
       const ref = await addMyWorkout(newName);
+      if (!ref?.id) throw new Error("the workout wasn't created");
       // Newly created workout has no exercises yet; append this one.
       await updateMyWorkout(ref.id, {
         exercises: [{
@@ -857,9 +858,9 @@ export const ExerciseModal = ({ item, onClose, myWorkouts = [], addMyWorkout, up
             <h3 className="text-lg font-bold text-slate-900 mt-2 leading-tight">{item.name}</h3>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {item.custom && canEdit && onEdit && <button onClick={() => onEdit(item)} title="Edit" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-700"><Pencil className="w-4 h-4" /></button>}
-            {item.custom && canEdit && onDelete && <button onClick={async () => { if (confirm(`Delete "${item.name}"?`)) { try { await onDelete(item.id); onClose(); } catch (e) { toast("Couldn't delete — " + (e.message || "")); } } }} title="Delete" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>}
-            <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+            {item.custom && canEdit && onEdit && <button onClick={() => onEdit(item)} aria-label={`Edit ${item.name}`} className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-700"><Pencil className="w-4 h-4" /></button>}
+            {item.custom && canEdit && onDelete && <button onClick={async () => { if (confirm(`Delete "${item.name}"?`)) { try { await onDelete(item.id); onClose(); } catch (e) { toast("Couldn't delete — " + (e.message || "")); } } }} aria-label={`Delete ${item.name}`} className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>}
+            <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
           </div>
         </div>
 
@@ -908,13 +909,13 @@ export const ExerciseModal = ({ item, onClose, myWorkouts = [], addMyWorkout, up
             <div className="pt-2 border-t border-slate-100">
               {!picking ? (
                 <button onClick={() => setPicking(true)} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: COLORS.primary }}>
-                  <Plus className="w-3.5 h-3.5" /> Add to Workout
+                  <Plus className="w-3.5 h-3.5" /> Add to workout
                 </button>
               ) : (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Add to…</span>
-                    <button onClick={() => { setPicking(false); setCreating(false); setMsg(""); }} className="text-[10px] text-slate-500 hover:text-slate-700">Cancel</button>
+                    <button onClick={() => { setPicking(false); setCreating(false); setMsg(""); }} className="min-h-[44px] px-2 -mr-2 text-xs font-semibold text-slate-500 hover:text-slate-700">Cancel</button>
                   </div>
                   {!creating ? (
                     <>
@@ -922,16 +923,16 @@ export const ExerciseModal = ({ item, onClose, myWorkouts = [], addMyWorkout, up
                         <ul className="space-y-1">
                           {myWorkouts.map((w) => (
                             <li key={w.id}>
-                              <button onClick={() => addToExisting(w)} className="w-full bg-slate-50 hover:bg-slate-100 rounded-lg px-3 py-2 flex items-center justify-between text-left">
+                              <button onClick={() => addToExisting(w)} className="w-full min-h-[44px] bg-slate-50 hover:bg-slate-100 rounded-lg px-3 py-2 flex items-center justify-between text-left">
                                 <span className="text-xs font-semibold text-slate-900 truncate">{w.name}</span>
-                                <span className="text-[10px] text-slate-500 flex-shrink-0 ml-2">{w.exercises?.length || 0} ex</span>
+                                <span className="text-[11px] text-slate-500 flex-shrink-0 ml-2">{w.exercises?.length || 0} exercise{(w.exercises?.length || 0) === 1 ? "" : "s"}</span>
                               </button>
                             </li>
                           ))}
                         </ul>
                       )}
                       <button onClick={() => setCreating(true)} className="w-full bg-white border-2 border-dashed border-slate-200 hover:border-slate-300 rounded-lg px-3 py-2 flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
-                        <Plus className="w-3.5 h-3.5" /> New Workout
+                        <Plus className="w-3.5 h-3.5" /> New workout
                       </button>
                     </>
                   ) : (

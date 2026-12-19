@@ -361,8 +361,12 @@ service cloud.firestore {
     // then delete; dismiss = delete). Merged from the drill-library repo's
     // firestore.rules — deploy with the app's rules, never deploy the
     // library's file on its own (it would overwrite the app's rules).
+    // Reading the queue is for drill builders (coaches + drillBuilder) only:
+    // a suggester sees just their own (drill suggestions are coach-only;
+    // audit 2026-12-19 — was any profile, so players saw the whole queue).
     match /drillSuggestions/{suggestionId} {
-      allow read: if hasProfile();
+      allow read: if canBuildDrills()
+        || (hasProfile() && resource.data.get('suggestedByUid', '') == request.auth.uid);
       allow create: if hasProfile()
         && request.resource.data.suggestedByUid == request.auth.uid
         && request.resource.data.name is string
@@ -601,7 +605,8 @@ service cloud.firestore {
     // fallback — is org-admin-only. Readable by anyone with a team-app
     // profile.
     match /appConfig/{id} {
-      allow read:  if hasTeamRole();
+      // Team docs (<kind>_<team>) only for that team; the old global docs for everyone.
+      allow read:  if hasTeamRole() && (!id.matches('^.+_(jvb|jva|varsity)$') || isMemberOf(id.split('_')[1]));
       allow write: if isOrgAdmin()
         || (id.matches('^(lineupLogo|profilePrompt|rosterPositions|statKeepers|gamecast)_(jvb|jva|varsity)$') && isCoachOf(id.split('_')[1]));
     }
@@ -836,13 +841,15 @@ service cloud.firestore {
         && resource.data.uid == request.auth.uid;
     }
 
-    // Meal log activity: small "did this player log today" markers so the
-    // coach can see compliance without reading what they actually ate.
-    // Team-scoped: a coach sees only their team's markers. An update must
-    // start from the caller's own marker.
+    // Meal log activity: legacy "did this player log today" markers (the
+    // app no longer writes or reads them). Coaches don't see who logged
+    // meals (players' choice), so only the player reads their own; a coach
+    // may still delete their team's. Ids are uid_date, so nobody can squat
+    // a teammate's day. An update must start from the caller's own marker.
     match /mealLogActivity/{docId} {
-      allow read:  if isCoachOf(rTeam()) || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && isMemberOf(wTeam());
+      allow read:  if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && isMemberOf(wTeam())
+        && docId.matches(request.auth.uid + '_.*');
       allow update: if signedIn() && request.resource.data.uid == request.auth.uid && isMemberOf(wTeam())
         && resource.data.uid == request.auth.uid;
       allow delete: if coachDelete();

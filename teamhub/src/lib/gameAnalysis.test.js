@@ -98,3 +98,45 @@ describe("buildGameAnalysis", () => {
     expect(r.sections[0].lines[0]).toMatch(/^Won 2–1 at Xavier/);
   });
 });
+
+describe("audit fixes 2026-12-19", () => {
+  const base = { id: "p", opponent: "Jesuit", homeAway: "home", status: "final", starters: ["a", "k"], clock: { running: false, elapsedMs: 100 * 60000 } };
+  it("a shootout win reads as a win in the summary, not a draw", () => {
+    const g = { ...base, shootout: { kicks: [{ s: "us", ok: true }, { s: "them", ok: false }, { s: "us", ok: true }] } };
+    const ev = [
+      { gameId: "p", type: "opp_goal", ms: 10 * 60000, ts: 1 },
+      { gameId: "p", type: "goal", uid: "a", ms: 70 * 60000, ts: 2 },
+    ];
+    const { sections } = buildGameAnalysis(g, ev, nameOf, 0);
+    const summary = sections.find((s) => s.title === "Summary").lines[0];
+    expect(summary).toMatch(/^Won 1–1/);
+    expect(summary).toContain("PK 2–0");
+    const keep = sections.find((s) => s.title === "Keep doing")?.lines.join(" ") || "";
+    expect(keep).not.toContain("to draw");
+  });
+  it("the keeper's save rate leaves out own goals (not shots on target)", () => {
+    const ev = [
+      { gameId: "p", type: "save", uid: "k", ms: 60000, ts: 1 }, { gameId: "p", type: "save", uid: "k", ms: 120000, ts: 2 },
+      { gameId: "p", type: "save", uid: "k", ms: 180000, ts: 3 },
+      { gameId: "p", type: "opp_goal", ms: 240000, ts: 4 }, { gameId: "p", type: "opp_goal", how: "own", ms: 300000, ts: 5 },
+    ];
+    const { sections } = buildGameAnalysis(base, ev, nameOf, 0);
+    expect(sections.find((s) => s.title === "Goalkeeping").lines[0]).toContain("75% of shots on target stopped");
+  });
+  it("the toughest spell counts keeper saves as their shots", () => {
+    const ev = [
+      ...[1, 2, 3, 4].map((m) => ({ gameId: "p", type: "save", uid: "k", ms: m * 60000, ts: m })),
+      ...[20, 22, 24].map((m) => ({ gameId: "p", type: "shot_off", uid: "a", ms: m * 60000, ts: m })),
+    ];
+    const { sections } = buildGameAnalysis(base, ev, nameOf, 0);
+    expect(sections.find((s) => s.title === "Momentum")?.lines.join(" ")).toContain("Toughest spell: 1–15′ — Jesuit had 4 shots to our 0");
+  });
+});
+
+describe("own goal in key moments", () => {
+  it("tags the goal we put in our own net", () => {
+    const g = { id: "o", opponent: "Jesuit", status: "final", starters: [], clock: { elapsedMs: 80 * 60000 } };
+    const { sections } = buildGameAnalysis(g, [{ gameId: "o", type: "opp_goal", how: "own", ms: 5 * 60000, ts: 1 }], nameOf, 0);
+    expect(sections.find((s) => s.title === "Key moments").lines[0]).toBe("6′ Jesuit goal (own goal)");
+  });
+});

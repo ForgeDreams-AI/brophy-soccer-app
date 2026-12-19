@@ -91,9 +91,21 @@ function useListenerRetry(label) {
   return { retryKey, noteSnapshot, noteError, cancelRetry };
 }
 
+// Results are stored with the query they answer. When the query changes
+// (team switch, account switch) the old results are not shown under the new
+// one: the list reads as loading until the new snapshot lands — and stays
+// that way if the new query is denied, instead of showing the previous
+// team's (or person's) data indefinitely.
+function useKeyedState(key, initial) {
+  const [state, setState] = useState({ key, value: initial });
+  const set = useCallback((k, value) => setState({ key: k, value }), []);
+  return [state.key === key ? state.value : initial, set];
+}
+
 export function useCollection(name, ...constraints) {
-  const [items, setItems] = useState(LOADING);
   const fingerprint = constraints.map(constraintFingerprint).join("|");
+  const subKey = `${name}|${fingerprint}`;
+  const [items, setItems] = useKeyedState(subKey, LOADING);
   const { retryKey, noteSnapshot, noteError, cancelRetry } = useListenerRetry("useCollection " + name);
   // A foreground re-sync bumps this generation, which tears down and
   // re-creates this subscription from scratch. That is the only way to bring
@@ -111,7 +123,7 @@ export function useCollection(name, ...constraints) {
       (snap) => {
         reportSnapshot(snap.metadata.fromCache);
         noteSnapshot();
-        setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        setItems(subKey, snap.docs.map((d) => ({ id: d.id, ...d.data() })));
       },
       noteError,
     );
@@ -136,10 +148,11 @@ export function useCollection(name, ...constraints) {
 // `max` (optional, needs `orderField`) keeps only the most recent `max` docs
 // (ordered newest-first on the server, returned oldest-first).
 export function useAudienceCollection(name, user, orderField, teamId, max = 0) {
-  const [items, setItems] = useState(LOADING);
   const uid = user?.uid;
   const email = user?.email || null;
   const role = user?.role;
+  const subKey = [name, uid, email, role, orderField, teamId, max].join("|");
+  const [items, setItems] = useKeyedState(subKey, LOADING);
   const { retryKey, noteSnapshot, noteError, cancelRetry } = useListenerRetry("useAudienceCollection " + name);
   const resyncGen = useSyncExternalStore(subscribeResyncGeneration, getResyncGeneration);
 
@@ -174,7 +187,7 @@ export function useAudienceCollection(name, user, orderField, teamId, max = 0) {
             (a, b) => (a[orderField]?.seconds ?? 9e15) - (b[orderField]?.seconds ?? 9e15),
           );
         }
-        setItems(docs);
+        setItems(subKey, docs);
       },
       noteError,
     );
@@ -190,7 +203,7 @@ export function useAudienceCollection(name, user, orderField, teamId, max = 0) {
 // doc data (with `id`) or null when the path is empty / the doc is missing.
 // Used for per-player private docs (e.g. the player's own nutrition goal).
 export function useDoc(path) {
-  const [data, setData] = useState(null);
+  const [data, setData] = useKeyedState(path, null);
   const { retryKey, noteSnapshot, noteError, cancelRetry } = useListenerRetry("useDoc " + path);
   const resyncGen = useSyncExternalStore(subscribeResyncGeneration, getResyncGeneration);
 
@@ -201,7 +214,7 @@ export function useDoc(path) {
       (snap) => {
         reportSnapshot(snap.metadata.fromCache);
         noteSnapshot();
-        setData(snap.exists() ? { id: snap.id, ...snap.data() } : null);
+        setData(path, snap.exists() ? { id: snap.id, ...snap.data() } : null);
       },
       noteError,
     );

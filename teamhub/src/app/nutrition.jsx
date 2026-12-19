@@ -20,12 +20,12 @@ export const HeroBar = ({ value, target, color }) => {
 export const NutritionHero = ({ totals, goal, streak, waterCups, setWaterCups }) => {
   const waterDots = Array.from({ length: WATER_CUPS_GOAL }, (_, i) => i < waterCups);
   return (
-    <div className="rounded-2xl p-4 text-white shadow-md" style={{ background: `linear-gradient(135deg, ${COLORS.primary}, #6E0000)` }}>
+    <div className="rounded-2xl p-4 text-white shadow-sm" style={{ backgroundColor: COLORS.primary }}>
       <div className="flex items-center justify-between mb-3">
-        <div className="text-[10px] uppercase tracking-wider font-bold opacity-70">Today's Fuel</div>
+        <div className="text-sm font-bold">Today</div>
         {streak > 0 && (
-          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full flex items-center gap-1" style={{ backgroundColor: "rgba(166,25,46,0.22)", color: COLORS.accent }}>
-            🔥 {streak}-day streak
+          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 bg-white/15 text-white">
+            <Flame className="w-3 h-3" aria-hidden="true" /> {streak}-day streak
           </span>
         )}
       </div>
@@ -38,7 +38,7 @@ export const NutritionHero = ({ totals, goal, streak, waterCups, setWaterCups })
             </div>
             {goal?.cal > 0 && <span className="text-[10px] font-semibold opacity-70">{Math.round((totals.cal / goal.cal) * 100)}%</span>}
           </div>
-          {goal?.cal > 0 && <HeroBar value={totals.cal} target={goal.cal} color={COLORS.accent} />}
+          {goal?.cal > 0 && <HeroBar value={totals.cal} target={goal.cal} color="#FFFFFF" />}
         </div>
         <div>
           <div className="flex items-baseline justify-between mb-1">
@@ -52,11 +52,11 @@ export const NutritionHero = ({ totals, goal, streak, waterCups, setWaterCups })
         </div>
         <div className="grid grid-cols-2 gap-2 pt-1">
           <div className="rounded-xl px-3 py-2" style={{ backgroundColor: "rgba(255,255,255,0.10)" }}>
-            <div className="text-[10px] uppercase tracking-wider font-bold opacity-70">Carbs</div>
+            <div className="text-[11px] font-semibold opacity-80">Carbs</div>
             <div className="text-base font-bold">{totals.c}g</div>
           </div>
           <div className="rounded-xl px-3 py-2" style={{ backgroundColor: "rgba(255,255,255,0.10)" }}>
-            <div className="text-[10px] uppercase tracking-wider font-bold opacity-70">Fat</div>
+            <div className="text-[11px] font-semibold opacity-80">Fat</div>
             <div className="text-base font-bold">{totals.f}g</div>
           </div>
         </div>
@@ -64,19 +64,19 @@ export const NutritionHero = ({ totals, goal, streak, waterCups, setWaterCups })
       <div className="mt-3 pt-3 border-t border-white/20 flex items-center justify-between">
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <Droplet className="w-4 h-4 flex-shrink-0" style={{ color: "#7DD3FC" }} fill="#7DD3FC" />
-          <div className="flex gap-0.5 flex-shrink-0">
+          <div className="flex gap-0.5 flex-shrink-0" aria-hidden="true">
             {waterDots.map((on, i) => (
               <div key={i} className="w-2 h-3 rounded-sm" style={{ backgroundColor: on ? "#7DD3FC" : "rgba(255,255,255,0.18)" }} />
             ))}
           </div>
-          <span className="text-xs font-semibold ml-2">{waterCups} / {WATER_CUPS_GOAL}</span>
+          <span className="text-xs font-semibold ml-2">{waterCups} / {WATER_CUPS_GOAL} cups</span>
         </div>
         <div className="flex items-center gap-1.5 flex-shrink-0">
-          <button onClick={() => setWaterCups(Math.max(0, waterCups - 1))} disabled={waterCups === 0} aria-label="One less cup" className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm font-bold disabled:opacity-30">−</button>
-          <button onClick={() => setWaterCups(waterCups + 1)} aria-label="Add a cup" className="w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold" style={{ backgroundColor: COLORS.accent, color: "#fff" }}>+</button>
+          <button onClick={() => setWaterCups(Math.max(0, waterCups - 1))} disabled={waterCups === 0} aria-label="One less cup of water" className="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-base font-bold disabled:opacity-30">−</button>
+          <button onClick={() => setWaterCups(waterCups + 1)} aria-label="Add a cup of water" className="w-11 h-11 rounded-full bg-white flex items-center justify-center text-base font-bold" style={{ color: COLORS.primary }}>+</button>
         </div>
       </div>
-      <p className="mt-2 text-[10px] leading-snug opacity-70">💧 {HYDRATION_TIP}</p>
+      <p className="mt-2 text-[11px] leading-snug opacity-80">{HYDRATION_TIP}</p>
     </div>
   );
 };
@@ -156,8 +156,8 @@ export const MyNutritionGoalSection = ({ goal, totals = { cal: 0, protein: 0 }, 
           <h3 className="text-sm font-bold text-slate-900">My daily goal</h3>
           {hasGoal && !open && (
             <div className="flex gap-1.5">
-              <button onClick={startEdit} className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Edit</button>
-              <button onClick={clear} className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Clear</button>
+              <button onClick={startEdit} className="min-h-[36px] text-xs font-bold px-3 rounded-full bg-slate-100 text-slate-600">Edit</button>
+              <button onClick={clear} className="min-h-[36px] text-xs font-bold px-3 rounded-full bg-slate-100 text-slate-600">Clear</button>
             </div>
           )}
         </div>
@@ -170,14 +170,14 @@ export const MyNutritionGoalSection = ({ goal, totals = { cal: 0, protein: 0 }, 
         ) : open ? (
           <div className="space-y-2">
             <div className="grid grid-cols-2 gap-2">
-              <input type="number" value={cal} onChange={(e) => setCal(e.target.value)} placeholder="Calories" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" />
-              <input type="number" value={protein} onChange={(e) => setProtein(e.target.value)} placeholder="Protein g" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+              <input type="number" min="0" inputMode="numeric" value={cal} onChange={(e) => setCal(e.target.value)} placeholder="Calories" aria-label="Daily calories" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+              <input type="number" min="0" inputMode="numeric" value={protein} onChange={(e) => setProtein(e.target.value)} placeholder="Protein g" aria-label="Daily protein in grams" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" />
             </div>
             {lowCal && (
-              <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 leading-snug">⚠️ That's very low for a teen athlete. Most players need 2,400–3,500+ kcal on training days. Talk to your coach, trainer or a dietitian before eating less.</p>
+              <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 leading-snug">That's very low for a teen athlete. Most players need 2,400–3,500+ kcal on training days. Talk to your coach, trainer or a dietitian before eating less.</p>
             )}
             {oddProtein && (
-              <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 leading-snug">⚠️ Most athletes need about 0.5–0.9 g of protein per lb of bodyweight (1.2–2.0 g/kg) — roughly 70–160 g a day.</p>
+              <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 leading-snug">Most athletes need about 0.5–0.9 g of protein per lb of bodyweight (1.2–2.0 g/kg) — roughly 70–160 g a day.</p>
             )}
             <p className="text-[10px] text-slate-500 leading-snug">Guide for teen soccer players: calories 2,400–3,500+ on training days (more if you're growing fast or play two sports); protein 1.2–2.0 g per kg bodyweight (a 150 lb player ≈ 80–135 g), spread across meals.</p>
             <div className="flex gap-2">
@@ -187,7 +187,7 @@ export const MyNutritionGoalSection = ({ goal, totals = { cal: 0, protein: 0 }, 
           </div>
         ) : (
           <div>
-            <p className="text-xs text-slate-500">No goal set — totally optional. Set your own daily calories and protein if you want something to aim at.</p>
+            <p className="text-xs text-slate-500">No goal set. It's optional: set your own daily calories and protein if you want a number to aim for.</p>
             <button onClick={startEdit} className="mt-2 w-full py-2 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Set my goal</button>
           </div>
         )}
@@ -443,10 +443,10 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
       await addLog({
         name: manual.name.trim(),
         cat: manual.cat || timeOfDayCategory(),
-        cal: Number(manual.cal) || 0,
-        p: Number(manual.p) || 0,
-        c: Number(manual.c) || 0,
-        f: Number(manual.f) || 0,
+        cal: Math.max(0, Math.round(Number(manual.cal) || 0)),
+        p: Math.max(0, Math.round(Number(manual.p) || 0)),
+        c: Math.max(0, Math.round(Number(manual.c) || 0)),
+        f: Math.max(0, Math.round(Number(manual.f) || 0)),
         time: nowTime(),
         feeling: null,
         custom: true,
@@ -570,10 +570,10 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
     return (
       <div className="px-5 pt-5 pb-4 space-y-5">
         <button onClick={() => { setSub(null); setImportMsg(""); }} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Back to Nutrition</button>
-        <div><h2 className="text-xl font-bold text-slate-900">Manage Recipes</h2><p className="text-xs text-slate-500 mt-0.5">{recipes.length} recipes · {categories.length} categories</p></div>
+        <div><h2 className="text-xl font-bold text-slate-900">Manage recipes</h2><p className="text-xs text-slate-500 mt-0.5">{recipes.length} recipes · {categories.length} categories</p></div>
 
         <div className="bg-white rounded-full p-1 flex border border-slate-100 shadow-sm">
-          {[["single", "Add One"], ["sheet", "From Sheet"], ["category", "Category"]].map(([id, lbl]) => (
+          {[["single", "Add one"], ["sheet", "From a sheet"], ["category", "Category"]].map(([id, lbl]) => (
             <button key={id} onClick={() => { setMode(id); setImportMsg(""); }} className={`flex-1 text-xs font-semibold py-2 rounded-full ${mode === id ? "text-white" : "text-slate-500"}`} style={mode === id ? { backgroundColor: COLORS.primary } : {}}>{lbl}</button>
           ))}
         </div>
@@ -609,9 +609,9 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
             <textarea rows={4} value={single.steps} onChange={(e) => setSingle({ ...single, steps: e.target.value })} placeholder="Steps — one per line" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
             <input value={single.tags} onChange={(e) => setSingle({ ...single, tags: e.target.value })} placeholder="Tags, comma-separated (vegetarian, gluten-free, nut-free…)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
             <input value={single.allergens} onChange={(e) => setSingle({ ...single, allergens: e.target.value })} placeholder="Allergens, comma-separated (milk, eggs, wheat…)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-            <button onClick={addSingle} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>{editingRecipeId ? "Save Changes" : "Add Recipe"}</button>
+            <button onClick={addSingle} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>{editingRecipeId ? "Save changes" : "Add recipe"}</button>
             {editingRecipeId && (
-              <button onClick={() => { setEditingRecipeId(null); setSingle({ name: "", cat: single.cat, sub: "", cal: "", p: "", c: "", f: "", prep: "", ingredients: "", steps: "", tags: "", allergens: "" }); setImportMsg(""); }} className="w-full mt-1 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider text-slate-600 bg-slate-100">Cancel Edit</button>
+              <button onClick={() => { setEditingRecipeId(null); setSingle({ name: "", cat: single.cat, sub: "", cal: "", p: "", c: "", f: "", prep: "", ingredients: "", steps: "", tags: "", allergens: "" }); setImportMsg(""); }} className="w-full mt-1 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider text-slate-600 bg-slate-100">Cancel edit</button>
             )}
           </div>
         )}
@@ -626,9 +626,9 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
                   Upload CSV
                   <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => setCsvText(String(r.result)); r.readAsText(f); }} />
                 </label>
-                <button onClick={() => setCsvText(CSV_TEMPLATE)} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Fill Example</button>
+                <button onClick={() => setCsvText(CSV_TEMPLATE)} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Fill example</button>
               </div>
-              <button onClick={doImport} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Import Recipes</button>
+              <button onClick={doImport} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Import recipes</button>
             </div>
             <p className="text-[10px] text-slate-500 leading-relaxed px-1">Columns: name, category, calories, protein, carbs, fat, prep. New categories are created automatically. The header row is optional.</p>
           </div>
@@ -638,7 +638,7 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
           <div className="space-y-3">
             <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
               <input value={newCat} onChange={(e) => setNewCat(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submitCategory()} placeholder="New category (e.g. Pre-Game)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-              <button onClick={submitCategory} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Add Category</button>
+              <button onClick={submitCategory} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Add category</button>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {categories.map((c) => <span key={c} className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700">{c}</span>)}
@@ -656,10 +656,10 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
         <NutritionHero totals={totals} goal={myNutritionGoal} streak={streak} waterCups={waterCups} setWaterCups={setWaterCups} />
 
         <button onClick={() => setShowManual(!showManual)} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: COLORS.primary }}>
-          <Plus className="w-3.5 h-3.5" /> Log Something
+          <Plus className="w-3.5 h-3.5" /> Log food
         </button>
         <button onClick={() => setScannerOpen(true)} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border-2 bg-white" style={{ borderColor: COLORS.primary, color: COLORS.primary }}>
-          <ScanLine className="w-3.5 h-3.5" /> Scan a Barcode
+          <ScanLine className="w-3.5 h-3.5" /> Scan a barcode
         </button>
         {scannerOpen && <BarcodeScannerModal onClose={() => setScannerOpen(false)} onScan={handleBarcode} />}
 
@@ -672,12 +672,12 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
                 <div className="flex flex-wrap gap-1.5">
                   {savedFoods.map((s) => (
                     <div key={s.id} className="flex items-center rounded-full border overflow-hidden bg-white" style={{ borderColor: COLORS.border }}>
-                      <button onClick={() => quickLog(s)} title={`Log ${s.name}`} className="pl-3 pr-2 py-1.5 text-left">
+                      <button onClick={() => quickLog(s)} aria-label={`Log ${s.name}, ${s.cal} calories`} className="min-h-[40px] pl-3 pr-2 text-left">
                         <span className="text-xs font-semibold text-slate-800">{s.name}</span>
                         <span className="text-[10px] text-slate-500 ml-1.5">{s.cal} cal</span>
                       </button>
-                      <button onClick={() => fillFromFood(s)} title="Edit portion" className="px-1.5 py-1.5 text-slate-300 hover:text-slate-600 border-l" style={{ borderColor: COLORS.border }}><Pencil className="w-3 h-3" /></button>
-                      <button onClick={() => { if (confirm(`Remove "${s.name}" from saved foods?`)) Promise.resolve(deleteSavedFood(s.id)).catch(reportError("Couldn't remove it")); }} title="Remove from saved" className="px-2 py-1.5 text-slate-300 hover:text-red-500 border-l" style={{ borderColor: COLORS.border }}><X className="w-3 h-3" /></button>
+                      <button onClick={() => fillFromFood(s)} aria-label={`Change the portion of ${s.name} before logging`} className="w-10 min-h-[40px] flex items-center justify-center text-slate-400 hover:text-slate-600 border-l" style={{ borderColor: COLORS.border }}><Pencil className="w-3 h-3" /></button>
+                      <button onClick={() => { if (confirm(`Remove "${s.name}" from saved foods?`)) Promise.resolve(deleteSavedFood(s.id)).catch(reportError("Couldn't remove it")); }} aria-label={`Remove ${s.name} from saved foods`} className="w-10 min-h-[40px] flex items-center justify-center text-slate-400 hover:text-red-500 border-l" style={{ borderColor: COLORS.border }}><X className="w-3 h-3" /></button>
                     </div>
                   ))}
                 </div>
@@ -689,11 +689,11 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
                 <div className="flex flex-wrap gap-1.5">
                   {recentFoods.map((r, i) => (
                     <div key={i} className="flex items-center rounded-full border overflow-hidden bg-white" style={{ borderColor: COLORS.border }}>
-                      <button onClick={() => quickLog(r)} title={`Log ${r.name}`} className="pl-3 pr-2 py-1.5 text-left">
+                      <button onClick={() => quickLog(r)} aria-label={`Log ${r.name}, ${r.cal} calories`} className="min-h-[40px] pl-3 pr-2 text-left">
                         <span className="text-xs font-semibold text-slate-800">{r.name}</span>
                         <span className="text-[10px] text-slate-500 ml-1.5">{r.cal} cal</span>
                       </button>
-                      <button onClick={() => saveFood(r)} title={isSaved(r.name) ? "Saved" : "Save to favorites"} className="px-2 py-1.5 border-l" style={{ borderColor: COLORS.border, color: isSaved(r.name) ? COLORS.accent : "#cbd5e1" }}><Star className="w-3 h-3" fill={isSaved(r.name) ? COLORS.accent : "none"} /></button>
+                      <button onClick={() => saveFood(r)} aria-label={isSaved(r.name) ? `${r.name} is saved` : `Save ${r.name}`} aria-pressed={isSaved(r.name)} className="w-10 min-h-[40px] flex items-center justify-center border-l" style={{ borderColor: COLORS.border, color: isSaved(r.name) ? COLORS.accent : "#94a3b8" }}><Star className="w-3 h-3" fill={isSaved(r.name) ? COLORS.accent : "none"} /></button>
                     </div>
                   ))}
                 </div>
@@ -713,12 +713,12 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
                 {formState === "error" && <X className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />}
                 <span className="leading-snug">{formNote}</span>
                 {formState !== "uploading" && (
-                  <button onClick={() => { setFormState("idle"); setFormNote(""); }} className="ml-auto opacity-60 hover:opacity-100 flex-shrink-0" aria-label="Dismiss"><X className="w-3 h-3" /></button>
+                  <button onClick={() => { setFormState("idle"); setFormNote(""); }} className="ml-auto -my-2 -mr-2 w-9 h-9 flex items-center justify-center opacity-70 hover:opacity-100 flex-shrink-0" aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button>
                 )}
               </div>
             )}
             <div className="relative">
-              <input value={manual.name} onChange={(e) => setManual({ ...manual, name: e.target.value })} placeholder="Search foods or type your own…" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+              <input value={manual.name} onChange={(e) => setManual({ ...manual, name: e.target.value })} placeholder="Search foods or type your own…" aria-label="Food name or search" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
               {searching && searchActive && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-500 font-semibold">searching…</span>}
             </div>
             {searchErr && <p className="text-[10px] text-red-500 font-medium px-1">{searchErr}</p>}
@@ -734,7 +734,7 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
                 ))}
               </ul>
             )}
-            <select value={manual.cat} onChange={(e) => setManual({ ...manual, cat: e.target.value })} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm">
+            <select value={manual.cat} onChange={(e) => setManual({ ...manual, cat: e.target.value })} aria-label="Meal" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm">
               {effectiveCategories.map((c) => <option key={c}>{c}</option>)}
             </select>
             {per100 && (
@@ -745,18 +745,18 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
                 <span className="text-[10px] text-slate-500">(values scale from per-100 g)</span>
               </label>
             )}
-            <div className="grid grid-cols-2 gap-2"><input type="number" value={manual.cal} onChange={(e) => setManual({ ...manual, cal: e.target.value })} placeholder="Calories" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" /><input type="number" value={manual.p} onChange={(e) => setManual({ ...manual, p: e.target.value })} placeholder="Protein g" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" /></div>
-            <div className="grid grid-cols-2 gap-2"><input type="number" value={manual.c} onChange={(e) => setManual({ ...manual, c: e.target.value })} placeholder="Carbs g" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" /><input type="number" value={manual.f} onChange={(e) => setManual({ ...manual, f: e.target.value })} placeholder="Fat g" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" /></div>
+            <div className="grid grid-cols-2 gap-2"><input type="number" min="0" value={manual.cal} onChange={(e) => setManual({ ...manual, cal: e.target.value })} placeholder="Calories" aria-label="Calories" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" /><input type="number" min="0" value={manual.p} onChange={(e) => setManual({ ...manual, p: e.target.value })} placeholder="Protein g" aria-label="Protein in grams" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" /></div>
+            <div className="grid grid-cols-2 gap-2"><input type="number" min="0" value={manual.c} onChange={(e) => setManual({ ...manual, c: e.target.value })} placeholder="Carbs g" aria-label="Carbs in grams" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" /><input type="number" min="0" value={manual.f} onChange={(e) => setManual({ ...manual, f: e.target.value })} placeholder="Fat g" aria-label="Fat in grams" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" /></div>
             <div className="flex gap-2">
               <button onClick={() => saveFood(manual)} disabled={!manual.name.trim()} title="Save to favorites" className="px-4 py-2 rounded-full text-xs font-bold border-2 bg-white flex items-center gap-1.5 disabled:opacity-40" style={{ borderColor: COLORS.primary, color: COLORS.primary }}><Star className="w-3.5 h-3.5" fill={isSaved(manual.name) ? COLORS.primary : "none"} /> Save</button>
-              <button onClick={addManual} className="flex-1 py-2 rounded-full text-xs font-bold text-white" style={{ backgroundColor: COLORS.primary }}>Add to Log</button>
+              <button onClick={addManual} className="flex-1 py-2 rounded-full text-xs font-bold text-white" style={{ backgroundColor: COLORS.primary }}>Add to log</button>
             </div>
 
           </div>
         )}
 
         <div>
-          <h3 className="font-bold text-sm text-slate-900 mb-2 px-1">Today's Log</h3>
+          <h3 className="font-bold text-sm text-slate-900 mb-2 px-1">Today's log</h3>
           {todayLogs.length === 0 ? (
             <p className="text-sm text-slate-400 italic text-center py-8 bg-white rounded-2xl shadow-sm border border-slate-100">Nothing logged yet today.</p>
           ) : (
@@ -771,16 +771,16 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
                           <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: COLORS.accentSoft }}><Flame className="w-4 h-4" style={{ color: COLORS.accent }} /></div>
                           <div className="flex-1 min-w-0">
                             <div className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">{l.name}{l.custom && <span className="text-[8px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Custom</span>}</div>
-                            <div className="text-[10px] text-slate-500">{l.time || formatTime(l.createdAt)} · {l.cal} kcal · P{l.p}</div>
+                            <div className="text-[11px] text-slate-500">{l.time || formatTime(l.createdAt)} · {l.cal || 0} kcal · {l.p || 0}g protein</div>
                           </div>
-                          <button onClick={() => setEditLog({ id: l.id, name: l.name || "", cal: l.cal || 0, p: l.p || 0, c: l.c || 0, f: l.f || 0 })} aria-label={`Edit ${l.name}`} className="text-slate-300 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
-                          <button onClick={() => removeLog(l.id)} aria-label={`Remove ${l.name}`} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                          <button onClick={() => setEditLog({ id: l.id, name: l.name || "", cal: l.cal || 0, p: l.p || 0, c: l.c || 0, f: l.f || 0 })} aria-label={`Edit ${l.name}`} className="w-10 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
+                          <button onClick={() => removeLog(l.id)} aria-label={`Remove ${l.name}`} className="w-10 h-11 -mr-2 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                         </div>
                         <div className="mt-2 pl-12">
-                          <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">How did you feel after?</div>
-                          <div className="flex gap-1.5">
+                          <div className="text-[11px] font-semibold text-slate-500 mb-1">How did you feel after?</div>
+                          <div className="flex flex-wrap gap-1.5">
                             {FEELINGS.map((f) => (
-                              <button key={f} onClick={() => rate(l.id, f)} className="text-[10px] font-bold px-2.5 py-1 rounded-full border transition-all" style={l.feeling === f ? { backgroundColor: FEELING_COLOR[f], color: "white", borderColor: FEELING_COLOR[f] } : { color: COLORS.textSecondary, borderColor: COLORS.border }}>{f}</button>
+                              <button key={f} onClick={() => rate(l.id, f)} aria-pressed={l.feeling === f} className="min-h-[36px] text-xs font-bold px-3 rounded-full border transition-colors" style={l.feeling === f ? { backgroundColor: FEELING_COLOR[f], color: "white", borderColor: FEELING_COLOR[f] } : { color: COLORS.textSecondary, borderColor: COLORS.border }}>{f}</button>
                             ))}
                           </div>
                         </div>
@@ -798,7 +798,7 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
             <ul className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
               {pastDays.map((d, i) => (
                 <li key={d.key} className={i < pastDays.length - 1 ? "border-b border-slate-100" : ""}>
-                  <button onClick={() => setOpenDay(openDay === d.key ? "" : d.key)} className="w-full px-4 py-3 flex items-center gap-3 text-left">
+                  <button onClick={() => setOpenDay(openDay === d.key ? "" : d.key)} aria-expanded={openDay === d.key} className="w-full px-4 py-3 flex items-center gap-3 text-left">
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-semibold text-slate-900">{d.when ? d.when.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : d.key}</span>
                       <span className="block text-[10px] text-slate-500">{d.items.length} item{d.items.length === 1 ? "" : "s"} · P{Math.round(d.p)} C{Math.round(d.c)} F{Math.round(d.f)}</span>
@@ -810,9 +810,9 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
                     <ul className="px-4 pb-3 space-y-1.5">
                       {d.items.map((l) => (
                         <li key={l.id} className="flex items-center gap-2 text-[12px] text-slate-700">
-                          <span className="flex-1 min-w-0 truncate"><b className="text-slate-900">{l.name}</b> · {l.cal} kcal{l.feeling ? <span style={{ color: FEELING_COLOR[l.feeling] }}> · {l.feeling}</span> : null}</span>
-                          <button onClick={() => setEditLog({ id: l.id, name: l.name || "", cal: l.cal || 0, p: l.p || 0, c: l.c || 0, f: l.f || 0 })} aria-label={`Edit ${l.name}`} className="text-slate-300"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => removeLog(l.id)} aria-label={`Remove ${l.name}`} className="text-slate-300"><Trash2 className="w-3.5 h-3.5" /></button>
+                          <span className="flex-1 min-w-0 truncate"><b className="text-slate-900">{l.name}</b> · {l.cal || 0} kcal{l.feeling ? <span style={{ color: FEELING_COLOR[l.feeling] }}> · {l.feeling}</span> : null}</span>
+                          <button onClick={() => setEditLog({ id: l.id, name: l.name || "", cal: l.cal || 0, p: l.p || 0, c: l.c || 0, f: l.f || 0 })} aria-label={`Edit ${l.name}`} className="w-10 h-10 flex items-center justify-center text-slate-400"><Pencil className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => removeLog(l.id)} aria-label={`Remove ${l.name}`} className="w-10 h-10 -mr-2 flex items-center justify-center text-slate-400"><Trash2 className="w-3.5 h-3.5" /></button>
                         </li>
                       ))}
                     </ul>
@@ -854,13 +854,13 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
       </div>
       <MyNutritionGoalSection goal={myNutritionGoal} totals={myNutritionTotals} onSave={saveMyNutritionGoal} onClear={clearMyNutritionGoal} />
       <div className="px-5 space-y-2">
-        <button onClick={() => setSub("log")} className="w-full py-3 rounded-full text-sm font-bold uppercase tracking-wider text-white flex items-center justify-center gap-2 shadow-sm" style={{ backgroundColor: COLORS.primary }}>
-          <Plus className="w-4 h-4" /> Log Food · {todayLogs.length} logged today
+        <button onClick={() => setSub("log")} className="w-full py-3 rounded-full text-sm font-bold text-white flex items-center justify-center gap-2 shadow-sm" style={{ backgroundColor: COLORS.primary }}>
+          <Plus className="w-4 h-4" /> Log food · {todayLogs.length} today
         </button>
         {isAdmin && (
           <button onClick={() => setSub("manage")} className="w-full bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ backgroundColor: COLORS.accentSoft }}><Plus className="w-4 h-4" style={{ color: COLORS.accent }} /></div>
-            <div className="text-left flex-1"><div className="text-xs font-bold text-slate-900">Manage Recipes</div><div className="text-[10px] text-slate-500">Add recipes & categories, or import a sheet</div></div>
+            <div className="text-left flex-1"><div className="text-xs font-bold text-slate-900">Manage recipes</div><div className="text-[10px] text-slate-500">Add recipes & categories, or import a sheet</div></div>
             <ChevronRight className="w-4 h-4 text-slate-300" />
           </button>
         )}
@@ -899,14 +899,14 @@ export const NutritionPage = ({ user, recipes, addRecipe, updateRecipe, deleteRe
               {!isAdmin ? (
                 <button onClick={() => log(m)} className="flex-shrink-0 text-xs font-bold uppercase tracking-wider px-4 py-2.5 rounded-full text-white" style={{ backgroundColor: COLORS.primary }}>Log</button>
               ) : (
-                <div className="flex gap-1.5 flex-shrink-0">
-                  <button onClick={() => startEditRecipe(m)} title="Edit" className="text-slate-300 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
-                  <button onClick={() => removeRecipe(m.id)} title="Delete" className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                <div className="flex flex-shrink-0">
+                  <button onClick={() => startEditRecipe(m)} aria-label={`Edit ${m.name}`} className="w-10 h-11 -my-2 flex items-center justify-center text-slate-400 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
+                  <button onClick={() => removeRecipe(m.id)} aria-label={`Delete ${m.name}`} className="w-10 h-11 -my-2 -mr-2 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                 </div>
               )}
             </div>
             {((m.ingredients && m.ingredients.length > 0) || (m.steps && m.steps.length > 0)) && (
-              <button onClick={() => setOpenRecipe(openRecipe === m.id ? null : m.id)} className="mt-2 text-[11px] font-bold flex items-center gap-1" style={{ color: COLORS.primary }}>
+              <button onClick={() => setOpenRecipe(openRecipe === m.id ? null : m.id)} aria-expanded={openRecipe === m.id} className="mt-1 min-h-[40px] text-xs font-bold flex items-center gap-1" style={{ color: COLORS.primary }}>
                 {openRecipe === m.id ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 {openRecipe === m.id ? "Hide recipe" : "How to make it"}
               </button>
@@ -967,7 +967,7 @@ export const BarcodeScannerModal = ({ onClose, onScan }) => {
         }
         setReady(true);
       } catch (e) {
-        if (!cancelled) setErr("Couldn't access camera - " + (e?.message || e || "permission denied?"));
+        if (!cancelled) setErr("Couldn't open the camera. Allow camera access for this site, then try again." + (e?.message ? ` (${e.message})` : ""));
       }
     })();
     return () => {
@@ -986,7 +986,7 @@ export const BarcodeScannerModal = ({ onClose, onScan }) => {
       <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
           <h3 className="font-bold text-slate-900 flex items-center gap-2"><ScanLine className="w-4 h-4" style={{ color: COLORS.primary }} /> Scan a barcode</h3>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close scanner" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <div className="aspect-video bg-slate-900 relative">
           {err ? (

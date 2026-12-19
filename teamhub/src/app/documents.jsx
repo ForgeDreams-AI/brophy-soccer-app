@@ -67,11 +67,11 @@ export const DocumentUploadCard = ({ onUpload }) => {
   };
   return (
     <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2 mb-3">
-      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Document title (e.g. Code of Conduct)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Document title (e.g. Code of Conduct)" aria-label="Document title" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
       <input ref={fileRef} type="file" accept={DOC_ACCEPT} className="hidden" onChange={(e) => { setPendingFile(e.target.files?.[0] || null); e.target.value = ""; }} />
       <div className="flex gap-2">
-        <button onClick={() => fileRef.current?.click()} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600 truncate px-2">{pendingFile ? pendingFile.name : "Choose file (PDF, Word, PowerPoint, Excel, image…)"}</button>
-        <button onClick={doUpload} disabled={!pendingFile || busy} className="flex-1 py-2 rounded-full text-xs font-bold uppercase tracking-wider text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Uploading…" : "Upload"}</button>
+        <button onClick={() => fileRef.current?.click()} className="flex-1 min-h-[44px] py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600 truncate px-2">{pendingFile ? pendingFile.name : "Choose file (PDF, Word, PowerPoint, Excel, image…)"}</button>
+        <button onClick={doUpload} disabled={!pendingFile || busy} className="flex-1 min-h-[44px] py-2 rounded-full text-xs font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Uploading…" : "Upload"}</button>
       </div>
     </div>
   );
@@ -143,7 +143,7 @@ export const SignaturePad = ({ onChange }) => {
         className="w-full h-32 rounded-xl border border-dashed border-slate-300 bg-slate-50 touch-none" aria-label="Draw your signature" />
       <div className="flex items-center justify-between mt-1">
         <span className="text-[10px] text-slate-500">Sign with your finger or mouse</span>
-        <button type="button" onClick={clear} className="text-[11px] font-semibold text-slate-500">Clear</button>
+        <button type="button" onClick={clear} className="min-h-[44px] px-2 -mr-2 text-xs font-semibold text-slate-600">Clear signature</button>
       </div>
     </div>
   );
@@ -174,7 +174,7 @@ export const SignDocumentModal = ({ user, d, onSign, onClose }) => {
       <div className="bg-white rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-bold text-base text-slate-900 leading-tight">Sign: {d.title}</h3>
-          <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 -mt-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <a href={d.url} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)} className="flex items-center gap-2 text-sm font-semibold rounded-xl border border-slate-200 px-3 py-2.5" style={{ color: COLORS.primary }}>
           <FileText className="w-4 h-4" /> {opened ? "Opened — read it before signing" : "Open the document to read it"} <ExternalLink className="w-3.5 h-3.5 ml-auto" />
@@ -188,11 +188,11 @@ export const SignDocumentModal = ({ user, d, onSign, onClose }) => {
           <div className="mt-1"><SignaturePad onChange={setDrawing} /></div>
         </div>
         <label className="flex items-start gap-2 text-[12px] text-slate-600 leading-snug">
-          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5" />
+          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 w-5 h-5 flex-shrink-0" />
           <span>{consent}</span>
         </label>
         <p className="text-[10px] text-slate-500">Signing as {user.email}. The date and time come from the server, and the record is tied to this exact file — it can't be edited afterwards.</p>
-        <button onClick={submit} disabled={!ready} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Signing…" : "Agree & Sign"}</button>
+        <button onClick={submit} disabled={!ready} className="w-full min-h-[44px] py-2.5 rounded-full text-sm font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Signing…" : "Agree and sign"}</button>
       </div>
     </div>
   );
@@ -246,13 +246,13 @@ export const DocumentRow = ({ user, d, isAdmin, rosterCount = 0, roster = [], on
         </a>
         {isAdmin ? (
           <div className="flex items-center gap-2 flex-shrink-0">
-            <button onClick={() => setWhoOpen(!whoOpen)} className="text-[11px] font-semibold" style={{ color: COLORS.primary }}>{whoOpen ? "Hide" : "Who"}</button>
-            <button onClick={async () => { if (confirm(`Delete "${d.title}"? Players will no longer see it. Its signature records are kept on file (Firebase console).`)) { try { await onDelete(d.id); } catch (e) { toast("Couldn't delete — " + (e.message || "")); } } }} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+            <button onClick={() => setWhoOpen(!whoOpen)} aria-expanded={whoOpen} aria-label={`${whoOpen ? "Hide" : "Show"} who signed ${d.title || "this document"}`} className="min-h-[44px] px-2 text-xs font-semibold" style={{ color: COLORS.primary }}>{whoOpen ? "Hide" : "Who signed"}</button>
+            <button onClick={async () => { if (confirm(`Delete "${d.title}"? Players will no longer see it. Its signature records are kept on file (Firebase console).`)) { try { await onDelete(d.id); } catch (e) { toast("Couldn't delete — " + (e.message || "")); } } }} aria-label={`Delete ${d.title || "document"}`} className="w-11 h-11 -mr-2 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
           </div>
         ) : (
           mine
             ? <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 flex-shrink-0" style={{ color: COLORS.success }}><Check className="w-3.5 h-3.5" /> Signed</span>
-            : <button onClick={() => setSignOpen(true)} className="px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider text-white flex-shrink-0" style={{ backgroundColor: COLORS.primary }}>Sign</button>
+            : <button onClick={() => setSignOpen(true)} className="min-h-[44px] px-4 rounded-full text-xs font-bold text-white flex-shrink-0" style={{ backgroundColor: COLORS.primary }}>Sign</button>
         )}
       </div>
       {isAdmin && whoOpen && (
@@ -266,7 +266,7 @@ export const DocumentRow = ({ user, d, isAdmin, rosterCount = 0, roster = [], on
                   {s.email ? <span className="text-slate-400"> · {s.email}</span> : null}
                   <span className="block text-[10px] text-slate-500">{fmtWhen(s)}{s.consentVersion ? "" : " · legacy (typed name only)"}</span>
                 </span>
-                {s.drawing && <img src={s.drawing} alt={`Signature of ${s.typedName}`} className="h-8 w-20 object-contain bg-slate-50 rounded border border-slate-100" />}
+                {s.drawing && <img src={s.drawing} alt={`Signature of ${s.typedName || s.name || "signer"}`} className="h-8 w-20 object-contain bg-slate-50 rounded border border-slate-100" />}
               </li>
             ))}</ul>
           )}
@@ -275,13 +275,13 @@ export const DocumentRow = ({ user, d, isAdmin, rosterCount = 0, roster = [], on
               <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Not signed yet · {missing.length}</div>
               {missing.length === 0 ? <p className="text-[11px] text-emerald-700 font-semibold">Everyone on the roster has signed.</p> : (
                 <>
-                  <p className="text-[11px] text-slate-700 leading-relaxed">{missing.map((p) => p.name).join(", ")}</p>
+                  <p className="text-[11px] text-slate-700 leading-relaxed">{missing.map((p) => p.name || p.email || "Player").join(", ")}</p>
                   {onRemind && <button onClick={remind} disabled={reminded} className="mt-2 px-3 h-9 rounded-full text-[11px] font-bold uppercase tracking-wider text-white disabled:opacity-50" style={{ backgroundColor: COLORS.primary }}>{reminded ? "Reminder sent" : `Remind ${missing.length === 1 ? "them" : `all ${missing.length}`}`}</button>}
                 </>
               )}
             </div>
           )}
-          {sigs.length > 0 && <button onClick={() => downloadSignatureLog(d, sigs)} className="text-[11px] font-bold" style={{ color: COLORS.primary }}>Download signature log (CSV)</button>}
+          {sigs.length > 0 && <button onClick={() => downloadSignatureLog(d, sigs)} className="min-h-[44px] text-xs font-bold" style={{ color: COLORS.primary }}>Download signature log (CSV)</button>}
         </div>
       )}
       {!isAdmin && signOpen && !mine && <SignDocumentModal user={user} d={d} onSign={onSign} onClose={() => setSignOpen(false)} />}
@@ -289,7 +289,7 @@ export const DocumentRow = ({ user, d, isAdmin, rosterCount = 0, roster = [], on
   );
 };
 
-export const DocumentsSection = ({ user, documents, isAdmin, rosterCount = 0, roster = [], onRemind, onUpload, onDelete, onSign, defaultCollapsed = false, groupByType = false, hideHeader = false }) => {
+export const DocumentsSection = ({ user, documents = [], isAdmin, rosterCount = 0, roster = [], onRemind, onUpload, onDelete, onSign, defaultCollapsed = false, groupByType = false, hideHeader = false }) => {
   const [open, setOpen] = useState(!defaultCollapsed || hideHeader);
   const [closedFolders, setClosedFolders] = useState({});
   // Folder grouping (Coach Tools view): by file type, in a fixed order.
@@ -306,7 +306,7 @@ export const DocumentsSection = ({ user, documents, isAdmin, rosterCount = 0, ro
   return (
     <section>
       {!hideHeader && (
-        <button onClick={() => setOpen(!open)} className="w-full flex items-center justify-between mb-3">
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className="w-full min-h-[44px] flex items-center justify-between mb-3">
           <h3 className="text-base font-bold text-slate-900">Team Documents <span className="text-[11px] font-semibold text-slate-400">· {documents.length}</span></h3>
           {open ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
         </button>
@@ -319,8 +319,8 @@ export const DocumentsSection = ({ user, documents, isAdmin, rosterCount = 0, ro
         <div className="space-y-3">
           {folders.map((k) => (
             <div key={k}>
-              <button onClick={() => setClosedFolders((p) => ({ ...p, [k]: !p[k] }))} className="w-full flex items-center justify-between py-1 mb-1">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">{DOC_FOLDER_LABELS[k] || k} <span className="text-slate-400">· {grouped[k].length}</span></h4>
+              <button onClick={() => setClosedFolders((p) => ({ ...p, [k]: !p[k] }))} aria-expanded={!closedFolders[k]} className="w-full min-h-[44px] flex items-center justify-between py-1 mb-1">
+                <h4 className="text-sm font-bold text-slate-700">{DOC_FOLDER_LABELS[k] || k} <span className="text-slate-400">· {grouped[k].length}</span></h4>
                 {closedFolders[k] ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronUp className="w-4 h-4 text-slate-400" />}
               </button>
               {!closedFolders[k] && (

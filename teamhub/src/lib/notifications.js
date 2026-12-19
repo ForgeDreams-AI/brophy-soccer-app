@@ -230,7 +230,7 @@ export async function pushDiagnostics(uid) {
 }
 
 // Ask the server to push to this account; resolves with its result
-// { devices, sent, errors[] } or null after 20s.
+// { devices, sent, errors[] } or null after 45s.
 export function sendTestPush(uid) {
   return new Promise((resolve, reject) => {
     addDoc(collection(db, "pushTests"), { uid, createdAt: serverTimestamp() }).then((ref) => {

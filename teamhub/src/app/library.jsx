@@ -85,12 +85,12 @@ export const LibraryItemForm = ({ initial, activeTeamId, folders, onSave, onClos
       <div className="bg-white rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-base text-slate-900">{editing ? "Edit document" : "Share a document"}</h3>
-          <button onClick={onClose} disabled={busy} aria-label="Close" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} disabled={busy} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center disabled:opacity-40"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         {!editing && (
           <div className="grid grid-cols-2 gap-1 bg-slate-100 rounded-full p-1">
             {[["file", "Upload a file"], ["link", "Share a link"]].map(([k, label]) => (
-              <button key={k} onClick={() => setKind(k)} className={`py-1.5 rounded-full text-xs font-bold ${kind === k ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}>{label}</button>
+              <button key={k} onClick={() => setKind(k)} aria-pressed={kind === k} className={`min-h-[40px] rounded-full text-xs font-bold ${kind === k ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}>{label}</button>
             ))}
           </div>
         )}
@@ -102,11 +102,11 @@ export const LibraryItemForm = ({ initial, activeTeamId, folders, onSave, onClos
           </label>
         )}
         {kind === "link" && (
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://drive.google.com/…" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+          <input value={url} onChange={(e) => setUrl(e.target.value)} type="url" inputMode="url" placeholder="https://drive.google.com/…" aria-label="Link" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
         )}
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (e.g. Set-piece playbook)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (e.g. Set-piece playbook)" aria-label="Title" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
         <div>
-          <input value={folder} onChange={(e) => setFolder(e.target.value)} list="library-folders" placeholder="Folder (pick or type a new one)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+          <input value={folder} onChange={(e) => setFolder(e.target.value)} list="library-folders" placeholder="Folder (pick or type a new one)" aria-label="Folder" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
           <datalist id="library-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
         </div>
         <AutoGrowTextarea value={desc} onChange={(e) => setDesc(e.target.value)} minRows={2} placeholder="Short note for the team (optional)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
@@ -115,14 +115,14 @@ export const LibraryItemForm = ({ initial, activeTeamId, folders, onSave, onClos
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Share with</span>
             <div className="grid grid-cols-2 gap-1 bg-slate-100 rounded-full p-1">
               {[["all", "All teams"], [activeTeamId, `${getTeamShortName(activeTeamId)} only`]].map(([k, label]) => (
-                <button key={k} onClick={() => setScope(k)} className={`py-1.5 rounded-full text-xs font-bold ${scope === k ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}>{label}</button>
+                <button key={k} onClick={() => setScope(k)} aria-pressed={scope === k} className={`min-h-[40px] rounded-full text-xs font-bold ${scope === k ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}>{label}</button>
               ))}
             </div>
           </div>
         )}
         {!editing && (
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} /> Notify players
+          <label className="flex items-center gap-2 min-h-[44px] text-sm text-slate-700">
+            <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="w-5 h-5" /> Notify players
           </label>
         )}
         {err && <p className="text-xs text-red-600">{err}</p>}
@@ -153,7 +153,7 @@ export const SendToChatSheet = ({ label, chatGroups = [], onSend, onClose, note 
       <div className="bg-white rounded-3xl w-full max-w-md max-h-[80vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between gap-2">
           <h3 className="font-bold text-base text-slate-900 truncate">Send {label} to…</h3>
-          <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <div className="p-4 space-y-2">
           {channels.map((ch) => (
@@ -214,7 +214,7 @@ export const LibraryPage = ({ user, items = [], activeTeamId, addItem, updateIte
         </div>
         {isAdmin && <button onClick={() => setForm({})} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full text-white flex items-center gap-1 flex-shrink-0" style={{ backgroundColor: COLORS.primary }}><Plus className="w-3 h-3" /> Share</button>}
       </div>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search documents…" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search documents…" aria-label="Search documents" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white" />
       {pills.length > 1 && (
         <div className="flex gap-1.5 overflow-x-auto -mx-5 px-5 pb-1">
           {pills.map((f) => (
@@ -253,18 +253,18 @@ export const LibraryPage = ({ user, items = [], activeTeamId, addItem, updateIte
                     </div>
                     {i.desc && <div className="text-[11px] text-slate-600 line-clamp-2 mt-0.5">{i.desc}</div>}
                   </a>
-                  <a href={i.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${i.title}`} className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: COLORS.bg, color: COLORS.primary }}>
+                  <a href={i.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${i.title}`} className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: COLORS.bg, color: COLORS.primary }}>
                     {isLink ? <ExternalLink className="w-4 h-4" /> : <Download className="w-4 h-4" />}
                   </a>
                   {onSendToChat && (
-                    <button onClick={() => sendDoc(i)} aria-label={`Send ${i.title} to a chat`} title="Send to a chat" className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: COLORS.bg, color: COLORS.primary }}>
+                    <button onClick={() => sendDoc(i)} aria-label={`Send ${i.title} to a chat`} className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: COLORS.bg, color: COLORS.primary }}>
                       <Send className="w-4 h-4" />
                     </button>
                   )}
                   {isAdmin && (
-                    <div className="flex flex-col gap-1 flex-shrink-0">
-                      <button onClick={() => setForm(i)} aria-label={`Edit ${i.title}`} className="text-slate-300 hover:text-slate-600"><Pencil className="w-3.5 h-3.5" /></button>
-                      <button onClick={() => remove(i)} aria-label={`Delete ${i.title}`} className="text-slate-300 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
+                    <div className="flex flex-col flex-shrink-0 -my-2 -mr-2">
+                      <button onClick={() => setForm(i)} aria-label={`Edit ${i.title}`} className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
+                      <button onClick={() => remove(i)} aria-label={`Delete ${i.title}`} className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   )}
                 </li>
@@ -448,7 +448,8 @@ export const VideosPage = ({ user, videos, addVideo, updateVideo, deleteVideo, i
   };
   const filtered = videos.filter((v) => v.cat === cat && (subfolder === "All" || v.subfolder === subfolder));
   const add = async () => {
-    if (!form.title.trim()) return;
+    if (!form.title.trim()) { toast("Give the video a title."); return; }
+    if (form.url.trim() && !isHttpUrl(form.url.trim())) { toast("Enter a full link starting with https://"); return; }
     try {
       const data = { ...form, title: form.title.trim(), url: form.url.trim(), desc: form.desc.trim() };
       if (editingVideoId) await updateVideo(editingVideoId, data);
@@ -486,7 +487,7 @@ export const VideosPage = ({ user, videos, addVideo, updateVideo, deleteVideo, i
               Upload CSV
               <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => setCsvText(String(r.result)); r.readAsText(f); }} />
             </label>
-            <button onClick={() => setCsvText(VIDEO_CSV_TEMPLATE)} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Fill Example</button>
+            <button onClick={() => setCsvText(VIDEO_CSV_TEMPLATE)} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Fill example</button>
             <button onClick={doImport} className="flex-1 py-2 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Import</button>
           </div>
           {importMsg && <p className="text-[10px] font-semibold px-1" style={{ color: importMsg.startsWith("Imported") ? COLORS.success : "#dc2626" }}>{importMsg}</p>}
@@ -508,7 +509,7 @@ export const VideosPage = ({ user, videos, addVideo, updateVideo, deleteVideo, i
           <input list="video-subfolders" value={form.subfolder} onChange={(e) => setForm({ ...form, subfolder: e.target.value })} placeholder="Subfolder (optional, e.g. Opponents 2026)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
           <datalist id="video-subfolders">{subfolders.filter((s) => s !== "All").map((s) => <option key={s} value={s} />)}</datalist>
           <input value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} placeholder="Short description" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
-          <div className="flex gap-2"><button onClick={cancelEditVideo} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Cancel</button><button onClick={add} className="flex-1 py-2 rounded-full text-xs font-bold text-white" style={{ backgroundColor: COLORS.primary }}>{editingVideoId ? "Save Changes" : "Publish"}</button></div>
+          <div className="flex gap-2"><button onClick={cancelEditVideo} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Cancel</button><button onClick={add} className="flex-1 py-2 rounded-full text-xs font-bold text-white" style={{ backgroundColor: COLORS.primary }}>{editingVideoId ? "Save changes" : "Publish"}</button></div>
         </div></div>
       )}
 
@@ -584,10 +585,10 @@ export const VideosPage = ({ user, videos, addVideo, updateVideo, deleteVideo, i
             {filtered.map((v) => {
               const Icon = CAT_ICON[v.cat] || Video;
               return (
-                <div key={v.id} ref={v.id === focus?.videoId ? focusRef : undefined} className={`bg-white rounded-2xl p-4 shadow-sm border relative ${v.id === focus?.videoId ? "border-transparent ring-2" : "border-slate-100"} ${onSendToChat ? "pb-11" : ""}`} style={v.id === focus?.videoId ? { "--tw-ring-color": COLORS.accent } : undefined}>
+                <div key={v.id} ref={v.id === focus?.videoId ? focusRef : undefined} className={`bg-white rounded-2xl p-4 shadow-sm border relative ${v.id === focus?.videoId ? "border-transparent ring-2" : "border-slate-100"} ${onSendToChat ? "pb-12" : ""}`} style={v.id === focus?.videoId ? { "--tw-ring-color": COLORS.accent } : undefined}>
                   <button onClick={() => setModal(v)} className="text-left w-full">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-3" style={{ backgroundColor: COLORS.accentSoft }}><Icon className="w-5 h-5" style={{ color: COLORS.accent }} /></div>
-                    <h4 className="font-bold text-sm text-slate-900 leading-tight pr-4">{v.title}</h4>
+                    <h4 className={`font-bold text-sm text-slate-900 leading-tight ${isAdmin ? "pr-14" : ""}`}>{v.title}</h4>
                     <div className="flex items-center gap-2 mt-2">
                       <span className="text-[10px] font-semibold text-slate-500 uppercase">{v.dur}</span><span className="text-[10px] text-slate-300">·</span>
                       <span className={`text-[10px] font-bold uppercase ${v.diff === "Easy" ? "text-emerald-600" : v.diff === "Medium" ? "text-orange-500" : "text-red-500"}`}>{v.diff}</span>
@@ -595,14 +596,14 @@ export const VideosPage = ({ user, videos, addVideo, updateVideo, deleteVideo, i
                     {v.desc && <p className="text-[11px] text-slate-500 mt-1.5 leading-snug line-clamp-2">{v.desc}</p>}
                   </button>
                   {onSendToChat && (
-                    <button onClick={(e) => { e.stopPropagation(); sendVideo(v); }} aria-label={`Send ${v.title} to a chat`} title="Send to a chat" className="absolute bottom-3 right-3 w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: COLORS.bg, color: COLORS.primary }}>
+                    <button onClick={(e) => { e.stopPropagation(); sendVideo(v); }} aria-label={`Send ${v.title} to a chat`} className="absolute bottom-1 right-1 w-11 h-11 rounded-full flex items-center justify-center" style={{ backgroundColor: COLORS.bg, color: COLORS.primary }}>
                       <Send className="w-4 h-4" />
                     </button>
                   )}
                   {isAdmin && (
-                    <div className="absolute top-3 right-3 flex gap-1.5">
-                      <button onClick={(e) => { e.stopPropagation(); startEditVideo(v); }} title="Edit" className="text-slate-300 hover:text-slate-600"><Pencil className="w-3.5 h-3.5" /></button>
-                      <button onClick={(e) => { e.stopPropagation(); del(v.id); }} title="Delete" className="text-slate-300 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
+                    <div className="absolute top-1 right-1 flex">
+                      <button onClick={(e) => { e.stopPropagation(); startEditVideo(v); }} aria-label={`Edit ${v.title}`} className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
+                      <button onClick={(e) => { e.stopPropagation(); del(v.id); }} aria-label={`Delete ${v.title}`} className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   )}
                 </div>
@@ -630,7 +631,7 @@ export const VideoModal = ({ item, onClose }) => {
       <div className="bg-white rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="p-5 flex items-start justify-between border-b border-slate-100">
           <div className="flex-1 pr-2"><span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>{item.cat}</span><h3 className="text-lg font-bold text-slate-900 mt-2 leading-tight">{item.title}</h3></div>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 -mt-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <div className="p-5 space-y-4">
           {embedUrl ? (

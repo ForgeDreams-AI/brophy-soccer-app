@@ -134,7 +134,13 @@ export function useAuth() {
 
   useEffect(() => {
     let unsubProfile = () => {};
+    // Bumped on every auth change (and on unmount). A callback still awaiting
+    // the profile when the user signs out or switches accounts must not go
+    // on to subscribe to — and show — the previous account's profile.
+    let gen = 0;
     const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
+      const myGen = ++gen;
+      const stale = () => myGen !== gen;
       unsubProfile();
       unsubProfile = () => {};
       if (!fbUser) {
@@ -153,6 +159,7 @@ export function useAuth() {
           if (snap.data().inviteCode) updateDoc(ref, { inviteCode: deleteField() }).catch(() => {}); // old profiles
         }
       } catch (e) {
+        if (stale()) return;
         // Never leave the app stuck on "Loading…": show why and sign out.
         const msg = e instanceof GateError
           ? e.message
@@ -166,6 +173,7 @@ export function useAuth() {
         try { await signOut(auth); } catch { /* already signed out */ }
         return;
       }
+      if (stale()) return;
 
       // Live profile: role / team / name / photo changes apply immediately,
       // no reload needed (an org admin's role edit, NameGate, Settings).
@@ -194,7 +202,7 @@ export function useAuth() {
         },
       );
     });
-    return () => { unsubProfile(); unsubAuth(); };
+    return () => { gen += 1; unsubProfile(); unsubAuth(); };
   }, []);
 
   const clearError = () => setError("");

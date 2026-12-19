@@ -144,3 +144,10 @@ describe("pro stats page", () => {
     expect(pub.box.every((r) => r.p === 1)).toBe(true);
   });
 });
+
+describe("upcoming games on a doubleheader day", () => {
+  it("only hides the scheduled game whose opponent already has a result that day", () => {
+    const sched = [{ date: "2026-12-12", title: "vs Jesuit", start: "15:00" }, { date: "2026-12-12", title: "vs Xavier", start: "18:00" }];
+    expect(upcomingGames(sched, [{ date: "2026-12-12", opponent: "Jesuit" }], "2026-12-12").map((e) => e.title)).toEqual(["vs Xavier"]);
+  });
+});

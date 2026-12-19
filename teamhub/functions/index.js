@@ -103,7 +103,16 @@ async function sendBatch(tokens, tokenToUid, data, urgent) {
     },
     tokens,
   };
-  const resp = await getMessaging().sendEachForMulticast(message);
+  // FCM takes at most 500 tokens per multicast (an all-teams library push
+  // can exceed that); send in chunks and stitch the responses back together.
+  const responses = [];
+  let successCount = 0;
+  for (let i = 0; i < tokens.length; i += 500) {
+    const r = await getMessaging().sendEachForMulticast({ ...message, tokens: tokens.slice(i, i + 500) });
+    successCount += r.successCount;
+    responses.push(...r.responses);
+  }
+  const resp = { successCount, responses };
   console.log(`Sent ${resp.successCount} / ${tokens.length}`);
 
   // Prune invalid tokens from their owners' user docs.
@@ -217,6 +226,9 @@ async function tokensForAudience(visibleTo, { teamId, excludeUid } = {}) {
 // snapshot of its channel's audience at post time. Re-resolving would let a
 // notification reach a phone that can't open what it's announcing.
 async function tokensForAudienceKeys(audienceKeys, { teamId, excludeUid } = {}) {
+  // Fail closed like collectTokens: a doc with no team pushes to nobody
+  // (without this, its uid/email keys skipped the on-team filter below).
+  if (!teamId) return { tokens: [], tokenToUid: new Map() };
   const keys = Array.isArray(audienceKeys) ? audienceKeys.filter(Boolean) : [];
   if (!keys.length || keys.includes("*")) return collectTokens({ teamId, excludeUid });
   const uids = new Set(keys.filter((k) => k.startsWith("uid:")).map((k) => k.slice(4)));
@@ -228,10 +240,8 @@ async function tokensForAudienceKeys(audienceKeys, { teamId, excludeUid } = {}) 
   // Only people ON this team: a doc's audience keys are written by a client,
   // so without this a coach of one team could aim a push at another team's
   // player by uid or email (security review 2026-12-03).
-  if (teamId) {
-    const onTeam = new Set((await db.collection("users").where("teamIds", "array-contains", teamId).get()).docs.map((d) => d.id));
-    for (const u of [...uids]) if (!onTeam.has(u)) uids.delete(u);
-  }
+  const onTeam = await teamMemberUidSet(teamId);
+  for (const u of [...uids]) if (!onTeam.has(u)) uids.delete(u);
   (await coachUidsForTeam(teamId)).forEach((uid) => uids.add(uid));
   return tokensForUids([...uids], { excludeUid });
 }
@@ -658,9 +668,11 @@ const WELLNESS_NUDGE_HOUR = 8;
 
 exports.runScheduled = onSchedule("every 1 minutes", async () => {
   const now = Timestamp.now();
-  await processScheduledItems(now);
-  await processPushNotifications(now);
-  await processWellnessNudges();
+  // Each pass on its own: one failing (a missing index, a bad doc) must not
+  // stop the others — coach pushes and nudges would otherwise silently stall.
+  await processScheduledItems(now).catch((e) => console.error("scheduled items failed:", e));
+  await processPushNotifications(now).catch((e) => console.error("push notifications failed:", e));
+  await processWellnessNudges().catch((e) => console.error("wellness nudges failed:", e));
   await processWeeklySummary().catch((e) => console.error("weekly summary failed:", e));
 });
 
@@ -774,7 +786,9 @@ async function processScheduledItems(now) {
         const tz = d.tz || TEAM_TZ;
         const cur = partsInTz(d.sendAt.toDate(), tz);
         const next = nextRecurring(Date.now(), days, +cur.hour % 24, +cur.minute, tz);
-        if (next) await doc.ref.update({ sendAt: Timestamp.fromMillis(next), lastSentAt: Timestamp.now() });
+        // A successful send clears old failures, so a recurring reminder
+        // isn't retired by failures spread over a whole season.
+        if (next) await doc.ref.update({ sendAt: Timestamp.fromMillis(next), lastSentAt: Timestamp.now(), failCount: 0 });
         else await doc.ref.update({ sent: true, sentAt: Timestamp.now() });
       } else {
         await doc.ref.update({ sent: true, sentAt: Timestamp.now() });
@@ -824,7 +838,7 @@ async function deliverPush(doc, d) {
       const tz = d.tz || TEAM_TZ;
       const [hh, mm] = String(r.time || "08:00").split(":").map((n) => parseInt(n, 10) || 0);
       const next = nextRecurring(Date.now(), days, hh, mm, tz);
-      if (next) await doc.ref.update({ status: "scheduled", sendAt: Timestamp.fromMillis(next), lastSentAt: Timestamp.now() });
+      if (next) await doc.ref.update({ status: "scheduled", sendAt: Timestamp.fromMillis(next), lastSentAt: Timestamp.now(), failCount: 0 });
       else await doc.ref.update({ status: "sent", sentAt: Timestamp.now() });
     } else {
       await doc.ref.update({ status: "sent", sentAt: Timestamp.now() });

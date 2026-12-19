@@ -19,7 +19,7 @@ const rec = (r) => `${r.w}–${r.d}–${r.l}`;
 export const Card = ({ title, hint, children }) => (
   <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
     {title && <h4 className="font-bold text-sm text-slate-900">{title}</h4>}
-    {hint && <p className="text-[11px] text-slate-400 mb-1.5">{hint}</p>}
+    {hint && <p className="text-[11px] text-slate-500 mb-1.5">{hint}</p>}
     <div className={title && !hint ? "mt-1.5" : ""}>{children}</div>
   </div>
 );
@@ -31,14 +31,14 @@ const Row = ({ label, value, sub }) => (
 );
 const Meter = ({ label, value, right }) => (
   <div className="py-1.5">
-    <div className="flex justify-between text-sm"><span className="text-slate-700">{label}</span><span className="font-black tabular-nums">{value == null ? "–" : `${value}%`}{right ? <span className="text-slate-400 font-semibold"> {right}</span> : null}</span></div>
+    <div className="flex justify-between text-sm"><span className="text-slate-700">{label}</span><span className="font-black tabular-nums">{value == null ? "–" : `${value}%`}{right ? <span className="text-slate-500 font-semibold"> {right}</span> : null}</span></div>
     <div className="h-2 rounded-full bg-slate-200 mt-1 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${value || 0}%`, backgroundColor: RED }} /></div>
   </div>
 );
 const Chip = ({ r }) => (
   <span className={`w-8 h-8 rounded-lg inline-flex items-center justify-center text-xs font-black ${r === "W" ? "bg-emerald-100 text-emerald-700" : r === "L" ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600"}`}>{r}</span>
 );
-const Empty = ({ children }) => <p className="text-sm text-slate-400 text-center py-3">{children}</p>;
+const Empty = ({ children }) => <p className="text-sm text-slate-500 text-center py-3">{children}</p>;
 
 // One metric game by game: a bar per game (oldest → newest) with the latest
 // value and whether the last 3 games are up or down on the ones before.
@@ -55,7 +55,7 @@ const TrendRow = ({ label, rows, field, unit = "", minDelta = 3, downIsGood = fa
         <span className="text-sm text-slate-700">{label}</span>
         <span className="text-sm font-black tabular-nums text-slate-900">{have[have.length - 1]}{unit}
           {tr && tr.dir !== "flat" && <span className={`ml-1.5 text-[11px] font-bold ${good ? "text-emerald-600" : "text-red-600"}`}>{tr.dir === "up" ? "▲" : "▼"} {Math.abs(tr.delta)}{unit}</span>}
-          {tr && tr.dir === "flat" && <span className="ml-1.5 text-[11px] font-bold text-slate-400">steady</span>}
+          {tr && tr.dir === "flat" && <span className="ml-1.5 text-[11px] font-bold text-slate-500">steady</span>}
         </span>
       </div>
       <div className="flex items-end gap-1 h-9 mt-1" aria-hidden="true">
@@ -69,7 +69,7 @@ const TrendRow = ({ label, rows, field, unit = "", minDelta = 3, downIsGood = fa
 const TrendCard = ({ title, hint, rows, children }) => rows.length < 2 ? null : (
   <Card title={title} hint={hint}>
     {children}
-    <div className="flex gap-1 mt-1.5">{rows.map((r) => <span key={r.id} className="flex-1 text-[8px] font-bold text-slate-400 text-center truncate">{String(r.opponent).slice(0, 3).toUpperCase()}</span>)}</div>
+    <div className="flex gap-1 mt-1.5">{rows.map((r) => <span key={r.id} className="flex-1 text-[9px] font-semibold text-slate-500 text-center truncate">{String(r.opponent).slice(0, 3).toUpperCase()}</span>)}</div>
   </Card>
 );
 
@@ -88,7 +88,7 @@ export function ShotInsights({ shots, events }) {
       )}
       {src && (src.afterPass.shots + src.afterWin.shots + src.other.shots) > 0 && (
         <div className="mt-2">
-          <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mt-1">How shots started</div>
+          <div className="text-[12px] font-semibold text-slate-500 mt-1">How shots started</div>
           <Row label="Right after a pass" value={`${src.afterPass.goals}/${src.afterPass.shots}`} sub="goals / shots" />
           <Row label="Right after winning the ball" value={`${src.afterWin.goals}/${src.afterWin.shots}`} />
           <Row label="Other (set pieces, rebounds…)" value={`${src.other.goals}/${src.other.shots}`} />
@@ -147,7 +147,7 @@ function PassingInsights({ events, games, playerById }) {
         <Meter label="2nd half" value={pc.half2} />
         {halves && (halves[1] != null || halves[2] != null) && (
           <>
-            <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mt-2">Possession by half</div>
+            <div className="text-[12px] font-semibold text-slate-500 mt-2">Possession by half</div>
             <Meter label="1st half" value={halves[1]} />
             <Meter label="2nd half" value={halves[2]} />
           </>
@@ -178,9 +178,9 @@ function PassingInsights({ events, games, playerById }) {
       <Card title="Turnovers & regains" hint="Within a minute, before the ball changed hands again">
         <Row label="Lost balls that led to an opponent shot" value={`${td.total.toShot}/${td.total.lost}`} sub={td.total.toGoal ? `${td.total.toGoal} led to a goal` : ""} />
         <Row label="Won balls that led to our shot" value={`${rv.total.toShot}/${rv.total.won}`} sub={rv.total.toGoal ? `${rv.total.toGoal} led to a goal` : ""} />
-        {costly.length > 0 && <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mt-2">Turnovers that cost a shot</div>}
+        {costly.length > 0 && <div className="text-[12px] font-semibold text-slate-500 mt-2">Turnovers that cost a shot</div>}
         {costly.map(([u, v]) => <Row key={u} label={short(playerById[u]?.name) || "?"} value={`${v.toShot}`} sub={`of ${v.lost} lost${v.toGoal ? ` · ${v.toGoal} goal` : ""}`} />)}
-        {regainers.length > 0 && <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mt-2">Regains that created a shot</div>}
+        {regainers.length > 0 && <div className="text-[12px] font-semibold text-slate-500 mt-2">Regains that created a shot</div>}
         {regainers.map(([u, v]) => <Row key={u} label={short(playerById[u]?.name) || "?"} value={`${v.toShot}`} sub={`of ${v.won} won${v.toGoal ? ` · ${v.toGoal} goal` : ""}`} />)}
       </Card>
     </>
@@ -214,13 +214,15 @@ export function GameInsights({ game, events, playerById }) {
   const st = scoreStates([game], { [game.id]: events });
   return (
     <div className="space-y-4">
-      <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-500 px-1">Insights</h4>
+      <h4 className="text-[12px] font-semibold text-slate-500 px-1">Insights</h4>
       <ShotInsights shots={shots} events={events} />
       <GoalTypeInsights events={events} />
       <PassingInsights events={events} games={[game]} playerById={playerById} />
       <PassDirectionInsights game={game} events={events} playerById={playerById} />
       <Card title="Game state" hint="Minutes spent and shots taken while winning / drawing / losing">
-        {Object.entries(st).filter(([, v]) => v.min > 0).map(([k, v]) => <Row key={k} label={k[0].toUpperCase() + k.slice(1)} value={`${v.min} min`} sub={`shots ${v.shots} · against ${v.oppShots}`} />)}
+        {Object.values(st).some((v) => v.min > 0)
+          ? Object.entries(st).filter(([, v]) => v.min > 0).map(([k, v]) => <Row key={k} label={k[0].toUpperCase() + k.slice(1)} value={`${v.min} min`} sub={`shots ${v.shots} · against ${v.oppShots}`} />)
+          : <Empty>Shows once the clock has run.</Empty>}
       </Card>
     </div>
   );
@@ -253,19 +255,19 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
     return (
       <div className="space-y-4">
         <Card title="Form" hint="Last 5 finished games">
-          <div className="flex gap-1.5">{t.form.length ? t.form.map((f) => <Chip key={f.id} r={f.r} />) : <span className="text-sm text-slate-400">No finished games</span>}</div>
+          <div className="flex gap-1.5">{t.form.length ? t.form.map((f) => <Chip key={f.id} r={f.r} />) : <span className="text-sm text-slate-500">No finished games</span>}</div>
           <div className="grid grid-cols-3 gap-2 mt-3 text-center">
-            <div><div className="text-lg font-black">{t.gfPerGame ?? "–"}</div><div className="text-[10px] font-bold text-slate-500 uppercase">Goals for / game</div></div>
-            <div><div className="text-lg font-black">{t.gaPerGame ?? "–"}</div><div className="text-[10px] font-bold text-slate-500 uppercase">Against / game</div></div>
-            <div><div className="text-lg font-black">{t.cleanSheets}</div><div className="text-[10px] font-bold text-slate-500 uppercase">Clean sheets</div></div>
+            <div><div className="text-lg font-black">{t.gfPerGame ?? "–"}</div><div className="text-[11px] font-semibold text-slate-500">Goals for / game</div></div>
+            <div><div className="text-lg font-black">{t.gaPerGame ?? "–"}</div><div className="text-[11px] font-semibold text-slate-500">Against / game</div></div>
+            <div><div className="text-lg font-black">{t.cleanSheets}</div><div className="text-[11px] font-semibold text-slate-500">Clean sheets</div></div>
           </div>
         </Card>
         {tot.games > 0 && (
           <Card title="Season totals" hint={`${tot.games} finished game${tot.games === 1 ? "" : "s"} · record ${rec(t.all)}`}>
             <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1.5 text-sm items-center">
               <span />
-              <span className="text-[10px] font-black uppercase text-slate-500 text-right">Brophy</span>
-              <span className="text-[10px] font-black uppercase text-slate-500 text-right">Opp</span>
+              <span className="text-[11px] font-semibold text-slate-500 text-right">Brophy</span>
+              <span className="text-[11px] font-semibold text-slate-500 text-right">Opp</span>
               {totalRows.map(([label, a, b]) => (
                 <Fragment key={label}>
                   <span className="text-slate-600">{label}</span>
@@ -351,7 +353,8 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
   const pp = pairPlusMinus(games, eventsByGame, ids, 30);
   const si = subImpact(games, eventsByGame);
   const ml = minutesLoad(games, eventsByGame, ids);
-  const xi = groups ? bestXI(sr, { GK: groups.GK.map((p) => p.id), DEF: groups.DEF.map((p) => p.id), MID: groups.MID.map((p) => p.id), FWD: groups.FWD.map((p) => p.id) }) : null;
+  const idsIn = (k) => (groups?.[k] || []).map((p) => p.id);
+  const xi = groups ? bestXI(sr, { GK: idsIn("GK"), DEF: idsIn("DEF"), MID: idsIn("MID"), FWD: idsIn("FWD") }) : null;
   const starters = ids.filter((u) => sr[u]?.starts.games > 0).sort((a, b) => (sr[b].starts.ppg - sr[a].starts.ppg) || (sr[b].starts.games - sr[a].starts.games));
   const heavy = ids.filter((u) => ml[u]?.heavy);
   return (
@@ -372,7 +375,7 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
         {pp.best.length ? pp.best.map((p) => <Row key={`${p.a}${p.b}`} label={`${short(playerById[p.a]?.name)} + ${short(playerById[p.b]?.name)}`} value={sign(p.diff)} sub={`${p.minutes} min · ${p.gf}–${p.ga}`} />) : <Empty>Not enough minutes together yet.</Empty>}
         {pp.worst.length > 0 && pp.worst[0].diff < 0 && (
           <>
-            <div className="text-[11px] font-black uppercase tracking-wider text-slate-500 mt-2">Toughest pairs</div>
+            <div className="text-[12px] font-semibold text-slate-500 mt-2">Toughest pairs</div>
             {pp.worst.filter((p) => p.diff < 0).map((p) => <Row key={`w${p.a}${p.b}`} label={`${short(playerById[p.a]?.name)} + ${short(playerById[p.b]?.name)}`} value={sign(p.diff)} sub={`${p.minutes} min · ${p.gf}–${p.ga}`} />)}
           </>
         )}
@@ -383,9 +386,9 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
         )) : <Empty>No subs recorded yet.</Empty>}
       </Card>
       <Card title="Minutes load" hint="Season minutes · last 3 games (⚠ = full games in each of the last 3)">
-        {ids.filter((u) => ml[u]?.season > 0).sort((a, b) => ml[b].season - ml[a].season).map((u) => (
-          <Row key={u} label={`${heavy.includes(u) ? "⚠ " : ""}${playerById[u]?.name}`} value={`${ml[u].season} min`} sub={`last 3: ${ml[u].last3.map((x) => x.m).join(" · ")}`} />
-        ))}
+        {ids.some((u) => ml[u]?.season > 0) ? ids.filter((u) => ml[u]?.season > 0).sort((a, b) => ml[b].season - ml[a].season).map((u) => (
+          <Row key={u} label={`${heavy.includes(u) ? "⚠ " : ""}${playerById[u]?.name || "Player"}`} value={`${ml[u].season} min`} sub={`last 3: ${ml[u].last3.map((x) => x.m).join(" · ")}`} />
+        )) : <Empty>No minutes recorded yet.</Empty>}
       </Card>
     </div>
   );
@@ -397,7 +400,7 @@ export function PlayerInsights({ uid, games, eventsByGame }) {
   const myShots = allEvents.filter((e) => e.uid === uid && ["goal", "shot_on", "shot_off"].includes(e.type) && e.how !== "own");
   const td = turnoverDamage(allEvents).perPlayer[uid];
   const rv = regainValue(allEvents).perPlayer[uid];
-  const sr = startRecords(games, eventsByGame, [uid])[uid];
+  const sr = startRecords(games, eventsByGame, [uid])[uid] || { starts: { games: 0 }, without: { games: 0 } };
   const si = subImpact(games, eventsByGame)[uid];
   const ml = minutesLoad(games, eventsByGame, [uid])[uid];
   const trends = playerTrends(uid, games, eventsByGame).slice(-10).map((r) => ({ ...r, ga: r.goals + r.assists }));

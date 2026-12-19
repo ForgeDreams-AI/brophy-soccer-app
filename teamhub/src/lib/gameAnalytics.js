@@ -1,7 +1,7 @@
 // ─── Game analytics (derived only) ─────────────────────────────────────────
 // Deeper numbers worked out from the same game + event docs the tracker
 // already records. Nothing here needs a new tap.
-import { score, onFieldSpells, clockMs, minutesPlayed, NON_PLAY, teamTotals, playerLines, plusMinus, gameResult, goalHow } from "./gameStats";
+import { score, onFieldSpells, clockMs, minutesPlayed, NON_PLAY, teamTotals, playerLines, plusMinus, gameResult, goalHow, oppShotMarks, MAX_GAME_MS } from "./gameStats";
 import { passTactics } from "./formations";
 
 const MIN = 60000;
@@ -98,7 +98,7 @@ export function passCompletion(events) {
   for (const e of events) {
     if (e.type !== "pass" && e.type !== "lost") continue;
     const k = e.type === "pass" ? "p" : "l";
-    by.all[k] += 1; by[e.half >= 2 ? 2 : 1][k] += 1; // overtime counts with the 2nd half
+    by.all[k] += 1; by[eventHalf(e)][k] += 1; // overtime counts with the 2nd half
   }
   return { all: pct(by.all.p, by.all.p + by.all.l), half1: pct(by[1].p, by[1].p + by[1].l), half2: pct(by[2].p, by[2].p + by[2].l), passes: by.all.p, lost: by.all.l };
 }
@@ -267,13 +267,15 @@ export function regainValue(events, windowMs = MIN) {
 // possession.byHalf; older games don't have it).
 export function possessionByHalf(game, now = Date.now()) {
   const pos = game?.possession || {};
-  const by = JSON.parse(JSON.stringify(pos.byHalf || {}));
-  if (pos.holder && pos.since != null) {
-    const h = String(pos.half || 1); by[h] = by[h] || { us: 0, them: 0 };
-    by[h][pos.holder] += Math.max(0, now - pos.since);
-  }
+  // Overtime (halves 3 and 4) counts with the 2nd half, as everywhere else.
+  const by = { 1: { us: 0, them: 0 }, 2: { us: 0, them: 0 } };
+  const add = (half, side, ms) => { if (side === "us" || side === "them") by[Number(half) >= 2 ? 2 : 1][side] += Number(ms) || 0; };
+  for (const [h, v] of Object.entries(pos.byHalf || {})) { add(h, "us", v?.us); add(h, "them", v?.them); }
+  // The open stretch is capped like possessionTotals: a holder left
+  // running for days adds at most one full game.
+  if (pos.holder && pos.since != null) add(pos.half || 1, pos.holder, Math.min(Math.max(0, now - pos.since), MAX_GAME_MS));
   const out = {};
-  for (const h of ["1", "2"]) { const v = by[h]; if (v && (v.us || v.them)) out[h] = pct(v.us, v.us + v.them); }
+  for (const h of ["1", "2"]) { const v = by[h]; if (v.us || v.them) out[h] = pct(v.us, v.us + v.them); }
   return out;
 }
 
@@ -289,7 +291,7 @@ export function goalsByPeriod(games, eventsByGame) {
       const i = PERIODS.findIndex(([, a, b]) => m >= a && m < b);
       const k = e.type === "goal" ? "for" : "against";
       rows[i < 0 ? rows.length - 1 : i][k] += 1;
-      halves[e.half >= 2 ? 2 : 1][k] += 1;
+      halves[eventHalf(e)][k] += 1;
     }
   }
   return { periods: rows, halves };
@@ -403,10 +405,12 @@ export function minutesLoad(games, eventsByGame, playerIds, now = Date.now()) {
   for (const g of sorted) {
     const ev = eventsByGame[g.id] || [];
     const endMs = clockMs(g.clock, now);
+    if (endMs <= 0) continue; // not kicked off yet: no minutes for anyone
     const mins = minutesPlayed(g.starters || [], ev, endMs);
     const full = Math.max(1, Math.round(endMs / MIN));
     for (const u of playerIds) {
-      const m = mins[u] || 0;
+      if (!(u in mins)) continue; // their last 3 = the last 3 games they played in
+      const m = mins[u];
       per[u].season += m;
       if (per[u].last3.length < 3) per[u].last3.push({ m, full });
     }
@@ -438,7 +442,7 @@ export function teamSeason(games, eventsByGame, keeperIds = []) {
       const k = (keepers[gk] = keepers[gk] || { games: 0, saves: 0, conceded: 0, cleanSheets: 0 });
       const ga = plusMinus(g, ev, gk).ga;
       k.games += 1; k.conceded += ga;
-      if (s.them === 0 && (g.starters || []).includes(gk)) k.cleanSheets += 1;
+      if (s.them === 0) k.cleanSheets += 1; // every keeper who played in a shutout
       k.saves += ev.filter((e) => e.type === "save" && e.uid === gk).length;
     }
     for (const e of ev) {
@@ -705,9 +709,7 @@ export function topPerformers(game, events, ratings = {}, now = Date.now()) {
 export function opponentScoutingLine(game, events) {
   const name = game?.opponent || "They";
   const t = teamTotals(game, events);
-  const marks = events
-    .filter((e) => ["opp_goal", "save", "opp_shot"].includes(e.type) && e.x != null && e.y != null)
-    .map((e) => ({ x: e.x, y: e.y, type: e.type === "opp_goal" ? "goal" : "shot" }));
+  const marks = oppShotMarks(events); // own goals are not their shots
   const facts = [];
   if (marks.length >= 4) {
     const dz = dangerZones(marks);

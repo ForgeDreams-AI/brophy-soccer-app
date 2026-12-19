@@ -4,6 +4,8 @@
 // Score, possession %, minutes and every stat are DERIVED from those, so
 // undo (= delete the event) always fixes everything.
 
+import { slotTimeline } from "./formations.js";
+
 // Player actions, in the order the buttons appear.
 export const PLAYER_ACTIONS = [
   { id: "goal", label: "Goal", short: "G", needsSpot: true, tone: "goal", group: "Attacking" },
@@ -75,7 +77,7 @@ export function gameResult(s, game) {
 export const pensText = (game) => { const p = shootoutScore(game); return p ? `PK ${p.us}–${p.them}` : ""; };
 // Opponent shots that have a spot, in the shot-map shape (goal / on / off).
 export const oppShotMarks = (events) => events
-  .filter((e) => ["opp_goal", "save", "opp_shot"].includes(e.type) && e.x != null && e.y != null)
+  .filter((e) => ["opp_goal", "save", "opp_shot"].includes(e.type) && !isOwnGoal(e) && e.x != null && e.y != null)
   .map((e) => ({ id: e.id, x: e.x, y: e.y, ms: e.ms, uid: e.type === "save" ? e.uid : null, type: e.type === "opp_goal" ? "goal" : e.type === "save" ? "shot_on" : "shot_off" }));
 // How goals were scored, for and against: { for: { open, corner, fk, pen, own, unknown }, against: {…} }.
 export function goalHow(events) {
@@ -141,7 +143,9 @@ export function switchPossession(pos, holder, now = Date.now()) {
   if (pos?.holder && pos.since != null) {
     const k = String(half);
     const cur = byHalf[k] || { us: 0, them: 0 };
-    byHalf[k] = { ...cur, [pos.holder]: (cur[pos.holder] || 0) + Math.max(0, now - pos.since) };
+    // Same cap as the totals: a holder left running for days adds at most
+    // one full game, so the half split can't drift from the overall number.
+    byHalf[k] = { ...cur, [pos.holder]: (cur[pos.holder] || 0) + Math.min(Math.max(0, now - pos.since), MAX_GAME_MS) };
   }
   return { holder: holder || null, since: holder ? now : null, usMs: t.usMs, themMs: t.themMs, byHalf, half };
 }
@@ -256,23 +260,30 @@ export function playerLines(game, events, now = Date.now()) {
 }
 
 // Team totals for one game.
-// Was the shot their keeper saved already logged as our "shot on target"?
-// Same match minute window (30 s of clock, or 30 s of real time when the
-// clock wasn't running), no other save in between.
+// Their keeper's saves that were already logged as our "shot on target":
+// each save is paired with the latest unpaired shot on target before it in
+// the same match-minute window (30 s of clock, or 30 s of real time when the
+// clock wasn't running). A shot pairs with one save at most, so two logged
+// shots + two saves are two shots, and one logged shot + two saves are two.
 const SAVE_PAIR_MS = 30000;
-function savedShotLogged(save, events) {
+function loggedSaves(events) {
   const near = (a, b) => (a.ms != null && b.ms != null && Math.abs(a.ms - b.ms) <= SAVE_PAIR_MS)
     || (a.ts != null && b.ts != null && Math.abs(a.ts - b.ts) <= SAVE_PAIR_MS);
-  const before = (x) => (x.ts || 0) <= (save.ts || 0);
-  const shot = events.find((x) => x.type === "shot_on" && before(x) && near(x, save));
-  if (!shot) return false;
-  // Two saves for one logged shot: only the first one is that shot.
-  return !events.some((x) => x !== save && x.type === "opp_save" && before(x) && (x.ts || 0) >= (shot.ts || 0) && (x.ts || 0) < (save.ts || 0));
+  const shots = events.filter((x) => x.type === "shot_on").sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  const saves = events.filter((x) => x.type === "opp_save").sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  const used = new Set();
+  const paired = new Set();
+  for (const save of saves) {
+    const shot = shots.find((x) => !used.has(x) && (x.ts || 0) <= (save.ts || 0) && near(x, save));
+    if (shot) { used.add(shot); paired.add(save); }
+  }
+  return paired;
 }
 
 export function teamTotals(game, events, now = Date.now()) {
   // A save IS an opponent shot on target, so opponent shots = their goals +
   // our saves + "Opponent shot" taps (missed / blocked ones).
+  const paired = loggedSaves(events);
   const t = { goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, oppShotsOn: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, oppFouls: 0, oppYellow: 0, oppRed: 0, passes: 0, turnovers: 0, bigChances: 0, bigChancesMissed: 0, oppBigChances: 0, oppPasses: 0, oppKeyPasses: 0, oppSaves: 0, oppWon: 0, oppLost: 0, oppCrosses: 0, oppOffsides: 0 };
   for (const e of events) {
     if (e.type === "goal") { t.goals += 1; if (!isOwnGoal(e)) { t.shots += 1; t.shotsOn += 1; } }
@@ -297,7 +308,7 @@ export function teamTotals(game, events, now = Date.now()) {
     // Their keeper saving our shot is also our shot on target, unless that
     // shot was already logged on its own (Shot on target, then Keeper save):
     // then it's the same shot and isn't counted twice.
-    else if (e.type === "opp_save") { t.oppSaves += 1; if (!savedShotLogged(e, events)) { t.shots += 1; t.shotsOn += 1; } }
+    else if (e.type === "opp_save") { t.oppSaves += 1; if (!paired.has(e)) { t.shots += 1; t.shotsOn += 1; } }
     else if (e.type === "opp_pass") t.oppPasses += 1;
     else if (e.type === "opp_key_pass") t.oppKeyPasses += 1;
     else if (e.type === "opp_won") t.oppWon += 1;
@@ -363,6 +374,19 @@ export function plusMinus(game, events, uid, now = Date.now()) {
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
 
+// Did `uid` keep goal in this game? With a formation: they held the GK spot
+// at some point. Without one: 2+ saves and no attacking / passing stats (a
+// field player blocking one on the line isn't the keeper).
+function keptGoal(game, events, uid, l = {}) {
+  if (Array.isArray(game?.slots) && game.slots.length) {
+    const gk = game.slots.filter((s) => s.group === "GK").map((s) => s.id);
+    const { bySlot } = slotTimeline(game.slots, events);
+    return gk.some((id) => (bySlot[id] || []).some((sp) => sp.uid === uid));
+  }
+  const field = (l.goal || 0) + (l.assist || 0) + (l.shots || 0) + (l.pass || 0) + (l.key_pass || 0);
+  return (l.save || 0) >= 2 && field === 0;
+}
+
 // Season profile for one player across games (newest first in `log`).
 export function playerProfile(uid, games, eventsByGame, now = Date.now(), { isKeeper = false } = {}) {
   const totals = { games: 0, starts: 0, minutes: 0, goal: 0, assist: 0, shots: 0, shot_on: 0, shot_off: 0, pass: 0, key_pass: 0, won: 0, lost: 0, save: 0, foul: 0, yellow: 0, red: 0, shot_blocked: 0, big_chance: 0, big_chance_missed: 0, cross: 0, foul_won: 0, offside: 0, tackle: 0, interception: 0, clearance: 0, duel_won: 0, aerial_won: 0, gf: 0, ga: 0, received: 0, oppGoalsWhileKeeping: 0 };
@@ -383,7 +407,7 @@ export function playerProfile(uid, games, eventsByGame, now = Date.now(), { isKe
     if ((g.starters || []).includes(uid)) totals.starts += 1;
     for (const k of ["minutes", "goal", "assist", "shots", "shot_on", "shot_off", "shot_blocked", "big_chance", "big_chance_missed", "cross", "foul_won", "offside", "pass", "key_pass", "won", "lost", "tackle", "interception", "clearance", "duel_won", "aerial_won", "save", "foul", "yellow", "red"]) totals[k] += l[k] || 0;
     totals.gf += pm.gf; totals.ga += pm.ga;
-    if (isKeeper || (l.save || 0) > 0) totals.oppGoalsWhileKeeping += pm.ga; // keeper: goals conceded while they were on the field
+    if (isKeeper || keptGoal(g, ev, uid, l)) totals.oppGoalsWhileKeeping += pm.ga; // keeper: goals conceded while they were on the field
     for (const e of ev) {
       if (e.type === "pass" && e.uid === uid && e.toUid) passTo[e.toUid] = (passTo[e.toUid] || 0) + 1;
       if (e.type === "pass" && e.toUid === uid) { totals.received += 1; passFrom[e.uid] = (passFrom[e.uid] || 0) + 1; }

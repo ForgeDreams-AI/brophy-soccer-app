@@ -19,7 +19,7 @@ import { shareSheetPdf } from "../lib/sharePdf";
 import { toast } from "../lib/toast";
 
 const RED = "#980000";
-const lines = (t) => (t || "").split("\n").map((s) => s.trim()).filter(Boolean);
+const lines = (t) => String(t || "").split("\n").map((s) => s.trim()).filter(Boolean);
 const durLabel = (d) => {
   const s = String(d ?? "").trim();
   if (!s) return "";
@@ -44,7 +44,7 @@ export default function DrillPrintSheet({ drill, onClose }) {
     try {
       const safe = (drill.name || drill.title || "drill").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "drill";
       const res = await shareSheetPdf(`${safe}.pdf`);
-      if (res?.missingImages) toast(`${res.missingImages} picture${res.missingImages === 1 ? "" : "s"} couldn't be added to the PDF (Storage CORS isn't set up yet — see README).`);
+      if (res?.missingImages) toast(`${res.missingImages} picture${res.missingImages === 1 ? "" : "s"} couldn't be added to the PDF. The rest of the sheet is there.`);
     } catch (e) {
       toast("Couldn't make the PDF — " + (e?.message || "try again."));
     } finally {
@@ -72,7 +72,7 @@ export default function DrillPrintSheet({ drill, onClose }) {
     : (s.equipment || drill.equipment || "");
 
   const meta = [
-    s.lengthYd && s.widthYd ? { k: "Grid", v: `${s.lengthYd} × ${s.widthYd} yd` } : null,
+    s.lengthYd && s.widthYd ? { k: "Grid", v: `${s.lengthYd} × ${s.widthYd} yd` } : s.grid ? { k: "Grid", v: String(s.grid) } : null,
     s.teams ? { k: "Teams", v: String(s.teams) } : null,
     s.cones ? { k: "Cones", v: String(s.cones) } : null,
     s.balls ? { k: "Balls", v: String(s.balls) } : null,
@@ -112,11 +112,13 @@ export default function DrillPrintSheet({ drill, onClose }) {
         <div id="print-sheet" className="w-full max-w-[820px] bg-white text-slate-900 shadow-2xl px-6 py-6 sm:px-9 sm:py-8">
           <div className="flex items-start justify-between gap-3">
             <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Brophy College Prep · Soccer</p>
-            <span className="sheet-cat inline-block text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-full text-white flex-shrink-0" style={{ backgroundColor: RED }}>
-              {drill.cat}
-            </span>
+            {drill.cat ? (
+              <span className="sheet-cat inline-block text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-full text-white flex-shrink-0" style={{ backgroundColor: RED }}>
+                {drill.cat}
+              </span>
+            ) : null}
           </div>
-          <h1 className="mt-1 text-3xl font-black leading-tight" style={{ color: RED }}>{drill.title || drill.name}</h1>
+          <h1 className="mt-1 text-3xl font-black leading-tight" style={{ color: RED }}>{drill.title || drill.name || "Drill"}</h1>
           {drill.desc ? <p className="mt-2 text-sm text-slate-600 leading-relaxed">{drill.desc}</p> : null}
 
           {meta.length > 0 || equipText ? (
@@ -197,7 +199,7 @@ export default function DrillPrintSheet({ drill, onClose }) {
             </section>
           ) : null}
 
-          {(drill.cues || []).length > 0 && (
+          {Array.isArray(drill.cues) && drill.cues.length > 0 && (
             <section className="sheet-keep mt-5">
               <h2 className="text-xs font-black uppercase tracking-wider text-slate-500">Cues</h2>
               <ul className="mt-2 space-y-1.5">

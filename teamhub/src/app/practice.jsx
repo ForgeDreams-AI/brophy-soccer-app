@@ -119,7 +119,7 @@ export const DrillModal = ({ item, onClose }) => {
             >
               <Printer className="w-3.5 h-3.5" /> Print / Save PDF
             </button>
-            <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><X className="w-4 h-4" /></button>
+            <button onClick={onClose} aria-label="Close" className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><X className="w-4 h-4" /></button>
           </div>
         </div>
         <div className="p-5 space-y-4">
@@ -355,7 +355,7 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
             {newCat ? (
               <div className="flex gap-1">
                 <input autoFocus value={form.cat} onChange={(e) => setForm({ ...form, cat: e.target.value })} placeholder="New category" className="flex-1 min-w-0 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
-                <button type="button" onClick={() => { setNewCat(false); setForm({ ...form, cat: cats[0] || DRILL_CATS[0] }); }} className="px-2 rounded-lg bg-slate-100 text-slate-500" title="Back to list"><X className="w-4 h-4" /></button>
+                <button type="button" onClick={() => { setNewCat(false); setForm({ ...form, cat: cats[0] || DRILL_CATS[0] }); }} className="w-11 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center" aria-label="Back to the category list"><X className="w-4 h-4" /></button>
               </div>
             ) : (
               <select value={form.cat} onChange={(e) => { if (e.target.value === "__new__") { setNewCat(true); setForm({ ...form, cat: "" }); } else setForm({ ...form, cat: e.target.value }); }} className="border border-slate-200 rounded-lg px-3 py-2 text-sm">
@@ -406,7 +406,7 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
           <AutoGrowTextarea value={form.howTo} onChange={(e) => setForm({ ...form, howTo: e.target.value })} minRows={3} placeholder="How to run it — instructions" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
           <AutoGrowTextarea value={form.objectives} onChange={(e) => setForm({ ...form, objectives: e.target.value })} minRows={2} placeholder="Look for — one goal per line" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
           <AutoGrowTextarea value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} minRows={2} placeholder="Description" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-          <AutoGrowTextarea value={form.info} onChange={(e) => setForm({ ...form, info: e.target.value })} minRows={2} placeholder="How to run it" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+          <AutoGrowTextarea value={form.info} onChange={(e) => setForm({ ...form, info: e.target.value })} minRows={2} placeholder="Coach notes (optional)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
           <input value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} placeholder="Video URL (optional)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
 
           {/* Photo carousel uploads */}
@@ -415,7 +415,7 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
               {form.photos.map((src, i) => (
                 <div key={i} className="relative flex-shrink-0">
                   <img src={src} alt="" className="w-16 h-16 rounded-lg object-cover" />
-                  <button onClick={() => setForm((p) => ({ ...p, photos: p.photos.filter((_, j) => j !== i) }))} className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow"><X className="w-3 h-3 text-slate-500" /></button>
+                  <button onClick={() => setForm((p) => ({ ...p, photos: p.photos.filter((_, j) => j !== i) }))} aria-label={`Remove photo ${i + 1}`} className="absolute -top-1.5 -right-1.5 w-7 h-7 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow"><X className="w-3 h-3 text-slate-500" /></button>
                 </div>
               ))}
             </div>
@@ -438,18 +438,18 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
           {form.diagramImage ? (
             <div className="relative">
               <img src={form.diagramImage} alt="Diagram photo from the video" className="w-full rounded-xl border border-slate-100" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-              <button type="button" onClick={() => setForm((p) => ({ ...p, diagramImage: "" }))} className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/90 border border-slate-200 flex items-center justify-center shadow"><X className="w-3.5 h-3.5 text-slate-600" /></button>
+              <button type="button" onClick={() => setForm((p) => ({ ...p, diagramImage: "" }))} aria-label="Remove diagram photo" className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full bg-white/90 border border-slate-200 flex items-center justify-center shadow"><X className="w-3.5 h-3.5 text-slate-600" /></button>
             </div>
           ) : form.diagramData ? (
             <div className="relative">
               <BoardSvg state={form.diagramData} showLegend className="w-full rounded-xl border border-slate-100" />
-              <button type="button" onClick={() => setForm((p) => ({ ...p, diagram: "", diagramData: null }))} className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/90 border border-slate-200 flex items-center justify-center shadow"><X className="w-3.5 h-3.5 text-slate-600" /></button>
+              <button type="button" onClick={() => setForm((p) => ({ ...p, diagram: "", diagramData: null }))} aria-label="Remove diagram" className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full bg-white/90 border border-slate-200 flex items-center justify-center shadow"><X className="w-3.5 h-3.5 text-slate-600" /></button>
             </div>
           ) : null}
           {form.diagram && !form.diagramData && !form.diagramImage && (
             <div className="relative">
               <img src={form.diagram} alt="Drill diagram" className="w-full rounded-xl border border-slate-100" />
-              <button type="button" onClick={() => setForm((p) => ({ ...p, diagram: "", diagramData: null }))} className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/90 border border-slate-200 flex items-center justify-center shadow"><X className="w-3.5 h-3.5 text-slate-600" /></button>
+              <button type="button" onClick={() => setForm((p) => ({ ...p, diagram: "", diagramData: null }))} aria-label="Remove diagram" className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full bg-white/90 border border-slate-200 flex items-center justify-center shadow"><X className="w-3.5 h-3.5 text-slate-600" /></button>
             </div>
           )}
           {uploading && <p className="text-[10px] font-semibold text-slate-500 px-1">Uploading…</p>}
@@ -499,7 +499,7 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
                       <DrillDiagram d={d} icon={Icon} className="w-full h-24" />
                     </div>
                     <div className="p-3 pt-2.5 flex-1">
-                      <h4 className="font-bold text-sm text-slate-900 leading-tight pr-4">{d.title || d.name}</h4>
+                      <h4 className="font-bold text-sm text-slate-900 leading-tight">{d.title || d.name}</h4>
                       {(d.dur || d.players || d.setup?.teams || d.setup?.grid) && (
                         <div className="flex items-center gap-2 mt-1.5 text-[10px] font-semibold text-slate-500">
                           {d.dur && <span className="inline-flex items-center gap-0.5"><Clock className="w-3 h-3" />{d.dur}</span>}
@@ -517,10 +517,10 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
                     </div>
                   </button>
                   {isAdmin && (
-                    <div className="absolute top-3 right-2.5 flex gap-1.5">
-                      <button onClick={(e) => { e.stopPropagation(); startEdit(d); }} title="Edit" className="text-slate-300 hover:text-slate-600 bg-white/80 rounded-full p-0.5"><Pencil className="w-3.5 h-3.5" /></button>
-                      <button onClick={(e) => { e.stopPropagation(); duplicateDrill(d); }} title="Duplicate for a progression" className="text-slate-300 hover:text-slate-600 bg-white/80 rounded-full p-0.5"><Copy className="w-3.5 h-3.5" /></button>
-                      <button onClick={(e) => { e.stopPropagation(); del(d.id); }} title="Delete" className="text-slate-300 hover:text-red-500 bg-white/80 rounded-full p-0.5"><Trash2 className="w-3.5 h-3.5" /></button>
+                    <div className="flex border-t border-slate-100">
+                      <button onClick={(e) => { e.stopPropagation(); startEdit(d); }} aria-label={`Edit ${d.title || d.name}`} className="flex-1 h-11 flex items-center justify-center text-slate-500 hover:text-slate-700"><Pencil className="w-4 h-4" /></button>
+                      <button onClick={(e) => { e.stopPropagation(); duplicateDrill(d); }} aria-label={`Duplicate ${d.title || d.name} as a progression`} className="flex-1 h-11 flex items-center justify-center text-slate-500 hover:text-slate-700"><Copy className="w-4 h-4" /></button>
+                      <button onClick={(e) => { e.stopPropagation(); del(d.id); }} aria-label={`Delete ${d.title || d.name}`} className="flex-1 h-11 flex items-center justify-center text-slate-500 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   )}
                 </div>
@@ -557,7 +557,7 @@ export const DrillPickRow = ({ d, onPick }) => (
     <button onClick={() => onPick(d)} className="w-full bg-white rounded-2xl p-2.5 shadow-sm border border-slate-100 flex items-center gap-3 hover:bg-slate-50 text-left">
       <DrillThumb d={d} />
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-semibold text-slate-900 leading-tight truncate">{d.name}</div>
+        <div className="text-sm font-semibold text-slate-900 leading-tight truncate">{d.name || d.title || "Drill"}</div>
         <div className="text-[10px] text-slate-500 mt-0.5 truncate">{d.cat}{d.dur ? ` · ${d.dur}` : ""}</div>
       </div>
       <Plus className="w-4 h-4 text-slate-400 flex-shrink-0" />
@@ -569,17 +569,18 @@ export const DrillPickRow = ({ d, onPick }) => (
 export const DrillPicker = ({ drills, onPick, onClose }) => {
   const [search, setSearch] = useState("");
   const q = search.trim().toLowerCase();
-  const cats = useMemo(() => [...new Set(drills.map((d) => d.cat).filter(Boolean))], [drills]);
+  const pickable = useMemo(() => drills.filter((d) => (d.kind || "drill") === "drill"), [drills]);
+  const cats = useMemo(() => [...new Set(pickable.map((d) => d.cat).filter(Boolean))], [pickable]);
   const hits = q ? drills.filter((d) => (d.kind || "drill") === "drill" && ((d.name || d.title || "").toLowerCase().includes(q) || (d.tags || []).some((t) => String(t).toLowerCase().includes(q)))) : null;
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose}>
       <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
           <h3 className="text-base font-bold text-slate-900">Add a drill</h3>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <div className="p-5 space-y-3">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search drills…" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search drills…" aria-label="Search drills" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
           {drills.length === 0 && <p className="text-sm text-slate-400 italic text-center py-6">No drills yet — add some in the Drills tab first.</p>}
           {hits ? (
             <ul className="space-y-2">{hits.map((d) => <DrillPickRow key={d.id} d={d} onPick={onPick} />)}{hits.length === 0 && <p className="text-sm text-slate-400 italic text-center py-4">No matches.</p>}</ul>
@@ -587,7 +588,7 @@ export const DrillPicker = ({ drills, onPick, onClose }) => {
             cats.map((c) => (
               <div key={c}>
                 <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 mt-2">{c}</h4>
-                <ul className="space-y-2">{drills.filter((d) => d.cat === c).map((d) => <DrillPickRow key={d.id} d={d} onPick={onPick} />)}</ul>
+                <ul className="space-y-2">{pickable.filter((d) => d.cat === c).map((d) => <DrillPickRow key={d.id} d={d} onPick={onPick} />)}</ul>
               </div>
             ))
           )}
@@ -746,22 +747,22 @@ export const PracticeDetail = ({ practice, drills, canEdit, onSave, onDelete, on
                   </button>
                   {canEdit && (
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <button onClick={() => moveBlock(i, -1)} disabled={i === 0} className="text-slate-300 hover:text-slate-600 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
-                      <button onClick={() => moveBlock(i, 1)} disabled={i === blocks.length - 1} className="text-slate-300 hover:text-slate-600 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
-                      <button onClick={() => removeBlock(i)} className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                      <button onClick={() => moveBlock(i, -1)} disabled={i === 0} aria-label={`Move ${b.name || "block"} up`} className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
+                      <button onClick={() => moveBlock(i, 1)} disabled={i === blocks.length - 1} aria-label={`Move ${b.name || "block"} down`} className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
+                      <button onClick={() => removeBlock(i)} aria-label={`Remove ${b.name || "block"}`} className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   )}
                 </div>
                 {canEdit ? (
                   <div className="grid grid-cols-3 gap-2 mt-2">
                     <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                      <input type="number" min={0} value={b.dur} onChange={(e) => setBlock(i, "dur", e.target.value)} placeholder="Min" aria-label="Minutes" className="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center" /> min
+                      <input type="number" min={0} value={b.dur || ""} onChange={(e) => setBlock(i, "dur", e.target.value)} placeholder="Min" aria-label="Minutes" className="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center" /> min
                     </label>
                     <select value={b.phase || ""} onChange={(e) => setBlock(i, "phase", e.target.value)} aria-label="Phase" className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white">
                       <option value="">Phase…</option>
                       {SESSION_PHASES.map((p) => <option key={p} value={p}>{p}</option>)}
                     </select>
-                    <input value={b.notes} onChange={(e) => setBlock(i, "notes", e.target.value)} placeholder="Notes (optional)" className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs" />
+                    <input value={b.notes || ""} onChange={(e) => setBlock(i, "notes", e.target.value)} placeholder="Notes (optional)" aria-label="Notes" className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs" />
                   </div>
                 ) : (b.notes ? <div className="text-[11px] text-slate-600 mt-1.5 pl-[34px]">{b.notes}</div> : null)}
               </li>
@@ -778,7 +779,7 @@ export const PracticeDetail = ({ practice, drills, canEdit, onSave, onDelete, on
           <button onClick={() => setPicker(true)} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-slate-200 text-slate-700 bg-white"><Plus className="w-3.5 h-3.5" /> Add drill</button>
           <label className="flex items-center justify-between bg-white rounded-2xl px-4 py-3 shadow-sm border border-slate-100">
             <span className="text-sm font-semibold text-slate-700">Published to players <span className="block text-[11px] font-normal text-slate-500">Off = only coaches see this plan</span></span>
-            <button onClick={() => { setPublished(!published); setDirty(true); }} aria-label="Toggle published" className="w-11 h-6 rounded-full transition-colors relative bg-slate-200" style={published ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${published ? "left-[22px]" : "left-0.5"}`} /></button>
+            <button type="button" role="switch" aria-checked={published} onClick={() => { setPublished(!published); setDirty(true); }} aria-label="Published to players" className="flex-shrink-0 w-11 h-6 rounded-full transition-colors relative bg-slate-200" style={published ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${published ? "left-[22px]" : "left-0.5"}`} /></button>
           </label>
           <button onClick={confirmDelete} className="w-full py-2 text-[11px] font-semibold text-red-500 hover:text-red-600">Delete practice</button>
         </>
@@ -856,7 +857,7 @@ export const PracticePicker = ({ practices, onPick, onClose }) => (
     <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
       <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
         <h3 className="text-base font-bold text-slate-900">Pick a practice</h3>
-        <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+        <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
       </div>
       <div className="p-5 space-y-2">
         {practices.length === 0 && <p className="text-sm text-slate-400 italic text-center py-6">No practices yet — build one in the Practices tab first.</p>}
@@ -884,7 +885,7 @@ export const ProgramCard = ({ program, onOpen, onCopy }) => (
         <ChevronRight className="w-4 h-4 text-slate-300" />
       </div>
     </button>
-    {onCopy && <button onClick={onCopy} title={program.fromTeam ? "Copy to my team" : "Copy this program"} aria-label={program.fromTeam ? "Copy program to my team" : "Copy program"} className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><Copy className="w-4 h-4 text-slate-500" /></button>}
+    {onCopy && <button onClick={onCopy} title={program.fromTeam ? "Copy to my team" : "Copy this program"} aria-label={program.fromTeam ? "Copy program to my team" : "Copy program"} className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><Copy className="w-4 h-4 text-slate-500" /></button>}
   </div>
 );
 
@@ -977,23 +978,23 @@ export const ProgramDetail = ({ program, practices, drills = [], updatePractice,
                 <div className="flex items-center gap-2.5">
                   <span className="flex-shrink-0 w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center text-white" style={{ backgroundColor: COLORS.primary }}>{i + 1}</span>
                   {canEdit
-                    ? <input value={day.label} onChange={(e) => setDay(i, "label", e.target.value)} placeholder={`Day ${i + 1}`} className="flex-1 min-w-0 text-sm font-semibold text-slate-900 bg-transparent focus:outline-none border-b border-transparent focus:border-slate-200" />
+                    ? <input value={day.label || ""} onChange={(e) => setDay(i, "label", e.target.value)} placeholder={`Day ${i + 1}`} aria-label={`Day ${i + 1} name`} className="flex-1 min-w-0 text-sm font-semibold text-slate-900 bg-transparent focus:outline-none border-b border-transparent focus:border-slate-200" />
                     : <span className="flex-1 min-w-0 text-sm font-semibold text-slate-900 truncate">{day.label || `Day ${i + 1}`}</span>}
                   {canEdit && (
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <button onClick={() => moveDay(i, -1)} disabled={i === 0} aria-label="Move day up" className="text-slate-300 hover:text-slate-600 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
-                      <button onClick={() => moveDay(i, 1)} disabled={i === days.length - 1} aria-label="Move day down" className="text-slate-300 hover:text-slate-600 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
-                      <button onClick={() => removeDay(i)} aria-label="Remove day" className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                      <button onClick={() => moveDay(i, -1)} disabled={i === 0} aria-label="Move day up" className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
+                      <button onClick={() => moveDay(i, 1)} disabled={i === days.length - 1} aria-label="Move day down" className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
+                      <button onClick={() => removeDay(i)} aria-label="Remove day" className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   )}
                 </div>
                 <div className="pl-[34px] space-y-1.5">
-                  <DaySession p={p} missing={Boolean(day.practiceId)} onOpen={() => setSessionId(p.id)} />
+                  <DaySession p={p} missing={Boolean(day.practiceId)} loading={isLoading(practices)} onOpen={() => setSessionId(p.id)} />
                   {day.note && !canEdit && <div className="text-[11px] text-slate-500">{day.note}</div>}
                   {canEdit && (
                     <div className="flex items-center gap-2">
-                      <button onClick={() => setPickFor(i)} className="text-[11px] font-semibold px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 flex-shrink-0">{p ? "Change session" : "Pick session"}</button>
-                      <input value={day.note} onChange={(e) => setDay(i, "note", e.target.value)} placeholder="Note (optional)" className="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-xs" />
+                      <button onClick={() => setPickFor(i)} className="min-h-[44px] text-xs font-semibold px-3 rounded-full border border-slate-200 bg-white text-slate-700 flex-shrink-0">{p ? "Change session" : "Pick session"}</button>
+                      <input value={day.note || ""} onChange={(e) => setDay(i, "note", e.target.value)} placeholder="Note (optional)" aria-label={`Day ${i + 1} note`} className="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-2 text-xs" />
                     </div>
                   )}
                 </div>
@@ -1010,12 +1011,12 @@ export const ProgramDetail = ({ program, practices, drills = [], updatePractice,
           {user?.isOrgAdmin && (
             <label className="flex items-center justify-between bg-white rounded-2xl px-4 py-3 shadow-sm border border-slate-100">
               <span className="text-sm font-semibold text-slate-700">Shared curriculum <span className="block text-[11px] font-normal text-slate-500">Coaches of every team see it and can copy it to their team</span></span>
-              <button onClick={() => { setShared(!shared); setDirty(true); }} aria-label="Toggle shared curriculum" className="w-11 h-6 rounded-full transition-colors relative bg-slate-200" style={shared ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${shared ? "left-[22px]" : "left-0.5"}`} /></button>
+              <button type="button" role="switch" aria-checked={shared} onClick={() => { setShared(!shared); setDirty(true); }} aria-label="Shared curriculum" className="flex-shrink-0 w-11 h-6 rounded-full transition-colors relative bg-slate-200" style={shared ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${shared ? "left-[22px]" : "left-0.5"}`} /></button>
             </label>
           )}
           <label className="flex items-center justify-between bg-white rounded-2xl px-4 py-3 shadow-sm border border-slate-100">
             <span className="text-sm font-semibold text-slate-700">Published to players <span className="block text-[11px] font-normal text-slate-500">Turns every practice plan in this program on or off for players</span></span>
-            <button onClick={() => { setPublished(!published); setDirty(true); }} aria-label="Toggle published" className="w-11 h-6 rounded-full transition-colors relative bg-slate-200" style={published ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${published ? "left-[22px]" : "left-0.5"}`} /></button>
+            <button type="button" role="switch" aria-checked={published} onClick={() => { setPublished(!published); setDirty(true); }} aria-label="Published to players" className="flex-shrink-0 w-11 h-6 rounded-full transition-colors relative bg-slate-200" style={published ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${published ? "left-[22px]" : "left-0.5"}`} /></button>
           </label>
           <button onClick={confirmDelete} className="w-full py-2 text-[11px] font-semibold text-red-500 hover:text-red-600">Delete program</button>
         </>
@@ -1226,6 +1227,8 @@ export const AssignProgramModal = ({ program, practices, importEvents, onClose }
       };
     }).filter(Boolean);
     if (!rows.length) { toast("This program has no sessions to schedule yet."); return; }
+    if (rows.some((r) => !/^\d{4}-\d{2}-\d{2}$/.test(r.date))) { toast("Pick a date for every session."); return; }
+    if (rows.some((r) => r.end && r.start && r.end <= r.start)) { toast("Each session has to end after it starts."); return; }
     setBusy(true);
     try { await importEvents(rows, { notify: false }); toast(`Added ${rows.length} session${rows.length === 1 ? "" : "s"} to the calendar.`); onClose(); }
     catch (e) { toast("Couldn't assign — " + (e.message || "check rules.")); }
@@ -1236,7 +1239,7 @@ export const AssignProgramModal = ({ program, practices, importEvents, onClose }
       <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
           <h3 className="text-base font-bold text-slate-900">Assign “{program.name}”</h3>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <div className="p-5 space-y-3">
           <p className="text-xs text-slate-500">Pick a date and time for each day. Other coaches will see these sessions on the calendar with the practice attached.</p>
@@ -1302,7 +1305,7 @@ export const PracticePage = ({ user, drills, addDrill, updateDrill, deleteDrill,
           <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">Today</h3>
           {todayPractice ? (
             <button onClick={() => go("practices", "library", todayPractice.id)} className="w-full text-left rounded-2xl p-4 shadow-sm" style={{ backgroundColor: COLORS.primary }}>
-              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: COLORS.accent }}>{todayEvent?.start ? formatHourTime(todayEvent.start) : "Today's session"}</div>
+              <div className="text-xs font-semibold text-white/80">{todayEvent?.start ? formatHourTime(todayEvent.start) : "Today's session"}</div>
               <div className="text-lg font-bold text-white mt-0.5 leading-tight">{todayPractice.name}</div>
               <div className="text-xs text-white/70 mt-0.5">{todayPractice.blocks?.length || 0} drill{(todayPractice.blocks?.length || 0) === 1 ? "" : "s"}{todayPractice.cat ? ` · ${todayPractice.cat}` : ""}</div>
             </button>

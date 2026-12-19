@@ -36,18 +36,18 @@ export default function QuoteOfDay({ quote, isAdmin, addQuote, colors }) {
             <Quote className="w-4 h-4 text-white" />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-[10px] font-black uppercase tracking-[0.16em]" style={{ color: C.primary }}>Quote of the Day</div>
+            <div className="text-xs font-bold" style={{ color: C.primary }}>Quote of the day</div>
             {quote ? (
               <>
                 <p className="text-sm font-semibold text-slate-800 mt-1 leading-snug">“{quote.text}”</p>
                 {quote.author && <p className="text-[11px] font-medium text-slate-500 mt-1">— {quote.author}</p>}
               </>
             ) : (
-              <p className="text-sm text-slate-500 mt-1 italic">No quote yet. Post one to inspire the team.</p>
+              <p className="text-sm text-slate-500 mt-1 italic">No quote yet. Post one for the team.</p>
             )}
           </div>
           {isAdmin && !open && (
-            <button onClick={() => setOpen(true)} title="Post a new quote" className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white" style={{ backgroundColor: C.primary }}>
+            <button onClick={() => setOpen(true)} aria-label="Post a new quote" className="flex-shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-white" style={{ backgroundColor: C.primary }}>
               <Pencil className="w-4 h-4" />
             </button>
           )}
@@ -55,8 +55,8 @@ export default function QuoteOfDay({ quote, isAdmin, addQuote, colors }) {
 
         {isAdmin && open && (
           <div className="mt-3 space-y-2">
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="Today's quote…" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-200" />
-            <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Author (optional)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-200" />
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="Today's quote…" aria-label="Quote" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-200" />
+            <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Author (optional)" aria-label="Author" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-200" />
             <div className="flex gap-2">
               <button onClick={() => { setOpen(false); setText(""); setAuthor(""); }} className="flex-1 py-2 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-600 flex items-center justify-center gap-1.5"><X className="w-3.5 h-3.5" /> Cancel</button>
               <button onClick={post} disabled={busy || !text.trim()} className="flex-1 py-2 rounded-full text-xs font-bold text-white disabled:opacity-50 flex items-center justify-center gap-1.5" style={{ backgroundColor: C.primary }}><Send className="w-3.5 h-3.5" /> {busy ? "Posting…" : "Post & notify"}</button>

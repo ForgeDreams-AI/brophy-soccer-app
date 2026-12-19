@@ -125,7 +125,7 @@ export function GamecastCard({ game, events, playerById }) {
             <button onClick={() => copyText(gamecastUrl(game.shareId))} className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">Copy</button>
             <a href={`${gamecastUrl(game.shareId)}?app=1`} target="_blank" rel="noopener noreferrer" className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center">Open</a>
           </div>
-          <button onClick={stop} disabled={busy} className="w-full mt-2 text-xs font-bold text-slate-500 py-1.5">Stop sharing</button>
+          <button onClick={stop} disabled={busy} className="w-full h-11 mt-1 text-[13px] font-bold text-slate-600">Stop sharing</button>
         </>
       )}
     </div>
@@ -208,9 +208,9 @@ export function SeasonCastCard({ teamId, games, eventsByGame, playerById, ready 
   };
   return (
     <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-      <button onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-between text-left">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="w-full min-h-11 flex items-center justify-between text-left">
         <span><span className="block font-bold text-sm text-slate-900">Season gamecast link</span><span className={`block text-[11px] font-semibold ${seasonId ? "text-emerald-700" : "text-slate-500"}`}>{seasonId ? "On — every game, past and live" : "One link + QR code for parents, all season"}</span></span>
-        <ChevronRight className={`w-4 h-4 text-slate-300 transition-transform ${open ? "rotate-90" : ""}`} />
+        <ChevronRight className={`w-4 h-4 text-slate-500 motion-safe:transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
       {open && (!seasonId ? (
         <>
@@ -227,7 +227,7 @@ export function SeasonCastCard({ teamId, games, eventsByGame, playerById, ready 
             {qr ? <a href={qr} download="brophy-gamecast-qr.png" className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center">Save QR</a> : <span />}
           </div>
           <a href={`${seasonUrl(seasonId)}?app=1`} target="_blank" rel="noopener noreferrer" className="mt-2 h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center">Open the season page</a>
-          <button onClick={stop} disabled={busy} className="w-full mt-2 text-xs font-bold text-slate-500 py-1.5">Turn off the season link</button>
+          <button onClick={stop} disabled={busy} className="w-full h-11 mt-1 text-[13px] font-bold text-slate-600">Turn off the season link</button>
         </>
       ))}
     </div>

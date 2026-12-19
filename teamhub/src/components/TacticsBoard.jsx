@@ -36,7 +36,7 @@
 // onSave(pngBlob, state) — pngBlob is a rasterized image saved as the drill
 // diagram; state is the structured JSON above so the board is re-editable.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import {
@@ -98,7 +98,9 @@ const L = { fill: "none", stroke: "rgba(255,255,255,0.85)", strokeWidth: 3 };
 
 // To-scale pitch markings. (wYd = yards across, dYd = yards deep, goal at the
 // top for portrait presets, goals at both ends for the full pitch.)
-function PitchMarks({ preset, wYd, dYd, pitchH, gridCols = 1, gridRows = 1 }) {
+// Memoized: its props are plain numbers, so a drag or a playback frame
+// (which re-renders the studio up to 60×/s) doesn't redraw the turf.
+const PitchMarks = memo(function PitchMarks({ preset, wYd, dYd, pitchH, gridCols = 1, gridRows = 1 }) {
   const X = (xYd) => M + (xYd / wYd) * (VB_W - 2 * M);
   const Y = (yYd) => M + (yYd / dYd) * (pitchH - 2 * M);
   const cx = VB_W / 2;
@@ -196,7 +198,7 @@ function PitchMarks({ preset, wYd, dYd, pitchH, gridCols = 1, gridRows = 1 }) {
       {box(true)}{box(false)}
     </g>
   );
-}
+});
 
 // A goal marker, drawn as a white frame with a light net.
 function GoalMark({ x, y }) {
@@ -290,7 +292,7 @@ function ArrowShape({ a, num, px, py, interactive, selected, onDown }) {
   return (
     <g>
       {interactive && (
-        <path d={geom.d} fill="none" stroke="transparent" strokeWidth={20} data-aid={a.id}
+        <path d={geom.d} fill="none" stroke="transparent" strokeWidth={28} data-aid={a.id}
           onPointerDown={onDown} style={{ cursor: "pointer" }} />
       )}
       {selected && (
@@ -307,6 +309,9 @@ function ArrowShape({ a, num, px, py, interactive, selected, onDown }) {
       {interactive && selected && (
         <g>
           {a.bend && <line x1={geom.mid.x} y1={geom.mid.y} x2={bendPos.x} y2={bendPos.y} stroke="#38BDF8" strokeWidth={2} strokeDasharray="4 3" style={{ pointerEvents: "none" }} />}
+          {/* wide invisible grab area: the dot is tiny once the pitch is
+              scaled down to a phone */}
+          <circle cx={bendPos.x} cy={bendPos.y} r={24} fill="transparent" data-bend={a.id} onPointerDown={onDown} style={{ cursor: "grab" }} />
           <circle cx={bendPos.x} cy={bendPos.y} r={11} fill="#38BDF8" stroke="#FFFFFF" strokeWidth={2.5}
             data-bend={a.id} onPointerDown={onDown} style={{ cursor: "grab" }} />
           <circle cx={bendPos.x} cy={bendPos.y} r={3.5} fill="#FFFFFF" style={{ pointerEvents: "none" }} />
@@ -329,7 +334,7 @@ export function BoardSvg({ state, className = "", showLegend = false }) {
       <PitchMarks preset={preset} wYd={wYd} dYd={dYd} pitchH={pitchH} gridCols={s.gridCols} gridRows={s.gridRows} />
       {s.zones.map((z) => (
         z.shape === "circle"
-          ? <circle key={z.id} cx={px(z.x)} cy={py(z.y)} r={z.r * (VB_W - 2 * M)} fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.7)" strokeWidth={2} strokeDasharray="8 6" />
+          ? <circle key={z.id} cx={px(z.x)} cy={py(z.y)} r={(z.r || 0.05) * (VB_W - 2 * M)} fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.7)" strokeWidth={2} strokeDasharray="8 6" />
           : <rect key={z.id} x={px(z.x)} y={py(z.y)} width={z.w * (VB_W - 2 * M)} height={z.h * (pitchH - 2 * M)} fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.7)" strokeWidth={2} strokeDasharray="8 6" rx={6} />
       ))}
       {s.arrows.map((a, i) => <ArrowShape key={a.id} a={a} num={arrowBadgeNumber(s.arrows, i)} px={px} py={py} />)}
@@ -486,7 +491,8 @@ function animatedBoardState(state, tMs) {
 const stepColor = (step, state) => {
   if (step.path?.kind === "arrow") {
     const a = (state.arrows || []).find((x) => x.id === step.path.arrowId);
-    if (a) return ARROW_COLORS[a.color] || "#FFFFFF";
+    // a.color is the hex itself (one of ARROW_COLORS), not an index.
+    if (a) return a.color || ARROW_WHITE;
   }
   return "#FFFFFF";
 };
@@ -632,6 +638,11 @@ async function exportAnimationVideo(state, { title = "drill", onProgress } = {})
     rec.stop();
     await done;
   } finally {
+    // A frame that fails to render throws out of the loop above; stop the
+    // recorder and the canvas stream too, or they keep running in the
+    // background until the page closes.
+    if (rec.state !== "inactive") { try { rec.stop(); } catch { /* already stopped */ } }
+    stream.getTracks().forEach((tr) => tr.stop());
     root.unmount();
     host.remove();
   }
@@ -724,6 +735,14 @@ export function BoardPlayer({ state, title = "Drill", onClose }) {
   const frame = useMemo(() => animationFrame(norm, pb.t), [norm, pb.t]);
   const animated = useMemo(() => animatedBoardState(norm, pb.t), [norm, pb.t]);
   const { vbH } = boardDims(norm);
+  // Escape closes the full-screen player, like the studio.
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") closeRef.current?.(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   if (!steps.length) {
     return (
       <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center gap-4 p-6 text-white">
@@ -825,11 +844,26 @@ function ArrowPreview({ kind }) {
   );
 }
 
+// Yard size box for the Grid / Blank presets. Typing is kept as a draft and
+// applied on blur or Enter: clamping on every keystroke turned a "1" (on the
+// way to "12") into 5, so sizes couldn't be typed.
+function YardInput({ value, onCommit, label }) {
+  const [draft, setDraft] = useState(null);
+  const commit = () => { if (draft != null) { onCommit(draft); setDraft(null); } };
+  return (
+    <input type="number" inputMode="numeric" min={5} max={130} aria-label={label}
+      value={draft ?? value}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); e.currentTarget.blur(); } }}
+      className="w-16 bg-white/10 text-white text-xs font-bold text-center rounded-lg px-2 py-2 border border-white/15 outline-none" />
+  );
+}
+
 export default function TacticsBoard({ initial, onSave, onClose, title = "Diagram", onStateChange }) {
   const init = normalizeBoardState(initial);
   const svgRef = useRef(null);
   const canvasRef = useRef(null);
-  const exportRef = useRef(null);
   const labelInputRef = useRef(null);
   const [field, setField] = useState(init.field);
   const [lengthYd, setLengthYd] = useState(init.lengthYd);
@@ -1111,8 +1145,11 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
     fitView();
   };
   const changeDims = (len, wid) => {
-    setLengthYd(clamp(Number(len) || 10, 5, 130));
-    setWidthYd(clamp(Number(wid) || 10, 5, 130));
+    const l = clamp(Number(len) || 10, 5, 130), w = clamp(Number(wid) || 10, 5, 130);
+    if (l === lengthYd && w === widthYd) return;
+    snapshot();
+    setLengthYd(l);
+    setWidthYd(w);
   };
 
   // Align / distribute for multi-selections (tokens + zones, by centre).
@@ -1201,13 +1238,16 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
     return f.pos.get(tokenId) || tokens.find((t) => t.id === tokenId) || { x: 0.5, y: 0.5 };
   };
   // A token near an arrow's end (within ~24 screen px) receives the ball.
+  // Measured in screen px (positions are normalized 0..1, so the threshold
+  // has to be converted, not given in viewBox units), nearest token wins.
   const receiverNear = (to) => {
     const r = rectOfSvg();
-    const thr = r ? (24 * VB_W) / r.width : 0.035;
-    let found;
+    const w = r?.width || 400, h = r?.height || 400;
+    let found, best = 24;
     tokens.forEach((t) => {
       if (t.id === animTokenId) return;
-      if (Math.hypot(t.x - to.x, t.y - to.y) < thr) found = t.id;
+      const d = Math.hypot((t.x - to.x) * w, (t.y - to.y) * h);
+      if (d < best) { best = d; found = t.id; }
     });
     return found;
   };
@@ -1252,13 +1292,30 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
   };
 
   // ── save / export ────────────────────────────────────────────────────────
+  // Renders the read-only BoardSvg off-screen only when saving, so the
+  // exported image is exactly what DrillCard/DrillDetail show. (It used to
+  // sit in the studio as a hidden copy that re-rendered on every drag frame.)
   const exportPng = () => new Promise((resolve, reject) => {
-    const node = exportRef.current?.querySelector("svg");
-    if (!node) { reject(new Error("no export node")); return; }
-    const clone = node.cloneNode(true);
-    clone.setAttribute("width", VB_W);
-    clone.setAttribute("height", vbH);
-    const xml = new XMLSerializer().serializeToString(clone);
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:-99999px;top:0;pointer-events:none;";
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    let xml;
+    try {
+      flushSync(() => root.render(<BoardSvg state={state()} showLegend />));
+      const node = host.querySelector("svg");
+      if (!node) throw new Error("no export node");
+      const clone = node.cloneNode(true);
+      clone.setAttribute("width", VB_W);
+      clone.setAttribute("height", vbH);
+      xml = new XMLSerializer().serializeToString(clone);
+    } catch (err) {
+      reject(err);
+      return;
+    } finally {
+      root.unmount();
+      host.remove();
+    }
     const src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(xml)));
     const img = new Image();
     img.onload = () => {
@@ -1280,14 +1337,14 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
     onClose?.();
   };
   const save = async () => {
+    if (busy) return;
     setBusy(true);
     setSel([]); setAim(null); setArmed(null);
+    // The image is a nice-to-have: if it can't be drawn, the board data still
+    // saves. onSave runs once either way (a failed save used to run it twice).
+    const blob = await exportPng().catch(() => null);
     try {
-      const blob = await exportPng();
       await onSave?.(blob, state());
-      savedSig.current = JSON.stringify(state());
-    } catch {
-      await onSave?.(null, state());
       savedSig.current = JSON.stringify(state());
     } finally {
       setBusy(false);
@@ -1303,10 +1360,18 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
       if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 8) drag.moved = true;
       setGhost({ kind, cx: ev.clientX, cy: ev.clientY });
     };
-    const onUp = (ev) => {
+    const cleanup = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
       setGhost(null);
+    };
+    // The browser took the touch (e.g. the palette scrolled): drop the drag.
+    // Without this the listeners stayed armed and the next tap anywhere on
+    // the pitch dropped a stray token there.
+    const onCancel = () => cleanup();
+    const onUp = (ev) => {
+      cleanup();
       if (!drag.moved) {
         // Tap: arm placement (tap again to disarm).
         setArmed((a) => (a?.tool === "place" && a.kind === kind ? null : { tool: "place", kind }));
@@ -1320,6 +1385,7 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
   };
 
   // ── pinch ────────────────────────────────────────────────────────────────
@@ -1408,7 +1474,19 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
       const id = tokEl.dataset.tid;
       selectId(id, e.shiftKey);
       if (animMode) setAnimTokenId(id); // Animate: tap a player or the ball to track it
-      gesture.current = { type: "drag-token", id, moved: false };
+      // After a playback the tokens are drawn where the animation left them,
+      // but a drag edits their starting spot. Return to the start layout
+      // first, so the token never slides away from under the finger.
+      if (pb.t > 0 && !animMode) { pb.seek(0); return; }
+      // Keep the offset from where the token was grabbed (no jump to the
+      // finger), and wait for a few px of movement before it moves, so a tap
+      // to select can't nudge or snap it.
+      const tok = tokens.find((t) => t.id === id);
+      gesture.current = {
+        type: "drag-token", id, moved: false, sx: e.clientX, sy: e.clientY,
+        slop: e.pointerType === "touch" ? 8 : 3,
+        off: tok ? { x: tok.x - p.x, y: tok.y - p.y } : { x: 0, y: 0 },
+      };
       startLongPress(id);
       return;
     }
@@ -1424,7 +1502,12 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
     if (zoneEl) {
       const id = zoneEl.dataset.zid;
       selectId(id, e.shiftKey);
-      gesture.current = { type: "drag-zone", id, moved: false };
+      const z = zones.find((x) => x.id === id);
+      gesture.current = {
+        type: "drag-zone", id, moved: false, sx: e.clientX, sy: e.clientY,
+        slop: e.pointerType === "touch" ? 8 : 3,
+        off: z ? { x: z.x - p.x, y: z.y - p.y } : { x: 0, y: 0 },
+      };
       return;
     }
     gesture.current = { type: "maybe-marquee", start: p, sx: e.clientX, sy: e.clientY };
@@ -1451,19 +1534,25 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
         break;
       }
       case "drag-token": {
-        clearLongPress();
-        if (!g.moved) { g.moved = true; snapshot(); }
-        const sn = snapTokenPoint(p, g.id);
+        if (!g.moved) {
+          if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < g.slop) break;
+          g.moved = true; clearLongPress(); snapshot();
+        }
+        const sn = snapTokenPoint({ x: clamp01(p.x + g.off.x), y: clamp01(p.y + g.off.y) }, g.id);
         setGuides(sn.guides);
         setTokens((ts) => ts.map((t) => (t.id === g.id ? { ...t, x: sn.x, y: sn.y } : t)));
         break;
       }
       case "drag-zone": {
-        if (!g.moved) { g.moved = true; snapshot(); }
+        if (!g.moved) {
+          if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < g.slop) break;
+          g.moved = true; snapshot();
+        }
+        const nx = p.x + g.off.x, ny = p.y + g.off.y;
         setZones((zs) => zs.map((z) => {
           if (z.id !== g.id) return z;
-          if (z.shape === "circle") return { ...z, x: clamp01(p.x), y: clamp01(p.y) };
-          return { ...z, x: clamp01(p.x - z.w / 2), y: clamp01(p.y - z.h / 2) };
+          if (z.shape === "circle") return { ...z, x: clamp01(nx), y: clamp01(ny) };
+          return { ...z, x: clamp(nx, 0, Math.max(0, 1 - z.w)), y: clamp(ny, 0, Math.max(0, 1 - z.h)) };
         }));
         break;
       }
@@ -1546,6 +1635,7 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
         break;
       }
       case "drag-token": {
+        if (!g.moved) break;
         // Dragged off the pitch → delete (TacticalPad).
         const r = rectOfSvg();
         const outside = !r || e.clientX < r.left - 8 || e.clientX > r.right + 8 || e.clientY < r.top - 8 || e.clientY > r.bottom + 8;
@@ -1638,6 +1728,8 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
       playing: pb.playing,
       animMode,
       exitAnimMode: () => { setAnimMode(false); setAnimTokenId(null); },
+      // Read fresh on every key press; the listener itself mounts once.
+      aim, armed, close,
       nudge: (dx, dy) => {
         if (!sel.length) return;
         snapshot();
@@ -1664,10 +1756,10 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
       if (e.key === "Escape") {
         if (a.playing) { a.pausePlayback(); }
         else if (a.animMode) { a.exitAnimMode(); }
-        else if (aim) { setAim(null); setArmed(null); }
-        else if (armed) setArmed(null);
-        else if (sel.length) setSel([]);
-        else onClose?.();
+        else if (a.aim) { setAim(null); setArmed(null); }
+        else if (a.armed) setArmed(null);
+        else if (a.sel.length) setSel([]);
+        else a.close(); // asks first when there are unsaved changes
         return;
       }
       const r = rectOfSvg();
@@ -1694,7 +1786,6 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKeyUp);
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKeyUp); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ── toolbar actions ──────────────────────────────────────────────────────
@@ -1726,6 +1817,15 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
     : "Drag to move · V move · A arrow · ⌘Z undo · drag off the pitch to delete";
 
   const o = origin(view);
+  // Arrow geometry (bend sampling, dribble wiggle) only changes with the
+  // arrows or the selection, not on every token-drag or playback frame.
+  const arrowLayer = useMemo(() => {
+    const ax = (x) => M + x * (VB_W - 2 * M);
+    const ay = (y) => M + y * (pitchH - 2 * M);
+    return arrows.map((a, i) => (
+      <ArrowShape key={a.id} a={a} num={arrowBadgeNumber(arrows, i)} px={ax} py={ay} interactive selected={sel.includes(a.id)} />
+    ));
+  }, [arrows, sel, pitchH]);
   const aimLockToken = aim?.lockId ? tokens.find((t) => t.id === aim.lockId) : null;
   // Playback frame for the editor: while playing (or paused mid-way) tokens
   // render at their animated positions, and the in-progress path draws itself.
@@ -1789,11 +1889,11 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
         <div className="px-4 py-2 bg-slate-800/60 border-b border-white/10 flex items-center gap-2 shrink-0 overflow-x-auto flex-nowrap">
           <span className="text-[11px] font-bold text-white/60">Grid size</span>
           <label className="flex items-center gap-1 text-[11px] font-semibold text-white">
-            <input type="number" min={5} max={130} value={lengthYd} onChange={(e) => changeDims(e.target.value, widthYd)} className="w-16 bg-white/10 text-white text-xs font-bold text-center rounded-lg px-2 py-2 border border-white/15 outline-none" /> yd long
+            <YardInput value={lengthYd} onCommit={(v) => changeDims(v, widthYd)} label="Length in yards" /> yd long
           </label>
           <span className="text-white/40 text-xs">×</span>
           <label className="flex items-center gap-1 text-[11px] font-semibold text-white">
-            <input type="number" min={5} max={130} value={widthYd} onChange={(e) => changeDims(lengthYd, e.target.value)} className="w-16 bg-white/10 text-white text-xs font-bold text-center rounded-lg px-2 py-2 border border-white/15 outline-none" /> yd wide
+            <YardInput value={widthYd} onCommit={(v) => changeDims(lengthYd, v)} label="Width in yards" /> yd wide
           </label>
           <span className="text-[11px] font-bold text-white/60 ml-3 whitespace-nowrap">Sections</span>
           <select value={gridCols} onChange={(e) => { snapshot(); setGridCols(Number(e.target.value)); }} aria-label="Columns" className="text-[11px] font-semibold bg-white/10 text-white rounded-lg px-2 py-2 outline-none cursor-pointer">
@@ -1851,7 +1951,10 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
                   <g key={z.id} data-zid={z.id} style={{ cursor: "grab" }}>
                     <circle cx={px(z.x)} cy={py(z.y)} r={(z.r || 0.05) * (VB_W - 2 * M)} fill="rgba(255,255,255,0.12)" stroke={stroke} strokeWidth={2.5} strokeDasharray="8 6" />
                     {selected && (
-                      <rect x={px(z.x) + (z.r || 0.05) * (VB_W - 2 * M) - 7} y={py(z.y) - 7} width={14} height={14} rx={3} fill="#38BDF8" stroke="#fff" strokeWidth={2} data-resize={`${z.id}:e`} style={{ cursor: "ew-resize" }} />
+                      <g data-resize={`${z.id}:e`} style={{ cursor: "ew-resize" }}>
+                        <rect x={px(z.x) + (z.r || 0.05) * (VB_W - 2 * M) - 20} y={py(z.y) - 20} width={40} height={40} fill="transparent" />
+                        <rect x={px(z.x) + (z.r || 0.05) * (VB_W - 2 * M) - 7} y={py(z.y) - 7} width={14} height={14} rx={3} fill="#38BDF8" stroke="#fff" strokeWidth={2} />
+                      </g>
                     )}
                   </g>
                 );
@@ -1859,16 +1962,17 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
                   <g key={z.id} data-zid={z.id} style={{ cursor: "grab" }}>
                     <rect x={px(z.x)} y={py(z.y)} width={z.w * (VB_W - 2 * M)} height={z.h * (pitchH - 2 * M)} rx={6} fill="rgba(255,255,255,0.12)" stroke={stroke} strokeWidth={2.5} strokeDasharray="8 6" />
                     {selected && [["nw", px(z.x), py(z.y)], ["ne", px(z.x + z.w), py(z.y)], ["sw", px(z.x), py(z.y + z.h)], ["se", px(z.x + z.w), py(z.y + z.h)]].map(([c, hx, hy]) => (
-                      <rect key={c} x={hx - 7} y={hy - 7} width={14} height={14} rx={3} fill="#38BDF8" stroke="#fff" strokeWidth={2} data-resize={`${z.id}:${c}`} style={{ cursor: "nwse-resize" }} />
+                      <g key={c} data-resize={`${z.id}:${c}`} style={{ cursor: c === "ne" || c === "sw" ? "nesw-resize" : "nwse-resize" }}>
+                        <rect x={hx - 20} y={hy - 20} width={40} height={40} fill="transparent" />
+                        <rect x={hx - 7} y={hy - 7} width={14} height={14} rx={3} fill="#38BDF8" stroke="#fff" strokeWidth={2} />
+                      </g>
                     ))}
                   </g>
                 );
               })}
 
               {/* arrows — numbered per line type; freehand tracks carry no badge */}
-              {arrows.map((a, i) => (
-                <ArrowShape key={a.id} a={a} num={arrowBadgeNumber(arrows, i)} px={px} py={py} interactive selected={sel.includes(a.id)} />
-              ))}
+              {arrowLayer}
 
               {/* tokens — at their animated position while playing/paused */}
               {tokens.map((t) => {
@@ -1885,6 +1989,7 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
                     {selected && EQUIPMENT_KINDS.has(t.kind) && (
                       <g>
                         <line x1={x} y1={y - half - 4} x2={x} y2={y - half - 26} stroke="#38BDF8" strokeWidth={2} style={{ pointerEvents: "none" }} />
+                        <circle cx={x} cy={y - half - 30} r={22} fill="transparent" data-rotate={t.id} style={{ cursor: "grab" }} />
                         <circle cx={x} cy={y - half - 30} r={11} fill="#0F172A" stroke="#38BDF8" strokeWidth={2.5} data-rotate={t.id} style={{ cursor: "grab" }} />
                         <text x={x} y={y - half - 26} textAnchor="middle" fontSize={13} fontWeight="800" fill="#38BDF8" style={{ pointerEvents: "none" }}>↻</text>
                       </g>
@@ -1945,7 +2050,7 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setArmed((a) => (a?.tool === "place" && a.kind === p.kind ? null : { tool: "place", kind: p.kind })); } }}
               aria-pressed={armed?.tool === "place" && armed.kind === p.kind}
               title={`${p.label} — drag onto the pitch, or tap then tap the pitch`}
-              className={`min-w-12 min-h-12 w-12 h-12 md:w-14 md:h-14 rounded-xl flex flex-col items-center justify-center gap-0.5 shrink-0 ${armed?.tool === "place" && armed.kind === p.kind ? "bg-sky-500 text-white ring-2 ring-sky-300" : "bg-white/10 text-white hover:bg-white/20"}`}>
+              className={`touch-pan-x md:touch-pan-y min-w-12 min-h-12 w-12 h-12 md:w-14 md:h-14 rounded-xl flex flex-col items-center justify-center gap-0.5 shrink-0 ${armed?.tool === "place" && armed.kind === p.kind ? "bg-sky-500 text-white ring-2 ring-sky-300" : "bg-white/10 text-white hover:bg-white/20"}`}>
               <PaletteGlyph kind={p.kind} />
               <span className="text-[10px] font-bold leading-none">{p.label}</span>
             </button>
@@ -2110,12 +2215,6 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
             <Hand className="w-3 h-3 ml-2" /> drag off to delete
           </span>
         </span>
-      </div>
-
-      {/* hidden read-only board — the PNG export renders from this, so the
-          exported image is exactly what DrillCard/DrillDetail show. */}
-      <div ref={exportRef} aria-hidden="true" style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }}>
-        <BoardSvg state={state()} showLegend />
       </div>
 
       {/* palette drag ghost */}

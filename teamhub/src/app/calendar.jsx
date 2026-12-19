@@ -89,7 +89,7 @@ export const EventCard = ({ ev, isAdmin, onEdit, onDelete, onOpen, nameByUid = {
         <button onClick={() => onOpen?.(ev)} className="flex-1 min-w-0 text-left">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${EVENT_STYLE[ev.type]}`}>{ev.type}</span>
-            <span className="text-xs font-semibold text-slate-700 flex items-center gap-1"><Clock className="w-3 h-3" />{formatHourTime(ev.start)}–{formatHourTime(ev.end)}</span>
+            {ev.start && <span className="text-xs font-semibold text-slate-700 flex items-center gap-1"><Clock className="w-3 h-3" />{formatHourTime(ev.start)}{ev.end ? `–${formatHourTime(ev.end)}` : ""}</span>}
             {ev.isPrivate && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 flex items-center gap-1"><Lock className="w-2.5 h-2.5" /> Private</span>}
             {runByName && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">Run by {runByName}</span>}
           </div>
@@ -104,9 +104,9 @@ export const EventCard = ({ ev, isAdmin, onEdit, onDelete, onOpen, nameByUid = {
           {openable && <div className="text-[10px] font-bold mt-1.5 flex items-center gap-0.5" style={{ color: COLORS.accent }}>Tap to view details <ChevronRight className="w-3 h-3" /></div>}
         </button>
         {canEdit && (
-          <div className="flex flex-col gap-1.5">
-            <button onClick={onEdit} title="Edit" className="text-slate-300 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
-            <button onClick={onDelete} title="Delete" className="text-slate-300 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+          <div className="flex flex-col -mr-2 -my-2">
+            <button onClick={onEdit} aria-label={`Edit ${ev.title || "event"}`} className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-slate-700"><Pencil className="w-4 h-4" /></button>
+            <button onClick={onDelete} aria-label={`Delete ${ev.title || "event"}`} className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
           </div>
         )}
       </div>
@@ -126,18 +126,18 @@ export const EventDetailModal = ({ ev, practices = [], teamWorkouts = [], nameBy
   const dateStr = ev.date ? parseLocalDate(ev.date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) : "";
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={ev.title || "Event"} className="bg-white rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
           <div className="flex items-center gap-2 min-w-0">
             <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${EVENT_STYLE[ev.type] || "bg-slate-100 text-slate-700"}`}>{ev.type}</span>
             <h3 className="font-bold text-slate-900 text-base truncate">{ev.title}</h3>
           </div>
-          <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><X className="w-4 h-4" /></button>
         </div>
         <div className="p-5 space-y-4">
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
             {dateStr && <span className="font-semibold text-slate-700">{dateStr}</span>}
-            <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{formatHourTime(ev.start)}–{formatHourTime(ev.end)}</span>
+            {ev.start && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{formatHourTime(ev.start)}{ev.end ? `–${formatHourTime(ev.end)}` : ""}</span>}
             {ev.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{ev.location}</span>}
             {runByName && <span className="text-indigo-600 font-semibold">Run by {runByName}</span>}
           </div>
@@ -204,9 +204,14 @@ export const GroupsModal = ({ groups, allUsers, invites, onClose, addGroup, upda
     catch (e) { setErr("Couldn't create — " + (e.message || "")); }
   };
 
-  const toggleMember = (group, key) => {
+  // `email` (optional): a signed-in player may still be stored under the
+  // email they were added with before their first sign-in. Treat that as
+  // membership, and drop it so they're never counted twice.
+  const toggleMember = (group, key, email = "") => {
     const set = new Set(group.memberUids || []);
-    if (set.has(key)) set.delete(key); else set.add(key);
+    const inByEmail = Boolean(email) && (set.has(email) || set.has(email.toLowerCase()));
+    if (set.has(key) || inByEmail) set.delete(key); else set.add(key);
+    if (email) { set.delete(email); set.delete(email.toLowerCase()); }
     updateGroupMembers(group.id, [...set]).catch((e) => setErr("Couldn't update — " + (e.message || "")));
   };
 
@@ -220,7 +225,7 @@ export const GroupsModal = ({ groups, allUsers, invites, onClose, addGroup, upda
       <div className="bg-white rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
           <h3 className="font-bold text-base text-slate-900">Groups · {groups.length}</h3>
-          <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
         </div>
         <div className="p-5 space-y-4">
           <div className="bg-slate-50 rounded-2xl p-3 space-y-2">
@@ -256,15 +261,18 @@ export const GroupsModal = ({ groups, allUsers, invites, onClose, addGroup, upda
                     ) : (
                       <ul className="max-h-56 overflow-y-auto divide-y divide-slate-100">
                         {allUsers.map((p) => {
-                          const on = memberSet.has(p.id);
+                          const email = p.email || "";
+                          const on = memberSet.has(p.id) || (!!email && (memberSet.has(email) || memberSet.has(email.toLowerCase())));
                           return (
-                            <li key={p.id} className="flex items-center gap-2 py-1.5">
-                              <div className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0" style={{ backgroundColor: p.role === "admin" ? COLORS.primary : "#94a3b8" }}>{p.initials || (p.name || "?")[0]}</div>
-                              <button onClick={() => toggleMember(g, p.id)} className="flex-1 text-left min-w-0">
-                                <div className="text-xs font-semibold text-slate-900 truncate">{p.name || p.email}</div>
-                                <div className="text-[10px] text-slate-500 truncate font-mono">{p.email}</div>
+                            <li key={p.id}>
+                              <button onClick={() => toggleMember(g, p.id, email)} aria-pressed={on} className="w-full min-h-[44px] flex items-center gap-2 py-1.5 text-left">
+                                <span className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0" style={{ backgroundColor: p.role === "admin" ? COLORS.primary : "#94a3b8" }}>{p.initials || (p.name || "?")[0]}</span>
+                                <span className="flex-1 min-w-0">
+                                  <span className="block text-xs font-semibold text-slate-900 truncate">{p.name || p.email}</span>
+                                  <span className="block text-[10px] text-slate-500 truncate font-mono">{p.email}</span>
+                                </span>
+                                <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md flex-shrink-0 ${on ? "text-white" : "text-slate-500 bg-slate-100"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "In" : "Out"}</span>
                               </button>
-                              <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md flex-shrink-0 ${on ? "text-white" : "text-slate-500 bg-slate-100"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "In" : "Out"}</span>
                             </li>
                           );
                         })}
@@ -279,9 +287,11 @@ export const GroupsModal = ({ groups, allUsers, invites, onClose, addGroup, upda
                           {invitedOnly.map((inv) => {
                             const on = memberSet.has(inv.email);
                             return (
-                              <li key={inv.id} className="flex items-center gap-2 py-1.5">
-                                <button onClick={() => toggleMember(g, inv.email)} className="flex-1 text-left text-[11px] font-mono text-slate-700 truncate">{inv.email}</button>
-                                <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${on ? "text-white" : "text-slate-500 bg-slate-100"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "In" : "Out"}</span>
+                              <li key={inv.id}>
+                                <button onClick={() => toggleMember(g, inv.email)} aria-pressed={on} className="w-full min-h-[44px] flex items-center gap-2 text-left">
+                                  <span className="flex-1 min-w-0 text-[11px] font-mono text-slate-700 truncate">{inv.email}</span>
+                                  <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded flex-shrink-0 ${on ? "text-white" : "text-slate-500 bg-slate-100"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "In" : "Out"}</span>
+                                </button>
                               </li>
                             );
                           })}
@@ -335,9 +345,9 @@ export const EventRemindersEditor = ({ reminders = [], setReminders }) => {
         return (
           <div key={r.id} className="bg-white rounded-lg border border-slate-200 p-2 space-y-1.5">
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold px-2 py-1 rounded-full text-white" style={{ backgroundColor: COLORS.primary }}>🔔 Reminder</span>
+              <span className="text-xs font-semibold text-slate-700 px-1">Reminder {i + 1}</span>
               <div className="flex-1" />
-              <button onClick={() => del(i)} aria-label="Remove reminder" className="text-slate-300 hover:text-red-500"><X className="w-4 h-4" /></button>
+              <button onClick={() => del(i)} aria-label="Remove reminder" className="w-11 h-11 -my-2 -mr-1 flex items-center justify-center text-slate-400 hover:text-red-600"><X className="w-4 h-4" /></button>
             </div>
             <select
               value={isPreset ? String(r.offsetMin) : "custom"}
@@ -359,7 +369,7 @@ export const EventRemindersEditor = ({ reminders = [], setReminders }) => {
           </div>
         );
       })}
-      <button onClick={add} className="text-[11px] font-bold flex items-center gap-1" style={{ color: COLORS.primary }}><Plus className="w-3 h-3" /> Add reminder</button>
+      <button onClick={add} className="min-h-[44px] px-1 text-xs font-bold flex items-center gap-1" style={{ color: COLORS.primary }}><Plus className="w-3.5 h-3.5" /> Add reminder</button>
     </div>
   );
 };
@@ -529,6 +539,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
     setEditingEvent(null);
     setForm(blank);
     setVisibility({ mode: "everyone", groupIds: [], uids: [] });
+    setRepeat({ on: false, days: [], until: "" });
     setAdding(false);
   };
   const del = (ev) => {
@@ -554,7 +565,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
         : `${s.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${e.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, ${e.getFullYear()}`;
     }
     if (view === "day") return cursor.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric" });
-    return "All Upcoming";
+    return "All upcoming";
   }, [view, cursor]);
 
   const nav = (dir) => {
@@ -656,9 +667,11 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
 
   const renderList = () => {
     const today0 = parseLocalDate(teamDateKey());
+    // An event with no (or a broken) date has no place in the list: it used
+    // to land under an "Invalid Date" heading.
     const upcoming = allEvents
-      .filter((e) => parseLocalDate(e.date) >= today0)
-      .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+      .filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.date || "") && parseLocalDate(e.date) >= today0)
+      .sort((a, b) => (a.date + (a.start || "")).localeCompare(b.date + (b.start || "")));
     const grouped = upcoming.reduce((acc, e) => ((acc[e.date] = acc[e.date] || []).push(e), acc), {});
     if (!upcoming.length) return (
       <div className="text-center py-10 px-6 bg-white rounded-2xl shadow-sm border border-slate-100">
@@ -683,7 +696,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
       <div className="flex items-center justify-between gap-2">
         <div className="relative">
           {isAdmin && (
-            <button onClick={() => setMoreOpen((o) => !o)} aria-label="More schedule options" aria-expanded={moreOpen} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600">More</button>
+            <button onClick={() => setMoreOpen((o) => !o)} aria-label="More schedule options" aria-expanded={moreOpen} className="min-h-[44px] text-xs font-bold px-4 rounded-full bg-white border border-slate-200 text-slate-600">More</button>
           )}
           {moreOpen && (
             <div className="absolute left-0 top-full mt-1 z-20 bg-white rounded-2xl shadow-lg border border-slate-100 p-1 w-56">
@@ -693,8 +706,11 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
           )}
         </div>
         <div className="flex gap-2">
-          <button onClick={() => { setAdding(!adding); setEditingEvent(null); setForm(blank); setAddMode(isAdmin ? "team" : "personal"); }} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full text-white flex items-center gap-1" style={{ backgroundColor: COLORS.primary }}>
-            <Plus className="w-3 h-3" /> Add
+          {/* A fresh form every time: visibility and repeat left over from
+              editing another event must not carry into a new one (a
+              group-only event's audience used to stick). */}
+          <button onClick={() => { setAdding(!adding); setEditingEvent(null); setForm(blank); setAddMode(isAdmin ? "team" : "personal"); setVisibility({ mode: "everyone", groupIds: [], uids: [] }); setRepeat({ on: false, days: [], until: "" }); }} className="min-h-[44px] text-xs font-bold px-4 rounded-full text-white flex items-center gap-1" style={{ backgroundColor: COLORS.primary }}>
+            <Plus className="w-3.5 h-3.5" /> Add
           </button>
         </div>
       </div>
@@ -704,17 +720,17 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
       {/* View switcher */}
       <div className="bg-white rounded-full p-1 flex border border-slate-100 shadow-sm">
         {[["month", "Month"], ["week", "Week"], ["day", "Day"], ["list", "Upcoming"]].map(([k, lbl]) => (
-          <button key={k} onClick={() => setView(k)} className={`flex-1 text-[11px] font-semibold py-1.5 rounded-full ${view === k ? "text-white" : "text-slate-500"}`} style={view === k ? { backgroundColor: COLORS.primary } : {}}>{lbl}</button>
+          <button key={k} onClick={() => setView(k)} aria-pressed={view === k} className={`flex-1 text-xs font-semibold min-h-[40px] rounded-full ${view === k ? "text-white" : "text-slate-600"}`} style={view === k ? { backgroundColor: COLORS.primary } : {}}>{lbl}</button>
         ))}
       </div>
 
       {/* Nav row (Day/Week/Month) */}
       {view !== "list" && (
         <div className="flex items-center justify-between gap-2">
-          <button onClick={() => nav(-1)} aria-label="Previous" className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center"><ChevronLeft className="w-4 h-4 text-slate-600" /></button>
+          <button onClick={() => nav(-1)} aria-label="Previous" className="w-11 h-11 rounded-full bg-white border border-slate-200 flex items-center justify-center"><ChevronLeft className="w-4 h-4 text-slate-600" /></button>
           <div className="flex-1 text-center text-sm font-bold text-slate-900">{navLabel}</div>
-          <button onClick={() => setCursor(parseLocalDate(teamDateKey()))} className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full text-slate-600 border border-slate-200">Today</button>
-          <button onClick={() => nav(1)} aria-label="Next" className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center"><ChevronRight className="w-4 h-4 text-slate-600" /></button>
+          <button onClick={() => setCursor(parseLocalDate(teamDateKey()))} className="min-h-[44px] text-xs font-bold px-3 rounded-full text-slate-600 bg-white border border-slate-200">Today</button>
+          <button onClick={() => nav(1)} aria-label="Next" className="w-11 h-11 rounded-full bg-white border border-slate-200 flex items-center justify-center"><ChevronRight className="w-4 h-4 text-slate-600" /></button>
         </div>
       )}
 
@@ -728,7 +744,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
               Upload CSV
               <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => setCsvText(String(r.result)); r.readAsText(f); }} />
             </label>
-            <button onClick={() => setCsvText(EVENT_CSV_TEMPLATE)} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Fill Example</button>
+            <button onClick={() => setCsvText(EVENT_CSV_TEMPLATE)} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Fill example</button>
             <button onClick={doImport} className="flex-1 py-2 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Import</button>
           </div>
           {importMsg && <p className="text-[10px] font-semibold px-1" style={{ color: importMsg.startsWith("Imported") ? COLORS.success : "#dc2626" }}>{importMsg}</p>}
@@ -744,8 +760,8 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
           {isAdmin && (
             <div className="flex bg-slate-100 rounded-full p-0.5">
-              <button onClick={() => setAddMode("team")} className={`flex-1 text-[11px] font-bold py-1.5 rounded-full ${addMode === "team" ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}>Team-wide</button>
-              <button onClick={() => setAddMode("personal")} className={`flex-1 text-[11px] font-bold py-1.5 rounded-full ${addMode === "personal" ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}>Personal (only me)</button>
+              <button onClick={() => setAddMode("team")} aria-pressed={addMode === "team"} className={`flex-1 text-xs font-bold min-h-[40px] rounded-full ${addMode === "team" ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}>Team-wide</button>
+              <button onClick={() => setAddMode("personal")} aria-pressed={addMode === "personal"} className={`flex-1 text-xs font-bold min-h-[40px] rounded-full ${addMode === "personal" ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}>Personal (only me)</button>
             </div>
           )}
           {!isAdmin && (
@@ -786,8 +802,8 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
             <div className="bg-slate-50 rounded-lg p-2 space-y-2">
               <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 px-1">Visible to</div>
               <div className="flex bg-white rounded-full p-0.5 border border-slate-200">
-                <button onClick={() => setVisibility({ ...visibility, mode: "everyone" })} className={`flex-1 text-[10px] font-bold py-1.5 rounded-full ${visibility.mode === "everyone" ? "text-white" : "text-slate-500"}`} style={visibility.mode === "everyone" ? { backgroundColor: COLORS.primary } : {}}>Everyone</button>
-                <button onClick={() => setVisibility({ ...visibility, mode: "custom" })} className={`flex-1 text-[10px] font-bold py-1.5 rounded-full ${visibility.mode === "custom" ? "text-white" : "text-slate-500"}`} style={visibility.mode === "custom" ? { backgroundColor: COLORS.primary } : {}}>Custom</button>
+                <button onClick={() => setVisibility({ ...visibility, mode: "everyone" })} aria-pressed={visibility.mode === "everyone"} className={`flex-1 text-xs font-bold min-h-[40px] rounded-full ${visibility.mode === "everyone" ? "text-white" : "text-slate-500"}`} style={visibility.mode === "everyone" ? { backgroundColor: COLORS.primary } : {}}>Everyone</button>
+                <button onClick={() => setVisibility({ ...visibility, mode: "custom" })} aria-pressed={visibility.mode === "custom"} className={`flex-1 text-xs font-bold min-h-[40px] rounded-full ${visibility.mode === "custom" ? "text-white" : "text-slate-500"}`} style={visibility.mode === "custom" ? { backgroundColor: COLORS.primary } : {}}>Custom</button>
               </div>
               {visibility.mode === "custom" && (
                 <div className="space-y-2">
@@ -798,7 +814,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
                         {groups.map((g) => {
                           const on = visibility.groupIds.includes(g.id);
                           return (
-                            <button key={g.id} onClick={() => setVisibility({ ...visibility, groupIds: on ? visibility.groupIds.filter((x) => x !== g.id) : [...visibility.groupIds, g.id] })} className={`text-[10px] font-semibold px-2 py-1 rounded-full border ${on ? "text-white" : "bg-white text-slate-600 border-slate-200"}`} style={on ? { backgroundColor: COLORS.primary, borderColor: COLORS.primary } : {}}>
+                            <button key={g.id} onClick={() => setVisibility({ ...visibility, groupIds: on ? visibility.groupIds.filter((x) => x !== g.id) : [...visibility.groupIds, g.id] })} aria-pressed={on} className={`text-xs font-semibold min-h-[36px] px-3 rounded-full border ${on ? "text-white" : "bg-white text-slate-600 border-slate-200"}`} style={on ? { backgroundColor: COLORS.primary, borderColor: COLORS.primary } : {}}>
                               {g.name}
                             </button>
                           );
@@ -814,7 +830,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
                           const on = visibility.uids.includes(p.id);
                           return (
                             <li key={p.id}>
-                              <button onClick={() => setVisibility({ ...visibility, uids: on ? visibility.uids.filter((x) => x !== p.id) : [...visibility.uids, p.id] })} className="w-full flex items-center justify-between gap-2 py-1.5 px-1">
+                              <button onClick={() => setVisibility({ ...visibility, uids: on ? visibility.uids.filter((x) => x !== p.id) : [...visibility.uids, p.id] })} aria-pressed={on} className="w-full min-h-[44px] flex items-center justify-between gap-2 px-1">
                                 <span className="text-[11px] font-semibold text-slate-700 truncate">{p.name || p.email}</span>
                                 <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${on ? "text-white" : "text-slate-500 bg-slate-100"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "Selected" : "—"}</span>
                               </button>
@@ -858,8 +874,8 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
           )}
 
           <div className="flex gap-2">
-            <button onClick={cancelEditEvent} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Cancel</button>
-            <button onClick={add} className="flex-1 py-2 rounded-full text-xs font-bold text-white" style={{ backgroundColor: COLORS.primary }}>{editingEvent ? "Save Changes" : (addMode === "personal" ? "Add to My Calendar" : "Add to Calendar")}</button>
+            <button onClick={cancelEditEvent} className="flex-1 min-h-[44px] rounded-full bg-slate-100 text-sm font-bold text-slate-600">Cancel</button>
+            <button onClick={add} className="flex-1 min-h-[44px] rounded-full text-sm font-bold text-white" style={{ backgroundColor: COLORS.primary }}>{editingEvent ? "Save changes" : (addMode === "personal" ? "Add to My Calendar" : "Add to Calendar")}</button>
           </div>
         </div>
       )}
