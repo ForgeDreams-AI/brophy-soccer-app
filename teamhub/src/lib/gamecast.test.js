@@ -93,7 +93,7 @@ describe("season page: leaders, record, schedule", () => {
   it("record counts a shootout win; upcoming skips days already played", () => {
     const list = [{ status: "final", us: 2, them: 0 }, { status: "final", us: 1, them: 1, pens: { us: 4, them: 3 } }, { status: "final", us: 0, them: 1 }, { status: "live", us: 0, them: 0 }];
     expect(summaryResult(list[1])).toBe("W");
-    expect(seasonRecord(list)).toEqual({ w: 2, d: 0, l: 1, gf: 3, ga: 2 });
+    expect(seasonRecord(list)).toEqual({ w: 2, d: 0, l: 1, gf: 3, ga: 2, gp: 3, cs: 1 });
     const sched = [{ date: "2026-12-01", title: "old" }, { date: "2026-12-12", title: "played", start: "15:00" }, { date: "2026-12-20", title: "next", start: "18:00" }, { date: "2026-12-15", title: "sooner" }];
     expect(upcomingGames(sched, [{ date: "2026-12-12" }], "2026-12-10").map((e) => e.title)).toEqual(["sooner", "next"]);
   });
@@ -121,5 +121,26 @@ describe("long games and never-ended games", () => {
     const v = seasonView({ a: { date: "2026-12-01", status: "live", us: 1, them: 0 } }, "2026-12-03");
     expect(v.liveId).toBe("");
     expect(v.list[0].status).toBe("final");
+  });
+});
+
+describe("pro stats page", () => {
+  it("ranks ties as T3 and says how many more are tied", async () => {
+    const { seasonPlayers, rankRows } = await import("./gamecast.js");
+    const box = [{ n: "A", j: "1", p: 1, g: 5 }, { n: "B", j: "2", p: 1, g: 4 }, { n: "C", j: "3", p: 1, g: 2 }, { n: "D", j: "4", p: 1, g: 2 }, { n: "E", j: "5", p: 1, g: 2 }, { n: "F", j: "6", p: 1, g: 2 }, { n: "G", j: "7", p: 1, g: 0 }];
+    const { rows, more } = rankRows(seasonPlayers([box]), "g", 5);
+    expect(rows.map((r) => r.rank)).toEqual([1, 2, 3, 3, 3]);
+    expect(rows[2].tied).toBe(true);
+    expect(more).toBe(1);
+  });
+  it("counts games played and shots on target", async () => {
+    const { seasonPlayers } = await import("./gamecast.js");
+    const p = seasonPlayers([[{ n: "A", j: "9", p: 1, g: 1, sh: 3, on: 2 }], [{ n: "A", j: "9", p: 1, g: 0, sh: 0, on: 0 }], [{ n: "A", j: "9", g: 1, sh: 1 }]]);
+    expect(p[0]).toMatchObject({ gp: 3, g: 2, sh: 4, on: 2, onShots: 3, pts: 4 });
+  });
+  it("puts everyone who played in the box score, even with no stats", () => {
+    const pub = buildPublicGame({ ...game, starters: ["a", "b"] }, [], (u) => people[u]);
+    expect(pub.box.map((r) => r.n).sort()).toEqual(["Conor Byers", "Will Osborne"]);
+    expect(pub.box.every((r) => r.p === 1)).toBe(true);
   });
 });

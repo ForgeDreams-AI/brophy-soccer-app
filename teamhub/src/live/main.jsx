@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 import { initializeApp } from "firebase/app";
 import { getFirestore, doc, onSnapshot, getDocFromServer, getDoc } from "firebase/firestore";
 import "../index.css";
-import { feedText, seasonView, recapGoals, boxFromFeed, seasonLeaders, LEADER_CATS, summaryResult, seasonRecord, upcomingGames, settleStale } from "../lib/gamecast.js";
+import { feedText, seasonView, recapGoals, boxFromFeed, seasonPlayers, rankRows, LEADER_CATS, summaryResult, seasonRecord, upcomingGames, settleStale, recentForm } from "../lib/gamecast.js";
 import { getTeam } from "../data/teams.js";
 
 const RED = "#980000";
@@ -104,16 +104,30 @@ function Pitch({ game, flash }) {
   );
 }
 
-const StatRow = ({ label, us, them, pct }) => {
-  const a = Number(us) || 0; const b = Number(them) || 0; const tot = a + b;
-  const w = tot ? Math.round((a / tot) * 100) : 50;
+// Team stat row, FotMob style: Brophy left, label centered, opponent right;
+// whoever leads gets their number in a colored pill.
+const StatRow = ({ label, us, them, pct, lowerBetter = false }) => {
+  const f = (v) => (v == null ? "–" : `${v}${pct ? "%" : ""}`);
+  const both = typeof us === "number" && typeof them === "number" && us !== them;
+  const usLead = both && (lowerBetter ? us < them : us > them);
+  const pill = "inline-flex min-w-[40px] justify-center px-2.5 py-1 rounded-full text-[14px] font-black tabular-nums";
   return (
-    <div className="py-1.5">
-      <div className="flex justify-between text-sm font-black tabular-nums"><span>{us ?? "–"}{pct && us != null ? "%" : ""}</span><span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</span><span>{them ?? "–"}{pct && them != null ? "%" : ""}</span></div>
-      {typeof us === "number" && typeof them === "number" && <div className="flex h-1.5 rounded-full overflow-hidden bg-slate-700 mt-1"><div style={{ width: `${w}%`, backgroundColor: RED }} /><div className="flex-1 bg-slate-300" /></div>}
+    <div className="py-2.5 flex items-center gap-2">
+      <span className="w-16"><span className={pill} style={usLead ? { backgroundColor: RED } : undefined}>{f(us)}</span></span>
+      <span className="flex-1 text-center text-[13px] font-semibold text-slate-300">{label}</span>
+      <span className="w-16 text-right"><span className={`${pill} ${both && !usLead ? "bg-slate-200 text-slate-900" : ""}`}>{f(them)}</span></span>
     </div>
   );
 };
+const PossessionBar = ({ us }) => (
+  <div className="py-2">
+    <div className="text-center text-[13px] font-semibold text-slate-300 mb-1.5">Ball possession</div>
+    <div className="flex h-8 rounded-full overflow-hidden text-[13px] font-black tabular-nums">
+      <div className="flex items-center pl-3" style={{ width: `${Math.max(us, 14)}%`, backgroundColor: RED }}>{us}%</div>
+      <div className="flex-1 flex items-center justify-end pr-3 bg-slate-200 text-slate-900">{100 - us}%</div>
+    </div>
+  </div>
+);
 
 // Top row on every gamecast screen: a back button and a way into the team
 // app. (Opened from the installed app there is no browser bar, so without
@@ -175,53 +189,77 @@ function Recap({ game }) {
 }
 
 // ─── Season link (/live/t/<seasonId>) ─────────────────────────────────────
-// The team's public page: a welcome screen, the schedule with results, and
-// season leaders. Names + jersey numbers only. Tap any game for its gamecast.
+// The team's public page, laid out like a pro team page (FotMob / ESPN):
+// a compact header with the record and recent form, tabs across the top,
+// then Home (overview), Schedule (by month) and Stats (leaders with tied
+// ranks + the full sortable player table). Names + jersey numbers only.
 const todayKey = () => { try { return new Date().toLocaleDateString("en-CA", { timeZone: "America/Phoenix" }); } catch { return new Date().toISOString().slice(0, 10); } };
 const dayLabel = (key, opts = { weekday: "short", month: "short", day: "numeric" }) => { const [y, m, d] = String(key || "").split("-").map(Number); return y ? new Date(y, m - 1, d).toLocaleDateString("en-US", opts) : ""; };
 const timeLabel = (hhmm) => { const [h, m] = String(hhmm || "").split(":").map(Number); if (!Number.isFinite(h)) return ""; return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
-const RES_STYLE = { LIVE: "bg-red-600 text-white", W: "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30", L: "bg-red-500/15 text-red-300 ring-1 ring-red-400/30", D: "bg-slate-500/20 text-slate-200 ring-1 ring-slate-400/30" };
+const daysUntil = (key) => { const [y, m, d] = String(key).split("-").map(Number); const [ty, tm, td] = todayKey().split("-").map(Number); return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86400000); };
+const whenLabel = (key) => { const n = daysUntil(key); return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n > 1 && n < 7 ? `In ${n} days` : dayLabel(key, { weekday: "long" }); };
+const initials = (n = "") => String(n).trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+const per = (a, b) => (b ? (a / b).toFixed(1) : "0.0");
+const pctOf = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "–");
+const RES = { W: "bg-emerald-500 text-white", L: "bg-red-600 text-white", D: "bg-slate-500 text-white", LIVE: "bg-white text-red-700" };
+const INK = "#0b1220";
 
-const Card = ({ title, action, children, className = "" }) => (
-  <section className={`rounded-2xl bg-slate-900/70 ring-1 ring-white/10 ${className}`}>
-    {(title || action) && <div className="flex items-center justify-between px-4 pt-3.5 pb-1"><h2 className="text-[11px] font-black tracking-[0.14em] text-slate-400 uppercase">{title}</h2>{action}</div>}
-    <div className="px-4 pb-4 pt-1">{children}</div>
+const Card = ({ title, action, children, flush = false }) => (
+  <section className="rounded-2xl bg-slate-900 ring-1 ring-white/10 overflow-hidden">
+    {(title || action) && <div className="flex items-center justify-between px-4 pt-3.5 pb-2"><h2 className="text-[13px] font-black text-white">{title}</h2>{action}</div>}
+    <div className={flush ? "" : "px-4 pb-4"}>{children}</div>
   </section>
 );
-const LinkBtn = ({ onClick, children }) => <button onClick={onClick} className="text-[11px] font-bold text-red-300 active:text-red-200">{children} ›</button>;
+const More = ({ onClick, children }) => <button onClick={onClick} className="text-[12px] font-bold text-slate-400 active:text-white">{children} ›</button>;
+const ResBadge = ({ r, size = "w-7 h-7 text-[11px]" }) => <span className={`${size} rounded-md flex items-center justify-center font-black shrink-0 ${RES[r]}`}>{r === "LIVE" ? "•" : r}</span>;
+// Jersey number in a circle; initials when the number isn't known.
+const Jersey = ({ num, name, lead = false, size = "w-9 h-9 text-[13px]" }) => (
+  <span className={`${size} rounded-full flex items-center justify-center font-black shrink-0 ${lead ? "text-white" : "bg-slate-800 text-slate-100"}`} style={lead ? { backgroundColor: RED } : undefined}>{num || <span className="text-[11px] text-slate-300">{initials(name)}</span>}</span>
+);
+const Empty = ({ children }) => <p className="text-sm text-slate-400 py-3">{children}</p>;
 
 const ResultRow = ({ g, onOpen }) => {
   const r = summaryResult(g);
+  const scorers = (g.box || []).filter((p) => p.g > 0).sort((a, b) => b.g - a.g).map((p) => `${lastName(p.n)}${p.g > 1 ? ` ${p.g}` : ""}`).join(", ");
   return (
-    <button onClick={onOpen} className="w-full py-2.5 flex items-center gap-3 text-left active:opacity-70">
-      <span className={`w-9 h-9 rounded-lg flex items-center justify-center text-[11px] font-black shrink-0 ${RES_STYLE[r]} ${r === "LIVE" ? "animate-pulse" : ""}`}>{r}</span>
+    <button onClick={onOpen} className="w-full px-4 py-3 flex items-center gap-3 text-left active:bg-white/5">
+      <ResBadge r={r} />
       <span className="flex-1 min-w-0">
-        <span className="block font-bold truncate">{g.homeAway === "away" ? "at " : "vs "}{g.opponent}</span>
-        <span className="block text-xs text-slate-400">{dayLabel(g.date)}{g.pens ? ` · PK ${g.pens.us}–${g.pens.them}` : ""}</span>
+        <span className="block text-[15px] font-bold truncate">{g.homeAway === "away" ? "at " : "vs "}{g.opponent}</span>
+        <span className="block text-[12px] text-slate-400 truncate">{dayLabel(g.date)}{g.pens ? ` · PK ${g.pens.us}–${g.pens.them}` : ""}{scorers ? ` · ⚽ ${scorers}` : ""}</span>
       </span>
       <span className="text-lg font-black tabular-nums">{g.us}–{g.them}</span>
-      <span className="text-slate-500">›</span>
     </button>
   );
 };
 const FixtureRow = ({ e }) => (
-  <div className="py-2.5 flex items-center gap-3">
-    <span className="w-9 shrink-0 text-center leading-tight"><span className="block text-[10px] font-black text-red-300 uppercase">{dayLabel(e.date, { month: "short" })}</span><span className="block text-lg font-black">{Number(String(e.date).slice(8, 10))}</span></span>
+  <div className="px-4 py-3 flex items-center gap-3">
+    <span className="w-11 shrink-0 text-center leading-none rounded-lg bg-slate-800 py-1.5"><span className="block text-[10px] font-black text-red-300 uppercase">{dayLabel(e.date, { month: "short" })}</span><span className="block text-lg font-black mt-0.5">{Number(String(e.date).slice(8, 10))}</span></span>
     <span className="flex-1 min-w-0">
-      <span className="block font-bold truncate">{e.title}</span>
-      <span className="block text-xs text-slate-400 truncate">{[dayLabel(e.date, { weekday: "long" }), timeLabel(e.start), e.location].filter(Boolean).join(" · ")}</span>
+      <span className="block text-[15px] font-bold truncate">{e.title}</span>
+      <span className="block text-[12px] text-slate-400 truncate">{[dayLabel(e.date, { weekday: "short" }), timeLabel(e.start), e.location].filter(Boolean).join(" · ")}</span>
     </span>
   </div>
 );
+// Rows grouped under month headings (newest first for results).
+const byMonth = (items, key) => {
+  const out = [];
+  for (const it of items) {
+    const m = dayLabel(key(it), { month: "long", year: "numeric" });
+    if (!out.length || out[out.length - 1].m !== m) out.push({ m, items: [] });
+    out[out.length - 1].items.push(it);
+  }
+  return out;
+};
 
-function Welcome({ team, list, liveGame, upcoming, record, leaders, open, go }) {
+function Home({ list, liveGame, upcoming, record, players, open, go }) {
   const next = upcoming[0];
   const last = list.find((g) => g.status !== "live");
-  const scorer = leaders?.g?.[0];
+  const lead = (k) => rankRows(players, k, 1).rows[0];
   return (
     <div className="space-y-3">
       {liveGame && (
-        <button onClick={() => open(liveGame.shareId)} className="w-full text-left rounded-2xl p-4 ring-1 ring-white/15 shadow-xl active:opacity-90" style={{ background: `linear-gradient(150deg, ${RED}, #4a0000)` }}>
+        <button onClick={() => open(liveGame.shareId)} className="w-full text-left rounded-2xl p-4 ring-1 ring-white/15 active:opacity-90" style={{ background: `linear-gradient(150deg, ${RED}, #4a0000)` }}>
           <div className="flex items-center gap-2 text-[11px] font-black tracking-[0.14em]"><span className="w-2 h-2 rounded-full bg-white animate-pulse" />LIVE NOW</div>
           <div className="mt-2 flex items-center gap-3">
             <span className="flex-1 min-w-0 text-lg font-black leading-tight">Brophy <span className="text-white/60 font-bold">{liveGame.homeAway === "away" ? "at" : "vs"}</span> {liveGame.opponent}</span>
@@ -230,77 +268,158 @@ function Welcome({ team, list, liveGame, upcoming, record, leaders, open, go }) 
           <div className="mt-3 h-10 rounded-xl bg-white text-sm font-black flex items-center justify-center" style={{ color: RED }}>Watch the gamecast</div>
         </button>
       )}
-      <div className="grid grid-cols-3 gap-2">
-        {[["Record", `${record.w}-${record.l}-${record.d}`, "W-L-D"], ["Goals for", record.gf, "season"], ["Against", record.ga, "season"]].map(([k, v, sub]) => (
-          <div key={k} className="rounded-2xl bg-slate-900/70 ring-1 ring-white/10 p-3 text-center">
-            <div className="text-2xl font-black tabular-nums">{v}</div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{k}</div>
-            <div className="text-[9px] text-slate-500">{sub}</div>
+      <Card title="Next match" action={upcoming.length > 1 && <More onClick={() => go("schedule")}>Schedule</More>}>
+        {next ? (
+          <div>
+            <div className="text-[12px] font-black uppercase tracking-wider text-red-300">{whenLabel(next.date)}</div>
+            <div className="text-xl font-black leading-tight mt-0.5">{next.title}</div>
+            <div className="text-[13px] text-slate-400 mt-1">{[dayLabel(next.date), timeLabel(next.start)].filter(Boolean).join(" · ")}</div>
+            {next.location && <div className="text-[13px] text-slate-400">📍 {next.location}</div>}
           </div>
-        ))}
-      </div>
-      <Card title="Next game" action={upcoming.length > 1 && <LinkBtn onClick={() => go("schedule")}>Full schedule</LinkBtn>}>
-        {next ? <FixtureRow e={next} /> : <p className="text-sm text-slate-400 py-2">No upcoming games on the schedule yet.</p>}
+        ) : <Empty>No upcoming games on the schedule yet.</Empty>}
       </Card>
-      <Card title="Latest result" action={list.length > 1 && <LinkBtn onClick={() => go("schedule")}>All results</LinkBtn>}>
-        {last ? <ResultRow g={last} onOpen={() => open(last.shareId)} /> : <p className="text-sm text-slate-400 py-2">Results show up here after the first game.</p>}
+      <Card title="Latest result" action={list.length > 1 && <More onClick={() => go("schedule")}>All results</More>} flush>
+        {last ? <ResultRow g={last} onOpen={() => open(last.shareId)} /> : <div className="px-4"><Empty>Results show up here after the first game.</Empty></div>}
       </Card>
-      {scorer && (
-        <Card title="Top scorer" action={<LinkBtn onClick={() => go("stats")}>Team leaders</LinkBtn>}>
-          <div className="flex items-center gap-3 py-1">
-            <span className="w-11 h-11 rounded-full flex items-center justify-center font-black text-white" style={{ backgroundColor: RED }}>{scorer.num || "–"}</span>
-            <span className="flex-1 min-w-0 font-bold truncate">{scorer.name}</span>
-            <span className="text-2xl font-black tabular-nums">{scorer.g}<span className="text-xs font-bold text-slate-400 ml-1">goals</span></span>
+      <Card title="Season so far">
+        <div className="grid grid-cols-4 gap-2 text-center">
+          {[["Record", `${record.w}-${record.l}-${record.d}`, "W-L-D"], ["Scored", record.gf, `${per(record.gf, record.gp)} / game`], ["Conceded", record.ga, `${per(record.ga, record.gp)} / game`], ["Clean sheets", record.cs, `of ${record.gp}`]].map(([k, v, sub]) => (
+            <div key={k} className="rounded-xl bg-slate-800/70 py-2.5 px-1">
+              <div className="text-xl font-black tabular-nums leading-none">{v}</div>
+              <div className="text-[10px] font-bold text-slate-300 mt-1 leading-tight">{k}</div>
+              <div className="text-[9px] text-slate-500">{sub}</div>
+            </div>
+          ))}
+        </div>
+      </Card>
+      {players.length > 0 && (
+        <Card title="Team leaders" action={<More onClick={() => go("stats")}>All stats</More>}>
+          <div className="grid grid-cols-3 gap-2">
+            {["g", "a", "pts"].map((k) => {
+              const r = lead(k); const cat = LEADER_CATS.find((c) => c.k === k);
+              return (
+                <button key={k} onClick={() => go("stats", k)} className="rounded-xl bg-slate-800/70 p-2.5 text-center active:bg-slate-800">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">{cat.label}</div>
+                  {r ? (<>
+                    <div className="flex justify-center mt-2"><Jersey num={r.num} name={r.name} lead /></div>
+                    <div className="text-[12px] font-bold truncate mt-1.5">{lastName(r.name)}</div>
+                    <div className="text-2xl font-black tabular-nums leading-none mt-0.5">{r[k]}</div>
+                  </>) : <div className="text-sm text-slate-500 py-6">–</div>}
+                </button>
+              );
+            })}
           </div>
         </Card>
       )}
-      <p className="text-center text-[11px] text-slate-500 pt-1">{team.name} · Brophy College Preparatory · Phoenix, AZ</p>
     </div>
   );
 }
 
 function Schedule({ list, upcoming, open }) {
+  const [view, setView] = useState(upcoming.length ? "upcoming" : "results");
+  const groups = view === "upcoming" ? byMonth(upcoming, (e) => e.date) : byMonth(list, (g) => g.date);
   return (
     <div className="space-y-3">
-      <Card title={`Upcoming${upcoming.length ? ` · ${upcoming.length}` : ""}`}>
-        {upcoming.length === 0 ? <p className="text-sm text-slate-400 py-2">No upcoming games on the schedule yet.</p> : <div className="divide-y divide-white/5">{upcoming.map((e, i) => <FixtureRow key={`${e.date}${e.start}${i}`} e={e} />)}</div>}
-      </Card>
-      <Card title={`Results${list.length ? ` · ${list.length}` : ""}`}>
-        {list.length === 0 ? <p className="text-sm text-slate-400 py-2">Results show up here after the first game.</p> : <div className="divide-y divide-white/5">{list.map((g) => <ResultRow key={g.shareId} g={g} onOpen={() => open(g.shareId)} />)}</div>}
-      </Card>
+      <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-900 ring-1 ring-white/10">
+        {[["upcoming", `Upcoming · ${upcoming.length}`], ["results", `Results · ${list.length}`]].map(([k, label]) => (
+          <button key={k} onClick={() => setView(k)} className={`h-9 rounded-lg text-[13px] font-black ${view === k ? "bg-white text-slate-900" : "text-slate-400"}`}>{label}</button>
+        ))}
+      </div>
+      {groups.length === 0 && <Card><Empty>{view === "upcoming" ? "No upcoming games on the schedule yet." : "Results show up here after the first game."}</Empty></Card>}
+      {groups.map(({ m, items }) => (
+        <Card key={m} title={m} flush>
+          <div className="divide-y divide-white/5">
+            {view === "upcoming" ? items.map((e, i) => <FixtureRow key={`${e.date}${e.start}${i}`} e={e} />) : items.map((g) => <ResultRow key={g.shareId} g={g} onOpen={() => open(g.shareId)} />)}
+          </div>
+        </Card>
+      ))}
     </div>
   );
 }
 
-function Stats({ leaders, loading, games }) {
+// The line under a leader's name: context the number needs.
+const leaderNote = (k, r) => {
+  if (k === "g") return `${r.gp} GP · ${per(r.g, r.gp)} per game`;
+  if (k === "pts") return `${r.g} G · ${r.a} A · ${r.gp} GP`;
+  if (k === "sh") return [r.on != null ? `${r.on} on target` : "", `${pctOf(r.g, r.sh)} scored`].filter(Boolean).join(" · ");
+  return `${r.gp} GP`;
+};
+const TABLE_COLS = [["gp", "GP"], ["g", "G"], ["a", "A"], ["pts", "Pts"], ["sh", "Sh"], ["on", "SOT"], ["sv", "Sv"]];
+
+function Stats({ players, loading, games, updatedAt, cat, setCat, teamShots }) {
+  const [sort, setSort] = useState("pts");
+  const { rows, more } = rankRows(players, cat, 5);
+  const c = LEADER_CATS.find((x) => x.k === cat);
+  const table = [...players].sort((a, b) => (b[sort] ?? -1) - (a[sort] ?? -1) || b.pts - a.pts || a.name.localeCompare(b.name));
+  if (loading) return <p className="text-center text-sm text-slate-400 py-10">Adding up the season…</p>;
   return (
     <div className="space-y-3">
-      {loading && <p className="text-center text-sm text-slate-400 py-6">Adding up the season…</p>}
-      {!loading && LEADER_CATS.map(({ k, label, hint }) => {
-        const rows = leaders[k] || [];
-        return (
-          <Card key={k} title={label} action={hint && <span className="text-[10px] text-slate-500">{hint}</span>}>
-            {rows.length === 0 ? <p className="text-sm text-slate-400 py-1">None yet.</p> : (
-              <ol className="divide-y divide-white/5">
-                {rows.map((r, i) => (
-                  <li key={`${r.num}|${r.name}`} className="py-2 flex items-center gap-3">
-                    <span className={`w-5 text-center text-xs font-black ${i === 0 ? "text-yellow-300" : "text-slate-500"}`}>{i + 1}</span>
-                    <span className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shrink-0" style={i === 0 ? { backgroundColor: RED } : { backgroundColor: "#1e293b" }}>{r.num || "–"}</span>
-                    <span className={`flex-1 min-w-0 truncate ${i === 0 ? "font-black" : "font-semibold text-slate-200"}`}>{r.name}</span>
-                    <span className={`tabular-nums font-black ${i === 0 ? "text-xl" : "text-base text-slate-200"}`}>{r[k]}</span>
-                  </li>
+      <p className="text-[12px] text-slate-400 px-1">Through {games} game{games === 1 ? "" : "s"}{updatedAt ? ` · Updated ${new Date(updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Phoenix" })}` : ""}</p>
+      <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 no-scrollbar">
+        {LEADER_CATS.map(({ k, label }) => (
+          <button key={k} onClick={() => setCat(k)} className={`h-9 px-4 rounded-full text-[13px] font-black whitespace-nowrap ${cat === k ? "bg-white text-slate-900" : "bg-slate-900 ring-1 ring-white/10 text-slate-300"}`}>{label}</button>
+        ))}
+      </div>
+      <Card title={c.label} action={c.hint && <span className="text-[11px] text-slate-500">{c.hint}</span>} flush>
+        {rows.length === 0 ? <div className="px-4"><Empty>None yet.</Empty></div> : (
+          <ol className="divide-y divide-white/5">
+            {rows.map((r) => {
+              const top = r.rank === 1;
+              return (
+                <li key={`${r.num}|${r.name}`} className={`px-4 py-3 flex items-center gap-3 ${top ? "bg-white/[0.03]" : ""}`}>
+                  <span className={`w-7 text-[13px] font-black tabular-nums ${top ? "text-yellow-300" : "text-slate-500"}`}>{r.tied ? `T${r.rank}` : r.rank}</span>
+                  <Jersey num={r.num} name={r.name} lead={top} />
+                  <span className="flex-1 min-w-0">
+                    <span className={`block truncate text-[15px] ${top ? "font-black" : "font-semibold text-slate-100"}`}>{r.name}</span>
+                    <span className="block text-[11px] text-slate-400 truncate">{leaderNote(cat, r)}</span>
+                  </span>
+                  <span className={`tabular-nums font-black ${top ? "text-2xl" : "text-lg text-slate-100"}`}>{r[cat]}</span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {more > 0 && <p className="px-4 py-2.5 text-[12px] text-slate-400 border-t border-white/5">+{more} more tied at {rows[rows.length - 1][cat]}</p>}
+      </Card>
+      <Card title="Team">
+        <div className="grid grid-cols-4 gap-2 text-center">
+          {[["Goals / game", per(teamShots.g, games)], ["Shots / game", per(teamShots.sh, games)], ["On target", teamShots.onShots ? pctOf(teamShots.on, teamShots.onShots) : "–"], ["Conversion", pctOf(teamShots.g, teamShots.sh)]].map(([k, v]) => (
+            <div key={k} className="rounded-xl bg-slate-800/70 py-2.5 px-1"><div className="text-lg font-black tabular-nums leading-none">{v}</div><div className="text-[10px] font-bold text-slate-400 mt-1 leading-tight">{k}</div></div>
+          ))}
+        </div>
+      </Card>
+      <Card title="Player stats" action={<span className="text-[11px] text-slate-500">Tap a column to sort</span>} flush>
+        {table.length === 0 ? <div className="px-4"><Empty>No player stats yet.</Empty></div> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-[13px] tabular-nums">
+              <thead>
+                <tr className="text-[11px] text-slate-400 border-b border-white/10">
+                  <th className="sticky left-0 bg-slate-900 text-left font-bold pl-4 pr-2 py-2">Player</th>
+                  {TABLE_COLS.map(([k, label]) => (
+                    <th key={k} className="px-2 py-2 font-bold"><button onClick={() => setSort(k)} className={sort === k ? "text-white underline underline-offset-4 decoration-2" : ""} style={sort === k ? { textDecorationColor: "#ff5c5c" } : undefined}>{label}</button></th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {table.map((r) => (
+                  <tr key={`${r.num}|${r.name}`}>
+                    <td className="sticky left-0 bg-slate-900 pl-4 pr-2 py-2.5 max-w-[150px]">
+                      <span className="flex items-center gap-2"><span className="w-6 text-right text-[11px] font-black text-slate-500">{r.num || ""}</span><span className="truncate font-semibold">{r.name}</span></span>
+                    </td>
+                    {TABLE_COLS.map(([k]) => <td key={k} className={`px-2 py-2.5 text-center ${sort === k ? "font-black text-white bg-white/[0.04]" : "text-slate-300"}`}>{r[k] ?? "–"}</td>)}
+                  </tr>
                 ))}
-              </ol>
-            )}
-          </Card>
-        );
-      })}
-      {!loading && <p className="text-center text-[11px] text-slate-500 px-6">From the {games} game{games === 1 ? "" : "s"} recorded live in the team app this season.</p>}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+      <p className="text-[11px] text-slate-500 px-1 leading-relaxed">GP games played · G goals · A assists · Pts points (2 per goal, 1 per assist) · Sh shots · SOT shots on target (– for games before it was kept) · Sv saves. From games recorded live in the team app.</p>
     </div>
   );
 }
 
-// Box scores for the leaders: from each game's line on the season page, or
+// Box scores for the stats: from each game's line on the season page, or
 // (older lines) read once from that game's public page.
 function useBoxes(list) {
   const [extra, setExtra] = useState({});
@@ -317,17 +436,19 @@ function useBoxes(list) {
   return { boxes: finals.map((g) => g.box || extra[g.shareId] || []), loading, games: finals.length };
 }
 
-const TABS = [["home", "Home"], ["schedule", "Schedule"], ["stats", "Stats"]];
+const TABS = [["home", "Overview"], ["schedule", "Schedule"], ["stats", "Stats"]];
+const STICKY_TOP = { top: "env(safe-area-inset-top)" };
 
 function Season() {
   const seasonId = seasonIdFromUrl();
   const { loading, game: team } = useGame(seasonId, "publicTeams");
   const [pick, setPick] = useState("");
   const [tab, setTab] = useState(() => (["schedule", "stats"].includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : "home"));
-  useEffect(() => { document.title = team?.teamId ? `${getTeam(team.teamId).name} Soccer` : "Brophy Soccer"; }, [team?.teamId]);
+  const [cat, setCat] = useState("g");
+  useEffect(() => { document.title = team?.teamId ? `Brophy ${getTeam(team.teamId).name} Soccer` : "Brophy Soccer"; }, [team?.teamId]);
   const { list } = seasonView(team?.games || {}, todayKey());
   const box = useBoxes(list);
-  const leaders = seasonLeaders(box.boxes);
+  const players = seasonPlayers(box.boxes);
   if (loading) return <Shell><p className="text-center text-slate-400 py-20">Loading…</p></Shell>;
   if (!team) return <Shell><TopBar /><div className="text-center py-20 px-6"><p className="text-lg font-black">This link isn't available</p><p className="text-sm text-slate-400 mt-1">It may have been turned off. Ask the coach for a new one.</p></div></Shell>;
   if (pick) return <Gamecast shareId={pick} onBack={() => setPick("")} backLabel="Team page" />;
@@ -335,44 +456,84 @@ function Season() {
   const liveGame = list.find((g) => g.status === "live");
   const upcoming = upcomingGames(team.schedule || [], list, todayKey());
   const record = seasonRecord(list);
-  const go = (t) => { setTab(t); try { window.history.replaceState(null, "", t === "home" ? window.location.pathname : `#${t}`); } catch { /* fine */ } window.scrollTo(0, 0); };
+  const form = recentForm(list, 5);
+  const teamShots = box.boxes.flat().reduce((t, r) => ({ g: t.g + (r.g || 0), sh: t.sh + (r.sh || 0), on: t.on + (r.on || 0), onShots: t.onShots + (r.on != null ? r.sh || 0 : 0) }), { g: 0, sh: 0, on: 0, onShots: 0 });
+  const go = (t, k) => { if (k) setCat(k); setTab(t); try { window.history.replaceState(null, "", t === "home" ? window.location.pathname : `#${t}`); } catch { /* fine */ } window.scrollTo(0, 0); };
   return (
     <Shell>
       <TopBar />
-      <header className="relative overflow-hidden px-5 pt-6 pb-5" style={{ background: `linear-gradient(165deg, ${RED} 0%, #5c0000 70%, #2a0000 100%)` }}>
-        <div className="absolute -right-10 -top-10 w-48 h-48 rounded-full bg-white/5" />
-        <img src="/brand/logo-white.png" alt="Brophy" className="h-9 w-auto relative" />
-        <div className="relative mt-4 text-[11px] font-black tracking-[0.18em] text-white/70 uppercase">{info.level} Soccer</div>
-        <h1 className="relative text-3xl font-black leading-tight">{tab === "home" ? "Welcome, Broncos fans" : tab === "schedule" ? "Schedule & results" : "Season leaders"}</h1>
-        <p className="relative text-sm text-white/75 mt-1">{tab === "home" ? "Live scores, the schedule and team stats — all in one place." : tab === "schedule" ? "Tap a result for the full gamecast." : "The top five in each category this season."}</p>
+      <header className="relative overflow-hidden px-4 pt-4 pb-4" style={{ background: `linear-gradient(165deg, ${RED} 0%, #5c0000 75%, #2a0000 100%)` }}>
+        <div className="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-white/5" />
+        <div className="relative flex items-center gap-3">
+          <img src="/brand/logo-white.png" alt="Brophy College Preparatory" className="h-10 w-auto" />
+        </div>
+        <h1 className="relative text-[26px] font-black leading-tight mt-3">{info.level} Soccer</h1>
+        <div className="relative flex items-center gap-3 mt-2">
+          <span className="text-[15px] font-black tabular-nums">{record.w}-{record.l}-{record.d}</span>
+          <span className="text-[12px] text-white/70">{record.gp} played</span>
+          {form.length > 0 && <span className="flex gap-1 ml-auto" aria-label="Last results, newest first">{form.map(({ r, g }) => <ResBadge key={g.shareId} r={r} size="w-6 h-6 text-[10px]" />)}</span>}
+        </div>
       </header>
-      <main className="px-4 pt-4 pb-28">
-        {tab === "home" && <Welcome team={info} list={list} liveGame={liveGame} upcoming={upcoming} record={record} leaders={leaders} open={setPick} go={go} />}
-        {tab === "schedule" && <Schedule list={list} upcoming={upcoming} open={setPick} />}
-        {tab === "stats" && <Stats leaders={leaders} loading={box.loading} games={box.games} />}
-      </main>
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur border-t border-white/10" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-        <div className="max-w-md mx-auto grid grid-cols-3">
+      <nav className="sticky z-30 border-b border-white/10" style={{ ...STICKY_TOP, backgroundColor: INK }}>
+        <div className="grid grid-cols-3">
           {TABS.map(([k, label]) => (
-            <button key={k} onClick={() => go(k)} className={`h-14 text-xs font-black tracking-wider uppercase relative ${tab === k ? "text-white" : "text-slate-500"}`}>
+            <button key={k} onClick={() => go(k)} className={`h-12 text-[14px] font-black relative ${tab === k ? "text-white" : "text-slate-500"}`}>
               {label}{k === "home" && liveGame && <span className="absolute top-3 ml-1 w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />}
-              {tab === k && <span className="absolute top-0 left-1/2 -translate-x-1/2 w-10 h-0.5 rounded-full" style={{ backgroundColor: "#ff5c5c" }} />}
+              {tab === k && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-[3px] rounded-full" style={{ backgroundColor: "#ff5c5c" }} />}
             </button>
           ))}
         </div>
       </nav>
+      <main className="px-4 pt-4" style={{ paddingBottom: "calc(2rem + env(safe-area-inset-bottom))" }}>
+        {tab === "home" && <Home list={list} liveGame={liveGame} upcoming={upcoming} record={record} players={players} open={setPick} go={go} />}
+        {tab === "schedule" && <Schedule list={list} upcoming={upcoming} open={setPick} />}
+        {tab === "stats" && <Stats players={players} loading={box.loading} games={box.games} updatedAt={team.updatedAt} cat={cat} setCat={setCat} teamShots={teamShots} />}
+        <p className="text-center text-[11px] text-slate-500 pt-6">Brophy College Preparatory · Phoenix, AZ</p>
+      </main>
     </Shell>
   );
+}
+
+// ─── One game (/live/<shareId>) ───────────────────────────────────────────
+// Scoreboard with scorers, then Summary (recap / live pitch / key moments),
+// Stats and Play-by-play tabs.
+const KEY_TYPES = new Set(["goal", "opp_goal", "yellow", "red", "opp_yellow", "opp_red", "sub"]);
+function KeyMoments({ game }) {
+  const rows = (game.feed || []).filter((r) => KEY_TYPES.has(r.t));
+  if (!rows.length) return <Empty>Goals, cards and subs show up here.</Empty>;
+  const icon = { goal: "⚽", opp_goal: "⚽", yellow: "🟨", red: "🟥", opp_yellow: "🟨", opp_red: "🟥", sub: "🔁" };
+  let half = 1;
+  const out = [];
+  for (const r of rows) {
+    if ((r.half || 1) > half) { half = r.half; out.push(<li key={`h${half}`} className="py-1.5 text-center text-[10px] font-black uppercase tracking-wider text-slate-500">{half === 2 ? "Half time" : half === 3 ? "Overtime" : "Overtime 2"}</li>); }
+    const them = r.t.startsWith("opp_");
+    const main = r.t === "sub" ? `${r.on?.name || "Player"}` : them ? game.opponent : r.how === "own" ? "Own goal" : r.p?.name || "Brophy";
+    const sub = r.t === "sub" ? (r.off ? `for ${r.off.name}` : "on") : r.t === "goal" && r.a ? `assist ${r.a.name}` : r.how === "pen" ? "penalty" : r.how === "fk" ? "free kick" : r.how === "corner" ? "from a corner" : "";
+    const big = r.t === "goal" || r.t === "opp_goal";
+    const side = (
+      <span className={`flex-1 min-w-0 flex items-center gap-2 ${them ? "flex-row-reverse text-right" : ""}`}>
+        <span>{icon[r.t]}</span>
+        <span className="min-w-0"><span className={`block truncate text-[14px] ${big ? "font-black" : "font-semibold text-slate-200"}`}>{main}</span>{sub && <span className="block truncate text-[11px] text-slate-400">{sub}</span>}</span>
+      </span>
+    );
+    out.push(
+      <li key={r.id} className="py-2.5 flex items-center gap-2">
+        {them ? <span className="flex-1" /> : side}
+        <span className={`shrink-0 w-11 h-7 rounded-full flex items-center justify-center text-[12px] font-black tabular-nums ${big ? "text-white" : "bg-slate-800 text-slate-300"}`} style={big ? { backgroundColor: them ? "#475569" : RED } : undefined}>{r.min}′</span>
+        {them ? side : <span className="flex-1" />}
+      </li>,
+    );
+  }
+  return <ul className="divide-y divide-white/5">{out}</ul>;
 }
 
 function Gamecast({ shareId = shareIdFromUrl(), onBack = null, backLabel = "Back" }) {
   const { loading, game } = useGame(shareId);
   const ms = useClock(game?.clock);
-  // Browser tab / share-sheet title follows the game.
+  const [tab, setTab] = useState("summary");
   useEffect(() => {
     if (game) document.title = `Brophy ${game.score?.us ?? 0}–${game.score?.them ?? 0} ${game.opponent}${game.status === "final" ? " (Final)" : " — live"}`;
   }, [game]);
-
   // Goal / shot moments: when a new one arrives (not on first load), send the
   // ball at the goal and flash a banner.
   const seen = useRef(null);
@@ -390,7 +551,6 @@ function Gamecast({ shareId = shareIdFromUrl(), onBack = null, backLabel = "Back
     setTimeout(() => setFlash(next), 0);
     return undefined;
   }, [game]);
-  // The flash clears itself, whatever else updates meanwhile.
   useEffect(() => {
     if (!flash) return undefined;
     const t = setTimeout(() => setFlash(null), flash.banner ? 4500 : 1600);
@@ -403,76 +563,99 @@ function Gamecast({ shareId = shareIdFromUrl(), onBack = null, backLabel = "Back
   const live = settleStale(game, todayKey()).status !== "final";
   const s = game.stats || {};
   const feed = [...(game.feed || [])].reverse();
-  const usName = "Brophy"; const away = game.homeAway === "away";
-  const period = ({ 1: "1ST HALF", 2: "2ND HALF", 3: "OVERTIME 1", 4: "OVERTIME 2" })[game.clock?.half] || "1ST HALF";
-  const pens = game.pens ? `PENALTIES ${game.pens.us}–${game.pens.them}` : "";
-  const status = pens ? (live ? pens : `FINAL · ${pens}`) : !live ? "FINAL" : game.clock?.running ? period : ms === 0 ? "PRE-GAME" : (game.clock?.half || 1) >= 2 && ms > 0 ? `${period} · PAUSED` : "PAUSED / HALFTIME";
+  const period = ({ 1: "1st half", 2: "2nd half", 3: "Overtime 1", 4: "Overtime 2" })[game.clock?.half] || "1st half";
+  const status = !live ? "Full time" : game.clock?.running ? period : ms === 0 ? "Pre-game" : (game.clock?.half || 1) >= 2 ? `${period} · paused` : "Half time / paused";
+  const goals = recapGoals(game.feed, game.opponent);
+  const usGoals = goals.filter((g) => g.us); const themGoals = goals.filter((g) => !g.us);
   return (
     <Shell>
       <TopBar onBack={onBack} backLabel={backLabel} />
-      {/* Scoreboard */}
-      <div className="sticky top-0 z-20 text-white px-4 pt-3 pb-3 shadow-lg" style={{ background: `linear-gradient(180deg, ${RED}, #6e0000)` }}>
-        <div className="flex items-center justify-between text-[10px] font-black tracking-widest text-white/75">
-          <span className="flex items-center gap-1.5">{live && <span className="w-2 h-2 rounded-full bg-white animate-pulse" />}{live ? "LIVE" : "FINAL"}</span>
-          <span>{game.date} · {away ? "AWAY" : "HOME"}</span>
+      <div className="text-white px-4 pt-3 pb-4" style={{ background: `linear-gradient(180deg, ${RED}, #5c0000)` }}>
+        <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-white/75">
+          <span className="flex items-center gap-1.5">{live && <span className="w-2 h-2 rounded-full bg-white animate-pulse" />}{live ? "Live" : "Final"}</span>
+          <span>{dayLabel(game.date)} · {game.homeAway === "away" ? "Away" : "Home"}</span>
         </div>
-        <div className="flex items-center justify-center gap-4 mt-1">
-          <div className="flex-1 text-right"><div className="text-sm font-black truncate">{usName}</div></div>
-          <div className="text-5xl font-black tabular-nums leading-none">{game.score?.us ?? 0}<span className="text-white/50 mx-2">–</span>{game.score?.them ?? 0}</div>
-          <div className="flex-1"><div className="text-sm font-black truncate">{game.opponent}</div></div>
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 mt-3">
+          <div className="text-center min-w-0"><div className="text-[15px] font-black truncate">Brophy</div></div>
+          <div className="text-5xl font-black tabular-nums leading-none">{game.score?.us ?? 0}<span className="text-white/50 text-3xl align-middle mx-2">–</span>{game.score?.them ?? 0}</div>
+          <div className="text-center min-w-0"><div className="text-[15px] font-black truncate">{game.opponent}</div></div>
         </div>
-        <div className="text-center mt-1.5"><span className="text-xl font-black tabular-nums">{fmt(ms)}</span><span className="ml-2 text-[10px] font-black tracking-widest text-white/75">{status}</span></div>
+        <div className="text-center mt-2 text-[12px] font-bold text-white/85">{live ? <><span className="text-lg font-black tabular-nums mr-2">{fmt(ms)}</span>{status}</> : status}{game.pens ? ` · Penalties ${game.pens.us}–${game.pens.them}` : ""}</div>
+        {goals.length > 0 && (
+          <div className="grid grid-cols-2 gap-6 mt-2 text-[11px] font-semibold text-white/85 leading-snug">
+            <div className="text-right">{usGoals.map((g, i) => <div key={i}>{g.name === "Own goal" ? "Own goal" : lastName(g.name)} {g.min}′</div>)}</div>
+            <div>{themGoals.map((g, i) => <div key={i}>{g.min}′</div>)}</div>
+          </div>
+        )}
       </div>
+      <nav className="sticky z-30 border-b border-white/10 grid grid-cols-3" style={{ ...STICKY_TOP, backgroundColor: INK }}>
+        {[["summary", "Summary"], ["stats", "Stats"], ["pbp", "Play-by-play"]].map(([k, label]) => (
+          <button key={k} onClick={() => setTab(k)} className={`h-12 text-[14px] font-black relative ${tab === k ? "text-white" : "text-slate-500"}`}>
+            {label}{tab === k && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-[3px] rounded-full" style={{ backgroundColor: "#ff5c5c" }} />}
+          </button>
+        ))}
+      </nav>
 
       {flash?.banner && <div className="mx-4 mt-3 rounded-2xl py-3 text-center text-xl font-black text-white animate-pulse" style={{ backgroundColor: flash.us ? RED : "#111827" }}>⚽ {flash.banner}</div>}
 
-      <div className="px-4 py-4 space-y-4">
-        {!live && <Recap game={game} />}
-        {/* Ball status line */}
-        {live && game.ball?.side && (
-          <div className="flex items-center justify-center gap-2 text-sm font-bold">
-            <span className="w-5 h-5 inline-block"><Ball color={game.ball.side === "them" ? "#111827" : RED} /></span>
-            {game.ball.side === "them" ? `${game.opponent} has the ball` : game.ball.name ? `${game.ball.num ? `#${game.ball.num} ` : ""}${game.ball.name} has the ball` : "Brophy has the ball"}
-          </div>
-        )}
-
-        {live && game.slots?.length > 0 && <Pitch game={game} flash={flash} />}
-
-        <div className="bg-slate-800 rounded-2xl p-4">
-          <div className="flex justify-between text-[11px] font-black tracking-wider text-slate-400 mb-1"><span style={{ color: "#ff8a8a" }}>BROPHY</span><span>TEAM STATS</span><span>{String(game.opponent).toUpperCase().slice(0, 14)}</span></div>
-          <StatRow label="Possession" us={s.possession} them={s.possession == null ? null : 100 - s.possession} pct />
-          <StatRow label="Shots" us={s.shots} them={s.oppShots} />
-          <StatRow label="On target" us={s.shotsOn} them={s.oppShotsOn ?? null} />
-          <StatRow label="Corners" us={s.corners} them={s.oppCorners} />
-          <StatRow label="Fouls" us={s.fouls} them={s.oppFouls ?? null} />
-          {(s.yellow > 0 || s.red > 0 || s.oppYellow > 0 || s.oppRed > 0) && <StatRow label="Cards" us={`${s.yellow || 0}🟨 ${s.red || 0}🟥`} them={s.oppYellow == null ? null : `${s.oppYellow}🟨 ${s.oppRed}🟥`} />}
-        </div>
-
-        <div className="bg-slate-800 rounded-2xl p-4">
-          <div className="text-[11px] font-black tracking-wider text-slate-400 mb-2">PLAY-BY-PLAY</div>
-          {feed.length === 0 ? <p className="text-sm text-slate-400">Nothing yet — plays show up here as they happen.</p> : (
-            <ul className="divide-y divide-slate-700">
-              {feed.map((r) => {
-                const big = r.t === "goal" || r.t === "opp_goal";
-                return (
-                  <li key={r.id} className={`flex items-start gap-3 py-2 ${big ? "font-black" : ""}`}>
-                    <span className="w-9 text-sm font-black tabular-nums text-slate-400 shrink-0">{r.min}′</span>
-                    <span className="shrink-0">{FEED_ICON[r.t] || "•"}</span>
-                    <span className={`text-sm leading-snug ${big ? "text-white" : "text-slate-200"}`} style={r.t === "goal" ? { color: "#ff8a8a" } : undefined}>{feedText(r, game.opponent)}</span>
-                  </li>
-                );
-              })}
-            </ul>
+      <div className="px-4 py-4 space-y-3" style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}>
+        {tab === "summary" && (<>
+          {!live && <Recap game={game} />}
+          {live && game.ball?.side && (
+            <div className="flex items-center justify-center gap-2 text-sm font-bold">
+              <span className="w-5 h-5 inline-block"><Ball color={game.ball.side === "them" ? "#111827" : RED} /></span>
+              {game.ball.side === "them" ? `${game.opponent} has the ball` : game.ball.name ? `${game.ball.num ? `#${game.ball.num} ` : ""}${game.ball.name} has the ball` : "Brophy has the ball"}
+            </div>
           )}
-        </div>
-        <p className="text-center text-[10px] text-slate-500 pb-6">Brophy Soccer gamecast · updates as the team's stat keeper records the game · the ball shows who has it, on their position</p>
+          {live && game.slots?.length > 0 && <Pitch game={game} flash={flash} />}
+          <Card title="Key moments">
+            <div className="flex justify-between text-[10px] font-black uppercase tracking-wider text-slate-500 pb-1"><span>Brophy</span><span className="truncate max-w-[50%]">{game.opponent}</span></div>
+            <KeyMoments game={game} />
+          </Card>
+        </>)}
+        {tab === "stats" && (
+          <Card title="Team stats">
+            <div className="flex justify-between text-[10px] font-black uppercase tracking-wider text-slate-500"><span>Brophy</span><span className="truncate max-w-[50%]">{game.opponent}</span></div>
+            {s.possession != null && <PossessionBar us={s.possession} />}
+            <div className="divide-y divide-white/5">
+              <StatRow label="Shots" us={s.shots} them={s.oppShots} />
+              <StatRow label="Shots on target" us={s.shotsOn} them={s.oppShotsOn ?? null} />
+              <StatRow label="Corners" us={s.corners} them={s.oppCorners} />
+              <StatRow label="Fouls" us={s.fouls} them={s.oppFouls ?? null} lowerBetter />
+              <StatRow label="Yellow cards" us={s.yellow || 0} them={s.oppYellow ?? null} lowerBetter />
+              <StatRow label="Red cards" us={s.red || 0} them={s.oppRed ?? null} lowerBetter />
+            </div>
+          </Card>
+        )}
+        {tab === "pbp" && (
+          <Card title="Play-by-play" flush>
+            {feed.length === 0 ? <div className="px-4"><Empty>Nothing yet. Plays show up here as they happen.</Empty></div> : (
+              <ul className="divide-y divide-white/5">
+                {feed.map((r) => {
+                  const big = r.t === "goal" || r.t === "opp_goal";
+                  return (
+                    <li key={r.id} className={`flex items-start gap-3 px-4 py-2.5 ${big ? "font-black" : ""}`}>
+                      <span className="w-9 text-sm font-black tabular-nums text-slate-400 shrink-0">{r.min}′</span>
+                      <span className="shrink-0">{FEED_ICON[r.t] || "•"}</span>
+                      <span className={`text-sm leading-snug ${big ? "text-white" : "text-slate-200"}`} style={r.t === "goal" ? { color: "#ff8a8a" } : undefined}>{feedText(r, game.opponent)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        )}
+        <p className="text-center text-[11px] text-slate-500 pt-2">Brophy Soccer gamecast · updated live by the team's stat keeper</p>
       </div>
     </Shell>
   );
 }
 
+// Page frame. The strip under the phone's clock/battery stays solid so
+// nothing scrolls behind it.
 const Shell = ({ children }) => (
-  <div className="min-h-screen text-white" style={{ backgroundColor: "#0f172a" }}>
+  <div className="min-h-screen text-white" style={{ backgroundColor: INK }}>
+    <div className="fixed top-0 inset-x-0 z-50 pointer-events-none" style={{ height: "env(safe-area-inset-top)", backgroundColor: INK }} />
     <div className="max-w-md mx-auto">{children}</div>
   </div>
 );

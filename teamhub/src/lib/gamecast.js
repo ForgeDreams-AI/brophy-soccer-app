@@ -61,10 +61,15 @@ export function buildPublicGame(game, events = [], person = () => ({}), now = Da
 
   // Box score for the season leaders: names + numbers only, no account ids.
   const tally = {};
-  const bump = (uid, k) => { if (!uid || uid === "__none__") return; const w = who(uid); const key = `${w.num}|${w.name}`; tally[key] = tally[key] || { n: w.name, j: w.num, g: 0, a: 0, sh: 0, sv: 0 }; tally[key][k] += 1; };
+  // p = played (started or came on), on = shots on target (goals included).
+  const row = (uid) => { const w = who(uid); const key = `${w.num}|${w.name}`; return (tally[key] = tally[key] || { n: w.name, j: w.num, p: 1, g: 0, a: 0, sh: 0, on: 0, sv: 0 }); };
+  const bump = (uid, k) => { if (!uid || uid === "__none__") return; row(uid)[k] += 1; };
+  for (const uid of game.starters || []) if (uid) row(uid);
+  for (const e of ev) if (e.type === "sub" && e.inUid && e.inUid !== "__none__") row(e.inUid);
   for (const e of ev) {
-    if (e.type === "goal" && e.how !== "own") { bump(e.uid, "g"); bump(e.uid, "sh"); }
-    else if (e.type === "shot_on" || e.type === "shot_off") bump(e.uid, "sh");
+    if (e.type === "goal" && e.how !== "own") { bump(e.uid, "g"); bump(e.uid, "sh"); bump(e.uid, "on"); }
+    else if (e.type === "shot_on") { bump(e.uid, "sh"); bump(e.uid, "on"); }
+    else if (e.type === "shot_off") bump(e.uid, "sh");
     else if (e.type === "assist") bump(e.uid, "a");
     else if (e.type === "save") bump(e.uid, "sv");
   }
@@ -99,31 +104,53 @@ export function publicGameSummary(pub) {
 // Box score from an older public game that has only the play-by-play.
 export function boxFromFeed(feed = []) {
   const t = {};
-  const bump = (p, k) => { if (!p?.name) return; const key = `${p.num || ""}|${p.name}`; t[key] = t[key] || { n: p.name, j: p.num || "", g: 0, a: 0, sh: 0, sv: 0 }; t[key][k] += 1; };
+  const bump = (p, k) => { if (!p?.name) return; const key = `${p.num || ""}|${p.name}`; t[key] = t[key] || { n: p.name, j: p.num || "", p: 1, g: 0, a: 0, sh: 0, on: 0, sv: 0 }; t[key][k] += 1; };
   for (const r of feed) {
-    if (r.t === "goal" && r.how !== "own") { bump(r.p, "g"); bump(r.p, "sh"); if (r.a) bump(r.a, "a"); }
-    else if (r.t === "shot_on" || r.t === "shot_off") bump(r.p, "sh");
+    if (r.t === "goal" && r.how !== "own") { bump(r.p, "g"); bump(r.p, "sh"); bump(r.p, "on"); if (r.a) bump(r.a, "a"); }
+    else if (r.t === "shot_on") { bump(r.p, "sh"); bump(r.p, "on"); }
+    else if (r.t === "shot_off") bump(r.p, "sh");
     else if (r.t === "save") bump(r.p, "sv");
   }
   return Object.values(t);
 }
 
-// Season leaders from each game's box score: five categories, top `top`.
-// Points = 2 per goal + 1 per assist (the usual high school count).
+// Season stats from each game's box score. Points = 2 per goal + 1 per
+// assist (the usual US high school count). gp = games played: started or
+// came on (older games without a lineup count games with a stat).
+// on = shots on target; older games didn't keep it (null = unknown).
 export const LEADER_CATS = [
-  { k: "g", label: "Goals" }, { k: "a", label: "Assists" }, { k: "pts", label: "Points", hint: "2 per goal, 1 per assist" },
-  { k: "sh", label: "Shots" }, { k: "sv", label: "Saves" },
+  { k: "g", label: "Goals", short: "G" }, { k: "a", label: "Assists", short: "A" },
+  { k: "pts", label: "Points", short: "Pts", hint: "2 per goal, 1 per assist" },
+  { k: "sh", label: "Shots", short: "Sh" }, { k: "sv", label: "Saves", short: "Sv" },
 ];
-export function seasonLeaders(boxes = [], top = 5) {
+export function seasonPlayers(boxes = []) {
   const all = {};
   for (const box of boxes) for (const r of box || []) {
     const key = `${r.j || ""}|${r.n}`;
-    const a = all[key] = all[key] || { name: r.n, num: r.j || "", g: 0, a: 0, sh: 0, sv: 0, gp: 0 };
+    const a = all[key] = all[key] || { name: r.n, num: r.j || "", gp: 0, g: 0, a: 0, sh: 0, on: 0, onKnown: 0, onShots: 0, sv: 0 };
+    const played = r.p || r.g || r.a || r.sh || r.sv;
+    if (played) a.gp += 1;
     a.g += r.g || 0; a.a += r.a || 0; a.sh += r.sh || 0; a.sv += r.sv || 0;
+    if (r.on != null) { a.on += r.on; a.onKnown += 1; a.onShots += r.sh || 0; }
   }
-  const rows = Object.values(all).map((r) => ({ ...r, pts: r.g * 2 + r.a }));
-  return Object.fromEntries(LEADER_CATS.map(({ k }) => [k, rows.filter((r) => r[k] > 0).sort((x, y) => y[k] - x[k] || x.name.localeCompare(y.name)).slice(0, top)]));
+  return Object.values(all).map((r) => ({ ...r, pts: r.g * 2 + r.a, on: r.onKnown ? r.on : null }));
 }
+// Top `top` in one category with standard tied ranks (1, 2, T3, T3, T3) and
+// how many more players are tied with the last one shown.
+export function rankRows(players = [], k = "g", top = 5) {
+  const list = players.filter((r) => (r[k] || 0) > 0).sort((x, y) => y[k] - x[k] || x.gp - y.gp || x.name.localeCompare(y.name));
+  const ranked = list.map((r) => ({ ...r, rank: list.findIndex((o) => o[k] === r[k]) + 1, tied: list.filter((o) => o[k] === r[k]).length > 1 }));
+  const shown = ranked.slice(0, top);
+  const last = shown[shown.length - 1];
+  const more = last ? ranked.slice(top).filter((r) => r[k] === last[k]).length : 0;
+  return { rows: shown, more };
+}
+export function seasonLeaders(boxes = [], top = 5) {
+  const players = seasonPlayers(boxes);
+  return Object.fromEntries(LEADER_CATS.map(({ k }) => [k, rankRows(players, k, top).rows]));
+}
+// Last results as W/L/D letters, newest first (list is newest first).
+export const recentForm = (list = [], n = 5) => list.filter((g) => g.status !== "live").slice(0, n).map((g) => ({ r: summaryResult(g), g }));
 
 // Win / draw / loss for a season-page line (a shootout decides a level game).
 export function summaryResult(g) {
@@ -132,10 +159,11 @@ export function summaryResult(g) {
   return g.us > g.them || pk > 0 ? "W" : g.us < g.them || pk < 0 ? "L" : "D";
 }
 export function seasonRecord(list = []) {
-  const r = { w: 0, d: 0, l: 0, gf: 0, ga: 0 };
+  const r = { w: 0, d: 0, l: 0, gf: 0, ga: 0, gp: 0, cs: 0 };
   for (const g of list) {
     if (g.status === "live") continue;
-    r[summaryResult(g).toLowerCase()] += 1; r.gf += g.us || 0; r.ga += g.them || 0;
+    r[summaryResult(g).toLowerCase()] += 1; r.gf += g.us || 0; r.ga += g.them || 0; r.gp += 1;
+    if (!g.them) r.cs += 1; // clean sheet
   }
   return r;
 }

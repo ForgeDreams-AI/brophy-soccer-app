@@ -92,3 +92,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
   textarea,
   select { font-size: max(16px, 1em) !important; }
 }
+
+/* Horizontal chip rows without a visible scrollbar */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
