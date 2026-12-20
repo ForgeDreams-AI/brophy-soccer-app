@@ -112,6 +112,13 @@ describe('game analysis', () => {
 })
 
 describe('public gamecast', () => {
+  test('the doc the app actually builds is accepted', async () => {
+    const { doc, setDoc } = await import('firebase/firestore')
+    const { buildPublicGame } = await import('../../src/lib/gamecast.js')
+    const game = { id: 'g9', teamId: 'varsity', opponent: 'Xavier', date: '2026-12-01', status: 'live', slots: [{ id: 's1', x: 50, y: 90, label: 'GK' }], lineup: {} }
+    const built = buildPublicGame(game, [], () => ({ name: 'A. Player', num: '1' }), 1000)
+    await assertSucceeds(setDoc(doc(as(env, 'coachV').firestore(), 'publicGames/built1'), built))
+  })
   const pub = { teamId: 'varsity', opponent: 'Xavier', score: { us: 0, them: 0 } }
   test('a coach of the team can publish; anyone (signed out) can read by link only', async () => {
     const { doc, setDoc, getDoc, deleteDoc } = await import('firebase/firestore')
