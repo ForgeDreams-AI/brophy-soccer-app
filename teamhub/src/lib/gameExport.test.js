@@ -81,3 +81,25 @@ describe("audit follow-ups 2026-12-19", () => {
     expect(row.split(",")[3]).toBe("1"); // Goals column: only the finished game's goal
   });
 });
+
+describe("phase 3 / A14 2026-12-20", () => {
+  it("formula-looking text is neutralised in every form; plain numbers stay numbers", () => {
+    expect(toCsv([["-cmd", "-3", "-0.5", "\tx", "\rx", "＝1+1", "@x", "=1+1"]]))
+      .toBe(`'-cmd,-3,-0.5,'\tx,"'\rx",'＝1+1,'@x,'=1+1\r\n`);
+    expect(toCsv([[-3, 2.5, null, undefined, "a\"b"]])).toBe('-3,2.5,,,"a""b"\r\n');
+  });
+  it("player rows include shots off target", () => {
+    const csv = gameCsv(game, [...ev, { type: "shot_off", uid: "a", ms: 5 * 60000, ts: 0 }], P);
+    expect(csv).toContain("Shots off target");
+    expect(csv).toMatch(/Joey Fritz,80,1,0,2,1,1,0/);
+  });
+  it("timeline rows carry clock, period, shot spot and how; missing stays blank", () => {
+    const csv = gameCsv(game, [
+      { type: "goal", uid: "a", ms: 41 * 60000 + 5000, half: 2, ts: 1, x: 0.5, y: 0.1, how: "pen" },
+      { type: "shot_on", uid: "b", ms: 60000, ts: 2 },
+    ], P);
+    expect(csv).toContain("Minute,Event,Player,Clock,Period,Shot x,Shot y,How");
+    expect(csv).toContain("42,Goal,Joey Fritz,41:05,2nd half,0.5,0.1,Penalty");
+    expect(csv).toContain("2,Shot on target,Kellen Choi,1:00,1st half,,,");
+  });
+});

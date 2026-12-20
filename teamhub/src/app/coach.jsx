@@ -1,7 +1,7 @@
 // Split out of TeamHubRoles.jsx (F81). Area: coach.
 // Every top-level declaration here is exported for the other app modules.
-import { useMemo, useRef, useState } from "react";
-import { BarChart3, Bell, Calendar as CalendarIcon, ChevronDown, ChevronLeft, ClipboardList, Copy, FileText, Goal, Hash, Link as LinkIcon, Megaphone, Pencil, Pin, Plus, Send, Trash2, Users } from "lucide-react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
+import { BarChart3, Bell, Brain, Calendar as CalendarIcon, ChevronDown, ChevronLeft, ClipboardList, Copy, FileText, Goal, Hash, Link as LinkIcon, Megaphone, Pencil, Pin, Plus, Send, Trash2, Users } from "lucide-react";
 import { storage } from "../firebase";
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { isLoading } from "../hooks/useCollection";
@@ -10,6 +10,8 @@ import { teamDateKey, zonedDate } from "../lib/dates";
 import { TEAMS, getTeam } from "../data/teams";
 import { POSITIONS, groupByPosition } from "../data/rosterPositions";
 import GameStatsPage from "../components/GameStats";
+// Coach-only analytics. Loaded on demand so players never download it.
+const IntelligencePage = lazy(() => import("../components/Intelligence"));
 import { CalendarPage } from "./calendar";
 import { DocumentsSection } from "./documents";
 import { SkelList } from "../components/Skeleton";
@@ -1207,6 +1209,7 @@ export const CoachCenterPage = ({ initialView = null, liveGameCount = 0, practic
     { id: "practice", label: "Practice", sub: "Drill library, sessions & programs", icon: ClipboardList, badge: `${practices.length} session${practices.length === 1 ? "" : "s"} · ${programs.length} program${programs.length === 1 ? "" : "s"}` },
     { id: "gameday", label: "Game Day", sub: "Build & share your starting line-up", icon: Goal, badge: gameToday ? "Game today" : `${lineups.length} saved line-up${lineups.length === 1 ? "" : "s"}`, highlight: gameToday },
     { id: "stats", label: "Game Stats", sub: "Track games live, season stats", icon: BarChart3, badge: "Live tracker", alert: liveGameCount > 0 ? `${liveGameCount} live now` : null },
+    { id: "intel", label: "Intelligence", sub: "Match analysis, players & passing", icon: Brain, badge: "Coaches only" },
     { id: "roster", label: "Roster & Invites", sub: "Players, coaches & invite links", icon: Users, badge: `${rosterTotal} on roster`, alert: pendingCount > 0 ? `${pendingCount} pending` : null },
     { id: "calendar", label: "Calendar", sub: "Practices, games & events", icon: CalendarIcon, badge: `${upcomingCount} upcoming` },
     { id: "documents", label: "Documents", sub: "Handbooks, itineraries & forms", icon: FileText, badge: `${documents.length} file${documents.length === 1 ? "" : "s"}` },
@@ -1222,6 +1225,7 @@ export const CoachCenterPage = ({ initialView = null, liveGameCount = 0, practic
         {view === "practice" && <PracticePage {...practiceProps} />}
         {view === "gameday" && <GameDayPage {...gameDayProps} />}
         {view === "stats" && <GameStatsPage {...gameStatsProps} onGameOpenChange={setGameOpen} />}
+        {view === "intel" && <Suspense fallback={<div className="p-4"><SkelList rows={4} /></div>}><IntelligencePage {...gameStatsProps} onOpenTracker={() => setView("stats")} /></Suspense>}
         {view === "roster" && <RosterInvitesPage {...rosterProps} />}
         {view === "calendar" && <CalendarPage {...calendarProps} />}
         {view === "documents" && <DocumentsPage {...documentsProps} />}

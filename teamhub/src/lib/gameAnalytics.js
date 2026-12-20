@@ -1,8 +1,9 @@
 // ─── Game analytics (derived only) ─────────────────────────────────────────
 // Deeper numbers worked out from the same game + event docs the tracker
 // already records. Nothing here needs a new tap.
-import { score, onFieldSpells, clockMs, minutesPlayed, NON_PLAY, teamTotals, playerLines, plusMinus, gameResult, goalHow, oppShotMarks, MAX_GAME_MS } from "./gameStats";
+import { score, onFieldSpells, clockMs, minutesPlayed, NON_PLAY, teamTotals, playerLines, plusMinus, gameResult, goalHow, oppShotMarks, MAX_GAME_MS, possessionTotals, pairedOppSaves, assistLinks } from "./gameStats";
 import { passTactics } from "./formations";
+import { isAttempt, isOppAttempt, HALF_MS } from "./intelligence/definitions";
 
 const MIN = 60000;
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
@@ -51,7 +52,7 @@ export function shotSources(events) {
   for (const group of byGame(events)) {
   const ev = byClock(group).filter((e) => !NON_PLAY.has(e.type));
   ev.forEach((e, i) => {
-    if (!["goal", "shot_on", "shot_off", "shot_blocked"].includes(e.type)) return;
+    if (!isAttempt(e)) return;
     let j = i - 1;
     while (j >= 0 && ["assist", "key_pass"].includes(ev[j].type)) j -= 1;
     const prev = ev[j];
@@ -73,7 +74,7 @@ export function chains(events) {
   for (const e of byClock(group)) {
     if (e.type === "won") { end("other"); cur = { passes: 0 }; }
     else if (e.type === "pass") { if (!cur) cur = { passes: 0 }; cur.passes += 1; }
-    else if (["goal", "shot_on", "shot_off", "shot_blocked"].includes(e.type)) { if (!cur) cur = { passes: 0 }; end("shot", e.type === "goal"); }
+    else if (isAttempt(e)) { if (!cur) cur = { passes: 0 }; end("shot", e.type === "goal"); }
     else if (e.type === "lost" || e.type === "opp_shot" || e.type === "opp_goal") end("lost");
   }
   end("other"); // a chain never runs into the next game
@@ -92,7 +93,11 @@ export function chains(events) {
   };
 }
 
-// Pass completion (passes vs balls lost), overall and per half.
+// Ball retention (passes vs balls lost), overall and per half. Shown as
+// "Ball retention", NOT pass completion: every lost ball counts against it
+// (tackles, bad touches), and passes are inferred from consecutive taps, so
+// there is no record of a misplaced pass. The name stays for older callers.
+// See FORMULAS.retention in intelligence/definitions.js.
 export function passCompletion(events) {
   const by = { all: { p: 0, l: 0 }, 1: { p: 0, l: 0 }, 2: { p: 0, l: 0 } };
   for (const e of events) {
@@ -126,7 +131,7 @@ export function statSections(game, events, now = Date.now(), { half = 0 } = {}) 
   const count = (type) => events.filter((e) => e.type === type).length;
   const saves = count("save");
   const keyPasses = count("key_pass");
-  const assists = count("assist");
+  const assists = assistLinks(events).linked.size; // assists that go with a goal
   const won = count("won");
   const cnt = (type) => count(type);
   const oppLogged = (n) => (n > 0 ? n : null); // dash until the first tap
@@ -173,7 +178,7 @@ export function statSections(game, events, now = Date.now(), { half = 0 } = {}) 
     ].filter((r) => r.us || r.them) },
     { title: "Passes and ball", note: (t.oppPasses || t.oppKeyPasses || t.oppWon || t.oppLost) ? undefined : "Brophy only. We do not log these for the other team.", rows: [
       row("Passes", t.passes, oppLogged(t.oppPasses)),
-      ...(passPctUs != null ? [row("Pass completion", passPctUs, null, { pct: true })] : []),
+      ...(passPctUs != null ? [row("Ball retention", passPctUs, null, { pct: true, hint: "Passes vs passes + balls lost (not true pass completion)" })] : []),
       row("Key passes", keyPasses, oppLogged(t.oppKeyPasses)),
       row("Assists", assists, null),
       ...(cnt("cross") || t.oppCrosses ? [row("Crosses", cnt("cross"), oppLogged(t.oppCrosses))] : []),
@@ -252,7 +257,7 @@ export function regainValue(events, windowMs = MIN) {
       const n = ev[j];
       if ((n.ms || 0) - (e.ms || 0) > windowMs) break;
       if (n.type === "lost" || n.type === "opp_shot" || n.type === "opp_goal") break;
-      if (["goal", "shot_on", "shot_off", "shot_blocked"].includes(n.type)) {
+      if (isAttempt(n)) {
         p.toShot += 1; tot.toShot += 1;
         if (n.type === "goal") { p.toGoal += 1; tot.toGoal += 1; }
         break;
@@ -280,21 +285,36 @@ export function possessionByHalf(game, now = Date.now()) {
 }
 
 // ── Time & game flow ───────────────────────────────────────────────────────
-export const PERIODS = [["1–15′", 0, 15], ["16–30′", 15, 30], ["31–45′", 30, 45], ["46–60′", 45, 60], ["61–75′", 60, 75], ["76′+", 75, 999]];
+// Goal timing in 10-minute segments of each 40-minute half, plus overtime.
+// The half comes from the event (tracker `half`, else the clock), so a
+// 2nd-half goal never lands in a 1st-half segment. Stoppage time goes in the
+// last segment of its half. [label, fromMin, toMin, period]
+export const PERIODS = [
+  ["1–10′", 0, 10, 1], ["11–20′", 10, 20, 1], ["21–30′", 20, 30, 1], ["31–40′", 30, 40, 1],
+  ["41–50′", 40, 50, 2], ["51–60′", 50, 60, 2], ["61–70′", 60, 70, 2], ["71–80′", 70, 80, 2],
+  ["Overtime", 80, 999, 3],
+];
+const PERIOD_OT = PERIODS.length - 1;
+export function periodIndex(e) {
+  const ms = Math.max(0, Number(e?.ms) || 0);
+  const half = Number.isInteger(e?.half) && e.half >= 1 ? e.half : ms > HALF_MS ? 2 : 1;
+  if (half >= 3) return PERIOD_OT;
+  const seg = (fromMs) => Math.min(3, Math.max(0, Math.floor((ms - fromMs) / (10 * MIN))));
+  return half === 1 ? seg(0) : 4 + seg(HALF_MS);
+}
 export function goalsByPeriod(games, eventsByGame) {
   const rows = PERIODS.map(([label]) => ({ label, for: 0, against: 0 }));
   const halves = { 1: { for: 0, against: 0 }, 2: { for: 0, against: 0 } };
   for (const g of games) {
     for (const e of eventsByGame[g.id] || []) {
       if (e.type !== "goal" && e.type !== "opp_goal") continue;
-      const m = (e.ms || 0) / MIN;
-      const i = PERIODS.findIndex(([, a, b]) => m >= a && m < b);
       const k = e.type === "goal" ? "for" : "against";
-      rows[i < 0 ? rows.length - 1 : i][k] += 1;
+      rows[periodIndex(e)][k] += 1;
       halves[eventHalf(e)][k] += 1;
     }
   }
-  return { periods: rows, halves };
+  // Overtime only shows when a goal was scored in it.
+  return { periods: rows.filter((r, i) => i !== PERIOD_OT || r.for || r.against), halves };
 }
 
 // Record when we score first vs concede first.
@@ -320,8 +340,8 @@ export function scoreStates(games, eventsByGame, now = Date.now()) {
     let us = 0; let them = 0; let last = 0;
     for (const e of ev) {
       const s = state(us, them);
-      if (["goal", "shot_on", "shot_off", "shot_blocked"].includes(e.type)) st[s].shots += 1;
-      if (e.type === "opp_shot" || e.type === "opp_goal" || e.type === "save") st[s].oppShots += 1;
+      if (isAttempt(e)) st[s].shots += 1;
+      if (isOppAttempt(e)) st[s].oppShots += 1;
       if (e.type === "goal" || e.type === "opp_goal") {
         st[s].min += Math.max(0, (e.ms || 0) - last) / MIN; last = e.ms || 0;
         if (e.type === "goal") us += 1; else them += 1;
@@ -420,6 +440,10 @@ export function minutesLoad(games, eventsByGame, playerIds, now = Date.now()) {
 }
 
 // ── Team & season ──────────────────────────────────────────────────────────
+// A keeper's clean sheet needs at least this many minutes on the field in a
+// shutout (a late cameo doesn't count). When the clock never ran (minutes
+// unknown) only a keeper who started gets it.
+export const KEEPER_CLEAN_SHEET_MIN = 30;
 export function teamSeason(games, eventsByGame, keeperIds = []) {
   const fin = finals(games).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const split = () => ({ w: 0, d: 0, l: 0, gf: 0, ga: 0, games: 0 });
@@ -436,13 +460,15 @@ export function teamSeason(games, eventsByGame, keeperIds = []) {
     const o = (opponents[key] = opponents[key] || split()); o[r] += 1; o.gf += s.us; o.ga += s.them; o.games += 1;
     if (s.them === 0) cleanSheets += 1;
     // Every keeper who played: goals conceded only while they were on.
-    const mins = minutesPlayed(g.starters || [], ev, clockMs(g.clock));
+    const endMs = clockMs(g.clock);
+    const mins = minutesPlayed(g.starters || [], ev, endMs);
     for (const gk of keeperIds) {
       if (!(g.starters || []).includes(gk) && !mins[gk]) continue;
       const k = (keepers[gk] = keepers[gk] || { games: 0, saves: 0, conceded: 0, cleanSheets: 0 });
       const ga = plusMinus(g, ev, gk).ga;
       k.games += 1; k.conceded += ga;
-      if (s.them === 0) k.cleanSheets += 1; // every keeper who played in a shutout
+      const enough = endMs > 0 ? (mins[gk] || 0) >= KEEPER_CLEAN_SHEET_MIN : (g.starters || []).includes(gk);
+      if (s.them === 0 && enough) k.cleanSheets += 1;
       k.saves += ev.filter((e) => e.type === "save" && e.uid === gk).length;
     }
     for (const e of ev) {
@@ -467,21 +493,25 @@ export function teamSeason(games, eventsByGame, keeperIds = []) {
 export function seasonTotals(games, eventsByGame) {
   const fin = finals(games);
   const t = { games: fin.length, goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, oppShotsOn: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, oppFouls: 0, oppYellow: 0, oppRed: 0, passes: 0, turnovers: 0, won: 0, assists: 0, saves: 0 };
-  const poss = [];
+  // Possession pools time across games (a 10-minute tracked game weighs
+  // less than a full one), never an average of game percentages.
+  let usMs = 0; let themMs = 0;
   for (const g of fin) {
     const ev = eventsByGame[g.id] || [];
     const x = teamTotals(g, ev);
+    t.assists += assistLinks(ev).linked.size;
     for (const k of ["goals", "oppGoals", "shots", "shotsOn", "oppShots", "oppShotsOn", "corners", "oppCorners", "fouls", "yellow", "red", "oppFouls", "oppYellow", "oppRed", "passes", "turnovers"]) t[k] += x[k] || 0;
-    for (const e of ev) { if (e.type === "won") t.won += 1; else if (e.type === "assist") t.assists += 1; else if (e.type === "save") t.saves += 1; }
-    if (x.possession != null) poss.push(x.possession);
+    for (const e of ev) { if (e.type === "won") t.won += 1; else if (e.type === "save") t.saves += 1; }
+    const p = possessionTotals(g.possession);
+    usMs += p.usMs; themMs += p.themMs;
   }
   const per = (n) => (t.games ? Math.round((n / t.games) * 10) / 10 : null);
   return {
     ...t,
-    possession: poss.length ? Math.round(poss.reduce((a, b) => a + b, 0) / poss.length) : null,
+    possession: pct(usMs, usMs + themMs), possessionMs: { us: usMs, them: themMs },
     onTargetPct: pct(t.shotsOn, t.shots), conversionPct: pct(t.goals, t.shots),
     oppOnTargetPct: pct(t.oppShotsOn, t.oppShots), savePct: pct(t.saves, t.oppShotsOn),
-    passPct: pct(t.passes, t.passes + t.turnovers),
+    passPct: pct(t.passes, t.passes + t.turnovers), // ball retention proxy, not pass completion
     shotsPerGame: per(t.shots), oppShotsPerGame: per(t.oppShots), passesPerGame: per(t.passes),
   };
 }
@@ -497,7 +527,7 @@ export function bestXI(records, groups, minStarts = 2) {
 }
 
 // ── Trends: one row per finished game, oldest first ────────────────────────
-// Team: shots, shots on target %, possession, pass completion, forward-pass %.
+// Team: shots, shots on target %, possession, ball retention (passPct), estimated forward-pass %.
 export function gameTrends(games, eventsByGame, now = Date.now()) {
   return finals(games).sort((a, b) => String(a.date).localeCompare(String(b.date))).map((g) => {
     const ev = eventsByGame[g.id] || [];
@@ -550,7 +580,10 @@ const MOMENTUM_WEIGHTS = {
 };
 const MOMENTUM_PASS_CAP = 1.2; // passes alone cannot swamp a minute
 export function momentum(game, events, now = Date.now()) {
-  const weighted = events.filter((e) => MOMENTUM_WEIGHTS[e.type] != null);
+  // "Their keeper save" paired with a logged shot on target is the same shot:
+  // it adds nothing on top of the shot_on (no double count).
+  const paired = pairedOppSaves(events);
+  const weighted = events.filter((e) => MOMENTUM_WEIGHTS[e.type] != null && !paired.has(e));
   const chances = weighted.filter((e) => !["pass", "opp_pass", "won", "lost", "opp_won", "opp_lost"].includes(e.type));
   if (weighted.length < 5) return null;
   const lastMs = Math.max(clockMs(game?.clock, now), ...weighted.map((e) => e.ms || 0));
@@ -582,9 +615,16 @@ export function momentum(game, events, now = Date.now()) {
 // clean sheet helps the back line; cards and lost balls pull it down.
 // Short cameos are pulled toward 6.0 so two good minutes cannot top the
 // list, and the top-rated pick needs real minutes.
+// The formula is the preserved baseline (FORMULAS.legacyRating) and is not
+// changed. Only its minutes input is: when the clock never ran (stats
+// entered after the game) minutes are UNKNOWN, not zero. Then the rating is
+// worked out from the events without the cameo shrink, minutesKnown is
+// false and the player is never eligible for "Top rated" (no ranking
+// without minutes).
 export const RATING_MIN_MINUTES = 20;
 export function playerRatings(game, events, groupOf = {}, now = Date.now()) {
   const lines = playerLines(game, events, now);
+  const minutesKnown = clockMs(game?.clock, now) > 0;
   const cap = (n, max) => Math.min(n, max);
   const out = {};
   for (const [uid, l] of Object.entries(lines)) {
@@ -604,12 +644,13 @@ export function playerRatings(game, events, groupOf = {}, now = Date.now()) {
     if (group === "GK") r -= pm.ga * 0.4;
     if (pm.ga === 0 && l.minutes >= 30) r += group === "GK" ? 0.5 : group === "DEF" ? 0.3 : group === "MID" ? 0.15 : 0;
     r -= l.foul * 0.1 + l.yellow * 0.3 + l.red * 1.2;
-    const shrink = Math.min(1, l.minutes / 30);
+    const shrink = minutesKnown ? Math.min(1, l.minutes / 30) : 1;
     r = 6.0 + (r - 6.0) * shrink;
     out[uid] = {
       rating: Math.round(Math.max(4.0, Math.min(10.0, r)) * 10) / 10,
       minutes: l.minutes,
-      eligible: l.minutes >= RATING_MIN_MINUTES,
+      minutesKnown,
+      eligible: minutesKnown && l.minutes >= RATING_MIN_MINUTES,
     };
   }
   return out;

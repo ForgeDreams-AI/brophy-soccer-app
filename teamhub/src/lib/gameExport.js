@@ -3,21 +3,26 @@
 // whole season, plus the plain-text summary used for the team-chat post.
 import { seasonTotals } from "./gameAnalytics";
 import { pensText, gameResult } from "./gameStats";
-import { score, teamTotals, playerLines, seasonLines, record, minuteOf, ACTION_LABEL } from "./gameStats";
+import { score, teamTotals, playerLines, seasonLines, record, minuteOf, fmtClock, periodName, ACTION_LABEL, HOW_LABEL } from "./gameStats";
+import { periodOf } from "./intelligence/eventNormalization";
 
 // Typed text (player / opponent names) that starts like a formula is run
-// by Excel and Sheets ("CSV injection"); a leading ' makes it plain text.
-// Numbers are left alone so -3 stays a number.
-const cell = (v) => {
+// by Excel and Sheets ("CSV injection"): = + - @ tab and CR, plus their
+// full-width forms. A leading ' makes it plain text. Numbers, and text that
+// is just a plain number ("-3", "-0.5"), are left alone so they stay numbers.
+const FORMULA_START = /^[=+\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]/;
+const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+export const csvCell = (v) => {
   let s = v == null ? "" : String(v);
-  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (typeof v !== "number" && FORMULA_START.test(s) && !PLAIN_NUMBER.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
+const cell = csvCell;
 export const toCsv = (rows) => rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 
 export const STAT_COLUMNS = [
   ["minutes", "Minutes"], ["goal", "Goals"], ["assist", "Assists"], ["shots", "Shots"], ["shot_on", "Shots on target"],
-  ["shot_blocked", "Shots blocked"], ["big_chance", "Big chances created"], ["big_chance_missed", "Big chances missed"],
+  ["shot_off", "Shots off target"], ["shot_blocked", "Shots blocked"], ["big_chance", "Big chances created"], ["big_chance_missed", "Big chances missed"],
   ["pass", "Passes"], ["key_pass", "Key passes"], ["cross", "Crosses"], ["won", "Won ball"], ["lost", "Lost ball"],
   ["tackle", "Tackles"], ["interception", "Interceptions"], ["clearance", "Clearances"], ["duel_won", "Duels won"], ["aerial_won", "Aerials won"],
   ["save", "Saves"], ["foul", "Fouls"], ["foul_won", "Fouls won"], ["offside", "Offsides"],
@@ -44,12 +49,16 @@ export function gameCsv(game, events, playerById) {
     ["Fouls", t.fouls], ["Opponent fouls", t.oppFouls], ["Cards", `${t.yellow}Y ${t.red}R`], ["Opponent cards", `${t.oppYellow}Y ${t.oppRed}R`], [],
     ["Player", ...STAT_COLUMNS.map(([, label]) => label)],
     ...sortRows(lines, playerById).map(([uid, l]) => [nameOf(playerById, uid), ...STAT_COLUMNS.map(([k]) => l[k])]),
-    [], ["Minute", "Event", "Player"],
+    [], ["Minute", "Event", "Player", "Clock", "Period", "Shot x", "Shot y", "How"],
     ...[...events].filter((e) => e.type !== "shape").sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0)).map((e) => [
       minuteOf(e.ms || 0), ACTION_LABEL[e.type] || e.type,
       e.type === "sub" ? `${nameOf(playerById, e.inUid)} on${e.outUid && e.outUid !== "__none__" ? ` for ${nameOf(playerById, e.outUid)}` : ""}`
         : e.type === "pass" ? `${nameOf(playerById, e.uid)} → ${nameOf(playerById, e.toUid)}`
           : (e.uid ? nameOf(playerById, e.uid) : ""),
+      // A14: exact clock, period and the shot spot / goal type where recorded.
+      // Missing stays blank (never 0).
+      Number.isFinite(e.ms) ? fmtClock(e.ms) : "", periodName(periodOf(e)),
+      Number.isFinite(e.x) ? e.x : "", Number.isFinite(e.y) ? e.y : "", e.how ? HOW_LABEL[e.how] || e.how : "",
     ]),
   ];
   return toCsv(rows);

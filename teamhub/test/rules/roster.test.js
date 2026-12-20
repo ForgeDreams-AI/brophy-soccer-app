@@ -262,3 +262,28 @@ describe('coach-only planning data stays off players\' phones (2026-12-18)', () 
     await assertFails(getDoc(doc(as(env, 'coachJ').firestore(), 'eventNotes/ev1')))
   })
 })
+
+describe('intelligence (coach-only)', () => {
+  test('game reviews: only that team\'s coaches read and write; players and stat keepers cannot', async () => {
+    const { doc, setDoc, getDoc } = await import('firebase/firestore')
+    await seed(env, 'appConfig/statKeepers_varsity', { uids: ['p2'], roster: [] })
+    const review = { teamId: 'varsity', gameId: 'g1', corrections: {}, excluded: {}, added: [] }
+    await assertSucceeds(setDoc(doc(as(env, 'coachV').firestore(), 'gameReviews/g1'), review))
+    await assertSucceeds(getDoc(doc(as(env, 'coachV').firestore(), 'gameReviews/g1')))
+    await assertSucceeds(getDoc(doc(as(env, 'org').firestore(), 'gameReviews/g1')))
+    await assertFails(getDoc(doc(as(env, 'p1').firestore(), 'gameReviews/g1')))
+    await assertFails(getDoc(doc(as(env, 'p2').firestore(), 'gameReviews/g1')))
+    await assertFails(getDoc(doc(as(env, 'coachJ').firestore(), 'gameReviews/g1')))
+    await assertFails(setDoc(doc(as(env, 'p2').firestore(), 'gameReviews/g2'), { ...review, gameId: 'g2' }))
+    await assertFails(setDoc(doc(as(env, 'coachV').firestore(), 'gameReviews/g3'), { ...review, gameId: 'other' }))
+  })
+  test('rating assessments: each coach writes only their own, players never read them', async () => {
+    const { doc, setDoc, getDoc } = await import('firebase/firestore')
+    const a = { teamId: 'varsity', gameId: 'g1', coachUid: 'coachV', ratings: { p1: 7 } }
+    await assertSucceeds(setDoc(doc(as(env, 'coachV').firestore(), 'ratingAssessments/g1_coachV'), a))
+    await assertFails(setDoc(doc(as(env, 'org').firestore(), 'ratingAssessments/g1_coachV'), { ...a, ratings: { p1: 2 } }))
+    await assertFails(setDoc(doc(as(env, 'coachV').firestore(), 'ratingAssessments/g1_org'), { ...a, coachUid: 'org' }))
+    await assertFails(getDoc(doc(as(env, 'p1').firestore(), 'ratingAssessments/g1_coachV')))
+    await assertSucceeds(getDoc(doc(as(env, 'org').firestore(), 'ratingAssessments/g1_coachV')))
+  })
+})

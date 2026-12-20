@@ -5,13 +5,13 @@
 // Score, clock, possession toggle, subs and undo are always on screen.
 // Every tap is its own `gameEvents` doc; score / possession % / minutes /
 // season stats are all derived from those (lib/gameStats.js), so undo is
-// just "delete the last event". Firestore's offline cache queues taps made
+// "delete the last action's events" (lib/trackerActions.js groups them). Firestore's offline cache queues taps made
 // with no signal and syncs them later.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { collection, doc, addDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, where, orderBy } from "firebase/firestore";
-import { Play, Pause, Undo2, ArrowLeftRight, X, Plus, ChevronLeft, ChevronRight, Trash2, Flag, BarChart3, Users, FileDown, Send, Sheet as SheetIcon, Printer, Camera, Share2, CircleDot, Goal, Check, ArrowRight, RefreshCw } from "lucide-react";
+import { collection, doc, addDoc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, where, orderBy } from "firebase/firestore";
+import { Play, Pause, Undo2, ArrowLeftRight, X, Plus, ChevronLeft, ChevronRight, Trash2, Flag, BarChart3, Users, FileDown, Send, Sheet as SheetIcon, Printer, Camera, Share2, CircleDot, Goal, Check, ArrowRight, RefreshCw, CircleOff } from "lucide-react";
 import { db } from "../firebase";
 import { renderStoryCard, renderStatWrap } from "./game/storyCard";
 import { TRACKING_KEY } from "../lib/intro";
@@ -35,9 +35,10 @@ import { groupByPosition, notJoinedPlayers, sheetAliases, jerseyFor } from "../d
 import { newShareId } from "../lib/gamecast";
 import {
   PLAYER_ACTIONS, ACTION_LABEL, isShot, clockMs, fmtClock, minuteOf,
-  playerProfile, possessionTotals, switchPossession, isAbandoned, pausePossession, resumePossession, ballOwner, takeBall, possessionEvents, lastPasserTo, score, onFieldNow, playerLines, teamTotals, seasonLines, record, applyAliases, trackerStatus, TRACKER_HEARTBEAT_MS,
-  GOAL_HOW, periodName, shootoutScore, pensText, oppShotMarks,
+  playerProfile, possessionTotals, switchPossession, isAbandoned, pausePossession, resumePossession, ballOwner, takeBall, lastPasserTo, score, onFieldNow, playerLines, teamTotals, seasonLines, record, applyAliases, trackerStatus, TRACKER_HEARTBEAT_MS,
+  GOAL_HOW, periodName, shootoutScore, pensText, oppShotMarks, assistLinks,
 } from "../lib/gameStats";
+import { planAction, planUndo, nextSeq, stampEvent, TRACK_DETAIL_KEY, TYPE_OUTCOME } from "../lib/trackerActions";
 
 
 // Attacking half of a pitch (goal at the top). Used to tap a shot location
@@ -201,6 +202,20 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
   const [pickFor, setPickFor] = useState(false); // "More → stat for a player" picker
   const [startersOpen, setStartersOpen] = useState(false);
   const [formationOpen, setFormationOpen] = useState(false);
+  // Detailed entry (spot sheet + assist picker after a shot), remembered on
+  // this phone. Off = quick mode: a shot is one tap for the player on the ball.
+  const [detail, setDetail] = useState(() => { try { return localStorage.getItem(TRACK_DETAIL_KEY) === "1"; } catch { return false; } });
+  const toggleDetail = () => setDetail((d) => {
+    try { localStorage.setItem(TRACK_DETAIL_KEY, d ? "0" : "1"); } catch { /* private mode */ }
+    return !d;
+  });
+  // Event order within this tracker session, and the last record button
+  // (the same shot twice within 350 ms = one). Kept in a closure, like the
+  // tap tracker: only event handlers read it.
+  const [trk] = useState(() => {
+    let seq = 0; let guard = null;
+    return { seq: () => seq, setSeq: (n) => { seq = n; }, guard: () => guard, setGuard: (g) => { guard = g; } };
+  });
   const running = Boolean(game.clock?.running);
 
   // Tick the clock display; keep the screen awake while tracking.
@@ -270,37 +285,79 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
   };
   // Writes are NOT awaited: with no signal they are kept on the phone and
   // only finish once it reconnects, so nothing here may wait for them.
-  const add = (type, extra = {}) => {
-    buzz();
-    addDoc(collection(db, "gameEvents"), {
-      teamId: game.teamId, gameId: game.id, type, ms: clockMs(game.clock), half: game.clock?.half || 1,
-      ts: nowMs(), by: user.uid, byName: user.name || "", createdAt: serverTimestamp(), ...extra,
+  // Doc ids are made on the phone, so a write sent twice lands on the same
+  // doc instead of adding a second event.
+  const newEventId = () => doc(collection(db, "gameEvents")).id;
+  const takeSeq = () => { const n = Math.max(trk.seq(), nextSeq(events)); trk.setSeq(n + 1); return n; };
+  const writeEvent = ({ id, ...data }) => {
+    setDoc(doc(db, "gameEvents", id), {
+      teamId: game.teamId, gameId: game.id, by: user.uid, byName: user.name || "", createdAt: serverTimestamp(), ...data,
     }).catch((e) => toast("Couldn't save — " + (e?.message || "")));
+  };
+  // One tapped stat (corner, card, sub…). Taps that belong together share
+  // `act` so Undo takes them back together.
+  const add = (type, extra = {}, { act } = {}) => {
+    buzz();
+    const id = newEventId();
+    writeEvent({ id, type, ms: clockMs(game.clock), half: game.clock?.half || 1, ts: nowMs(), ...stampEvent({}, { act: act || id, seq: takeSeq() }), ...extra });
   };
   const hasSpots = Array.isArray(game.slots) && game.slots.length > 0;
   // Record one or several subs (with each one's spot when a formation is set).
   const makeSubs = (pairs, assign = {}) => {
     const batch = pairs.length > 1 ? `b${nowMs()}` : null;
-    pairs.forEach((pr) => add("sub", { ...pr, ...(assign[pr.inUid] ? { slotId: assign[pr.inUid] } : {}), ...(batch ? { subBatch: batch } : {}) }));
+    const act = newEventId();
+    pairs.forEach((pr) => add("sub", { ...pr, ...(assign[pr.inUid] ? { slotId: assign[pr.inUid] } : {}), ...(batch ? { subBatch: batch } : {}) }, { act }));
     if (owner.uid && pairs.some((pr) => pr.outUid === owner.uid)) give("us", null, { auto: false }); // the player on the ball left
     const one = pairs[0];
     toast(pairs.length > 1 ? `${pairs.length} subs made` : one.outUid === "__none__" ? `${shortName(playerById[one.inUid]?.name)} on` : `${shortName(playerById[one.inUid]?.name)} on for ${shortName(playerById[one.outUid]?.name)}`, "success");
   };
   const startSubs = (pairs) => { if (hasSpots) setPlaceSubs(pairs); else makeSubs(pairs); };
 
-  // Move the ball. `auto` = also record won/lost/pass for the change.
-  const give = (side, uid = null, { auto = true } = {}) => {
-    const t = nowMs();
-    const next = { side, uid: side === "us" ? uid : null };
-    if (next.side === owner.side && next.uid === owner.uid) return;
+  // Put the ball with a side / player (null side = dead ball). `kick` = an
+  // operator's ball tap, which also kicks off the clock when it's waiting.
+  // `loose` marks a ball still in play after our own shot (blocked, or the
+  // keeper's parry) so the next tap is a rebound, not a pass or a regain.
+  const moveBall = (next, { kick = false, t = nowMs() } = {}) => {
     // First tap = kick off; and after halftime the first tap restarts the
     // clock for the 2nd half (as the halftime message says).
-    const startClock = !running && (clockMs(game.clock, t) === 0 || ((game.clock?.half || 1) >= 2 && !events.some((e) => e.half === game.clock.half)));
-    const patch = { possession: takeBall(game.possession, side, uid, running || startClock, t) };
+    const startClock = kick && next.side && !running && (clockMs(game.clock, t) === 0 || ((game.clock?.half || 1) >= 2 && !events.some((e) => e.half === game.clock.half)));
+    const pos = takeBall(game.possession, next.side || null, next.uid || null, running || startClock, t);
+    const patch = { possession: next.loose ? { ...pos, loose: next.loose } : pos };
     if (startClock) patch.clock = { ...game.clock, running: true, startedAt: t };
     save(patch);
-    if (auto) possessionEvents(owner, next).forEach(({ type, ...extra }) => add(type, extra));
-    else buzz();
+  };
+  // One operator action through the tracking contract (lib/trackerActions):
+  // writes its events (one undo group) and moves the ball.
+  const run = (action) => {
+    const t = nowMs();
+    const plan = planAction({
+      side: owner.side, uid: owner.uid, loose: game.possession?.loose || null,
+      ms: clockMs(game.clock, t), half: game.clock?.half || 1, ts: t,
+      seq: Math.max(trk.seq(), nextSeq(events)), events, guard: trk.guard(),
+    }, action, { newId: newEventId });
+    trk.setGuard(plan.guard);
+    if (plan.ignored) return plan;
+    trk.setSeq(plan.seq);
+    buzz();
+    plan.events.forEach(writeEvent);
+    if (plan.possession) moveBall(plan.possession, { kick: action.kind === "tap" || action.kind === "opp", t });
+    return plan;
+  };
+  // Move the ball. `auto` = a ball tap (records won/lost/pass for the
+  // change); otherwise just put it there (kick-off after a goal, a save…).
+  const give = (side, uid = null, { auto = true } = {}) => {
+    if (auto) { run(side === "us" ? { kind: "tap", uid } : { kind: "opp" }); return; }
+    const next = { side, uid: side === "us" ? uid : null };
+    if (next.side === owner.side && next.uid === owner.uid && !game.possession?.loose) return;
+    moveBall(next);
+    buzz();
+  };
+  // Ball out of play / stoppage: nobody has it. No events — the next tap
+  // starts fresh, so a throw-in is never a pass or a turnover.
+  const deadBall = () => {
+    if (!owner.side && !game.possession?.loose) return;
+    run({ kind: "dead" });
+    setWho(null);
   };
   // Single tap = has the ball, registered instantly so passing keeps its
   // rhythm (tap each player as the ball moves). Double tap on the same
@@ -383,49 +440,53 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
     setMoreOpen(false);
     toast(`Clock set to ${fmtClock(Math.round(m * 60000))}.`, "success");
   };
+  // Undo the newest action as a whole: every event that one tap made (a
+  // shot and its key pass, a goal and its assist, several subs) and the ball
+  // back where it was. Position fixes (Formation / Fix subs) are not plays.
+  // Older events without an action group keep the old pairing rules.
   const undo = () => {
-    // Position fixes (made in Formation / Fix subs) are not plays to undo.
-    const last = [...events].filter((e) => e.type !== "shape" && e.type !== "move").sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
-    if (!last) return;
+    const u = planUndo(events);
+    if (!u) return;
     buzz();
-    const del = (e) => deleteDoc(doc(db, "gameEvents", e.id)).catch((err) => toast("Couldn't undo — " + (err?.message || "")));
-    // Several subs made at once share a subBatch: undo them together.
-    if (last.subBatch) {
-      const group = events.filter((e) => e.subBatch === last.subBatch);
-      group.forEach(del);
-      toast(`Undid ${group.length} subs`, "success");
-      return;
-    }
-    // A goal with an assist is one tap: undo both.
-    const pair = last.type === "assist" ? events.find((e) => e.type === "goal" && (e.ts || 0) === (last.ts || 0) - 1) : null;
-    if (pair) { del(pair); del(last); toast("Undid: Goal and assist", "success"); return; }
-    del(last);
-    // A won/lost/pass tap also moved the ball: put it back.
-    if (last.prevSide !== undefined) save({ possession: takeBall(game.possession, last.prevSide, last.prevUid, running) });
-    const p = playerById[last.uid];
-    toast(`Undid: ${ACTION_LABEL[last.type] || last.type}${p ? ` — ${shortName(p.name)}` : ""}`, "success");
+    u.ids.forEach((id) => deleteDoc(doc(db, "gameEvents", id)).catch((err) => toast("Couldn't undo — " + (err?.message || ""))));
+    if (u.restore) save({ possession: takeBall(game.possession, u.restore.side, u.restore.uid, running) });
+    trk.setGuard(null);
+    const evs = u.events;
+    if (evs.length > 1 && evs.every((e) => e.type === "sub")) { toast(`Undid ${evs.length} subs`, "success"); return; }
+    const main = evs[0];
+    const p = playerById[main.uid];
+    const label = evs.map((e) => ACTION_LABEL[e.type] || e.type).join(" and ");
+    toast(`Undid: ${label}${p ? ` — ${shortName(p.name)}` : ""}`, "success");
   };
 
   // Shots / goals by the player on the ball (or anyone, from their sheet).
+  // Quick mode records at once (one tap); detailed mode asks for the spot
+  // and, for a goal, how it came and the assist. Where the ball goes next
+  // follows the outcome (lib/trackerActions): goal → their kick-off, saved /
+  // wide → their ball (not a turnover), blocked → still live, ours, loose.
+  const recordShot = (type, uid, extra = {}) => {
+    const plan = run({ kind: "shot", outcome: TYPE_OUTCOME[type], uid, ...extra });
+    if (plan.ignored) return;
+    const nm = (u) => shortName(playerById[u]?.name);
+    if (plan.assist && extra.assist === undefined) toast(`Goal ${nm(uid)} · Assist ${nm(plan.assist)} (from the last pass). Wrong? Fix it in More → Every tap.`, "success");
+    else if (plan.keyPass) toast(`Key pass: ${nm(plan.keyPass)}`, "success");
+    else if (!detail) toast(`${ACTION_LABEL[type]} — ${nm(uid)}`, "success");
+  };
   const shoot = (uid, type) => {
     setWho(null);
+    if (!detail) { recordShot(type, uid); return; }
     setSpotFor({ uid, type, passer: lastPasserTo(events, uid) });
   };
   const placeShot = (spot) => {
     const { uid, type, passer } = spotFor;
     setSpotFor(null);
     if (type === "goal") { setAssistFor({ scorer: uid, passer, spot: spot || {}, how: "open" }); return; }
-    add(type, { uid, ...(spot || {}) });
-    if (passer) { add("key_pass", { uid: passer }); toast(`Key pass: ${shortName(playerById[passer]?.name)}`, "success"); }
-    give("them", null, { auto: false }); // goal kick / keeper's ball — not a turnover
+    recordShot(type, uid, { spot });
   };
   const pickAssist = (uid) => {
     const { scorer, spot, how } = assistFor;
-    const ts = nowMs();
-    add("goal", { uid: scorer, ...spot, how, ts });
-    if (uid) add("assist", { uid, ts: ts + 1 });
     setAssistFor(null);
-    give("them", null, { auto: false }); // they kick off
+    recordShot("goal", scorer, { spot, how, assist: uid || null });
   };
   const pickAction = (a) => {
     const uid = who.id;
@@ -498,6 +559,10 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
     );
   };
   const oppHas = owner.side === "them";
+  // Ours but nobody known on it (blocked shot, kick-off after their goal…)
+  // and nobody at all (dead ball, between periods).
+  const looseOurs = owner.side === "us" && !owner.uid;
+  const deadNow = !owner.side && ms > 0;
   const oppName = game.opponent || "Opponent";
   const statBtn = "press h-16 rounded-xl text-[13px] font-semibold leading-tight [touch-action:manipulation]";
   const moreBtn = "press min-h-14 py-2 px-2 rounded-xl bg-ink-800 border border-line text-[15px] font-semibold text-zinc-100 flex items-center justify-center gap-2 text-center active:bg-ink-700";
@@ -548,11 +613,16 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
       {/* Who has the ball — the Opponent tile stays put; players scroll if needed */}
       <div className="px-3 pt-3">
         <div className="text-[14px] font-semibold text-zinc-200 px-1 pb-2" aria-live="polite">
-          {carrier ? <>{shortName(carrier.name)} has the ball</> : oppHas ? <>{oppName} has the ball</> : <>Tap who has the ball{ms === 0 ? " — first tap starts the clock" : ""}</>}
+          {carrier ? <>{shortName(carrier.name)} has the ball</> : oppHas ? <>{oppName} has the ball</> : looseOurs ? <>Loose ball — tap who gets it</> : ms > 0 ? <>Dead ball — tap who restarts it</> : <>Tap who has the ball — first tap starts the clock</>}
         </div>
-        <button onClick={tapOpponent} onContextMenu={(e) => { e.preventDefault(); setTheirOpen(true); }} className={`w-full h-14 mb-2.5 rounded-2xl font-bold text-[16px] flex items-center justify-center gap-2 motion-safe:transition-transform active:scale-[.99] [touch-action:manipulation] select-none ${oppHas ? OPP_FILL : "bg-ink-850 text-zinc-300 border border-line-strong"}`}>
-          {oppHas && <CircleDot className="w-5 h-5" aria-hidden="true" />}{oppName}{oppHas ? "" : " — tap when they have it"}
-        </button>
+        <div className="flex gap-2 mb-2.5">
+          <button onClick={tapOpponent} onContextMenu={(e) => { e.preventDefault(); setTheirOpen(true); }} className={`flex-1 min-w-0 h-14 px-2 rounded-2xl font-bold text-[16px] leading-tight text-center flex items-center justify-center gap-2 motion-safe:transition-transform active:scale-[.99] [touch-action:manipulation] select-none ${oppHas ? OPP_FILL : "bg-ink-850 text-zinc-300 border border-line-strong"}`}>
+            {oppHas && <CircleDot className="w-5 h-5 shrink-0" aria-hidden="true" />}{oppName}{oppHas ? "" : " — tap when they have it"}
+          </button>
+          <button onClick={deadBall} aria-pressed={deadNow} aria-label="Dead ball — nobody has it (out of play, stoppage)" className={`press shrink-0 w-[92px] h-14 rounded-2xl border text-[14px] font-semibold leading-tight flex flex-col items-center justify-center gap-0.5 [touch-action:manipulation] select-none ${deadNow ? "bg-ink-700 border-line-strong text-white" : "bg-ink-850 border-line text-zinc-300 active:bg-ink-700"}`}>
+            <CircleOff className="w-[18px] h-[18px]" aria-hidden="true" />Dead ball
+          </button>
+        </div>
       </div>
       <div className="flex-1 overflow-y-auto px-3 pb-2">
         {fieldRows && fieldRows.rows.length > 0 ? (
@@ -565,7 +635,7 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
           {fieldPlayers.map(tile)}
           {fieldPlayers.length === 0 && <p className="col-span-3 text-sm text-zinc-400 text-center py-6">No starters set. Use Sub to put players on.</p>}
         </div>
-        <p className="text-[12px] text-zinc-400 text-center leading-snug mt-3 px-2">Tap each player as the ball moves — passes count on their own. Double-tap a player when something happens.</p>
+        <p className="text-[12px] text-zinc-400 text-center leading-snug mt-3 px-2">Tap each player as the ball moves — passes count on their own. Double-tap a player when something happens. Ball out? Tap Dead ball.</p>
       </div>
 
       {/* Actions for whoever has the ball */}
@@ -590,6 +660,16 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
               <button onClick={save_} className={`${statBtn} ${TONE.good}`}>Save{keeper ? <><br />{shortName(keeper.name)}</> : ""}</button>
               <button onClick={() => add("opp_corner")} className={`${statBtn} ${TONE.plain}`}>Their<br />corner</button>
               <button onClick={() => setTheirOpen(true)} className={`${statBtn} ${TONE.bad}`}>Their<br />stats</button>
+            </div>
+          </>
+        ) : looseOurs ? (
+          <>
+            <div className="px-1 pb-1.5 text-[12px] font-semibold text-zinc-400">Brophy ball · nobody on it — a shot asks who took it</div>
+            <div className="grid grid-cols-4 gap-1.5">
+              <button onClick={() => setPickFor({ shot: "goal" })} className={`press h-16 rounded-xl flex flex-col items-center justify-center gap-0.5 ${TONE.goal}`}><Goal className="w-5 h-5" aria-hidden="true" /><span className="font-display text-[19px]">Goal</span></button>
+              <button onClick={() => setPickFor({ shot: "shot_on" })} className={`${statBtn} ${TONE.good}`}>Shot on<br />target</button>
+              <button onClick={() => setPickFor({ shot: "shot_off" })} className={`${statBtn} ${TONE.plain}`}>Shot off<br />target</button>
+              <button onClick={() => setPickFor({ shot: "shot_blocked" })} className={`${statBtn} ${TONE.plain}`}>Shot<br />blocked</button>
             </div>
           </>
         ) : (
@@ -681,12 +761,13 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
       )}
 
       {pickFor && (
-        <Sheet title={pickFor === "save" ? "Who made the save?" : "Stat for which player?"} onClose={() => setPickFor(false)}>
+        <Sheet title={pickFor === "save" ? "Who made the save?" : pickFor.shot ? `${ACTION_LABEL[pickFor.shot]} — who took it?` : "Stat for which player?"} onClose={() => setPickFor(false)}>
           <ByPosition list={fieldPlayers} players={players}>
             {(p) => (
               <button key={p.id} onClick={() => {
                 setPickFor(false);
                 if (pickFor === "save") { setOppSpot({ type: "save", uid: p.id }); return; }
+                if (pickFor.shot) { shoot(p.id, pickFor.shot); return; }
                 setWho(p);
               }} className="press rounded-2xl border border-line bg-ink-850 py-2.5 flex flex-col items-center gap-1 active:bg-ink-700">
                 <Face p={p} size={34} /><span className="text-[13px] font-semibold text-zinc-100 text-center leading-tight">{shortName(p.name)}</span>
@@ -809,6 +890,10 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
           </div>
           <div className="text-[13px] font-semibold text-zinc-400 mb-1.5">Game</div>
           <div className="grid grid-cols-2 gap-2 mb-5">
+            <button onClick={toggleDetail} aria-pressed={detail} className={`${moreBtn} col-span-2 justify-between text-left px-4`}>
+              <span className="flex flex-col leading-tight">Ask for shot spot and assist<span className="block text-[12px] font-normal text-zinc-400">{detail ? "On — after each shot you tap where, how and the assist" : "Off — a shot is one tap; add spots later"}</span></span>
+              <span className={`shrink-0 h-7 px-3 rounded-full text-[13px] font-bold flex items-center ${detail ? "bg-brand text-white" : "bg-ink-700 text-zinc-300"}`}>{detail ? "On" : "Off"}</span>
+            </button>
             <button onClick={setClock} className={moreBtn}>Set the clock</button>
             {half > 1 ? <button onClick={backToFirstHalf} className={moreBtn}>Back to {periodName(half - 1).toLowerCase()}</button> : <span />}
             <button onClick={() => { setMoreOpen(false); setStartersOpen(true); }} className={moreBtn}>Fix the starting 11</button>
@@ -1543,6 +1628,7 @@ const KEY_TYPES = new Set(["goal", "opp_goal", "yellow", "red", "opp_yellow", "o
 function KeyEvents({ game, events, playerById }) {
   const nm = (uid) => shortName(playerById[uid]?.name) || "Player";
   const sorted = [...events].sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0));
+  const { byGoal } = assistLinks(events);
   const rows = [];
   let lastHalf = 1;
   for (let i = 0; i < sorted.length; i++) {
@@ -1553,7 +1639,7 @@ function KeyEvents({ game, events, playerById }) {
     if (half > lastHalf) { rows.push({ divider: half === 2 ? "Half time" : half === 3 ? "Full time · overtime" : "Overtime 2", key: `h${half}` }); lastHalf = half; }
     let icon = null; let main = ""; let sub = "";
     if (e.type === "goal") {
-      const a = sorted.slice(i + 1, i + 4).find((x) => x.type === "assist" && x.uid && (x.ms || 0) - (e.ms || 0) <= 120000);
+      const a = byGoal.get(e);
       icon = GOAL_ICON; main = e.how === "own" || !e.uid ? "Own goal" : nm(e.uid);
       sub = [GOAL_HOW_SHORT[e.how], a ? `assist ${nm(a.uid)}` : ""].filter(Boolean).join(" · ");
     } else if (e.type === "opp_goal") { icon = GOAL_ICON; main = game.opponent || "Opponent"; sub = e.how === "own" ? "own goal" : GOAL_HOW_SHORT[e.how] || "goal"; }
@@ -2293,7 +2379,7 @@ function PlayerProfile({ uid, games, eventsByGame, playerById, onOpenGame, isMe 
         <h4 className="font-display text-[20px] text-white mb-1">Percentages</h4>
         <Meter label="Shot accuracy" value={r.shotAccuracy} hint="Shots on target out of all shots" />
         <Meter label="Goals per shot" value={r.conversion} hint="How many shots went in" />
-        <Meter label="Pass completion" value={r.passCompletion} hint="Passes completed vs. balls lost" />
+        <Meter label="Ball retention" value={r.passCompletion} hint="Passes vs. balls lost — not true pass completion" />
         {t.save > 0 && <Meter label="Save %" value={r.savePct} hint="Saves vs. goals conceded (games in goal)" />}
         <div className="grid grid-cols-3 gap-2 mt-3 text-center">
           <div className="rounded-xl bg-ink-800 border border-line py-2.5"><div className="font-display text-[26px] tabular-nums text-white">{r.involvementPer80 ?? "–"}</div><div className="text-[12px] text-zinc-400 mt-0.5">G+A per 80</div></div>

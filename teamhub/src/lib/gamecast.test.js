@@ -151,3 +151,21 @@ describe("upcoming games on a doubleheader day", () => {
     expect(upcomingGames(sched, [{ date: "2026-12-12", opponent: "Jesuit" }], "2026-12-12").map((e) => e.title)).toEqual(["vs Xavier"]);
   });
 });
+
+// ── Phase 1 audit fix A9: public box score uses the app's shot definition ──
+describe("audit fixes 2026-12-20 (gamecast)", () => {
+  const g = { id: "g1", status: "final", starters: ["a"], clock: { running: false, elapsedMs: 80 * 60000 } };
+  const A = (type, ms, x = {}) => ({ id: `${type}${ms}`, gameId: "g1", type, ms, ts: 1e12 + ms, ...x });
+  it("A9 blocked shots count as shots (not on target), as in the app", () => {
+    const ev = [A("shot_blocked", 60000, { uid: "a" }), A("goal", 120000, { uid: "a" }), A("goal", 180000, { how: "own" })];
+    const row = buildPublicGame(g, ev, (u) => ({ name: u, num: "1" })).box.find((r) => r.n === "a");
+    expect(row).toMatchObject({ sh: 2, on: 1, g: 1 });
+  });
+  it("public assists need their goal", () => {
+    const goal = A("goal", 60000, { uid: "a" });
+    const ev = [goal, { ...A("assist", 60000, { uid: "b" }), ts: goal.ts + 1 }, A("assist", 600000, { uid: "b" })];
+    const pub = buildPublicGame({ ...g, starters: ["a", "b"] }, ev, (u) => ({ name: u, num: "1" }));
+    expect(pub.box.find((r) => r.n === "b").a).toBe(1);
+    expect(pub.feed.find((r) => r.t === "goal").a).toMatchObject({ name: "b" });
+  });
+});

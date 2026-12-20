@@ -90,7 +90,8 @@ describe("buildGameAnalysis", () => {
     const P = (u, t, ms) => ({ id: `p${ms}`, gameId: "g", type: "pass", uid: u, toUid: t, ms, half: 1 });
     const r = buildGameAnalysis({ ...game, formation: "4-3-3", slots }, [P("a", "b", 1), P("b", "c", 2), P("c", "b", 3), P("b", "a", 4), P("a", "b", 5)], nameOf, 0);
     const passing = r.sections.find((x) => x.title === "Passing").lines.join(" ");
-    expect(passing).toMatch(/Direction \(4-3-3 positions\): 60% forward, 0% sideways, 40% back; 1 move with 2\+ forward passes in a row/);
+    expect(passing).toMatch(/Estimated direction \(from 4-3-3 positions\): 60% estimated forward, 0% estimated lateral, 40% estimated backward; 1 move with 2\+ estimated forward passes in a row/);
+    expect(passing).not.toMatch(/line-breaking|completion/);
   });
   it("away games read opponent first", () => {
     const r = buildGameAnalysis({ ...game, homeAway: "away" }, events, nameOf, 0);
@@ -129,7 +130,7 @@ describe("audit fixes 2026-12-19", () => {
       ...[20, 22, 24].map((m) => ({ gameId: "p", type: "shot_off", uid: "a", ms: m * 60000, ts: m })),
     ];
     const { sections } = buildGameAnalysis(base, ev, nameOf, 0);
-    expect(sections.find((s) => s.title === "Momentum")?.lines.join(" ")).toContain("Toughest spell: 1–15′ — Jesuit had 4 shots to our 0");
+    expect(sections.find((s) => s.title === "Momentum")?.lines.join(" ")).toContain("Toughest spell: 1–10′ — Jesuit had 4 shots to our 0");
   });
 });
 

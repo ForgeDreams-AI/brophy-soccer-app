@@ -3,8 +3,9 @@
 // Only what a spectator should see — names + jersey numbers (as on the
 // public roster), no photos, no account ids, no emails, no pass-by-pass
 // data. The team's real games / gameEvents stay private.
-import { score, teamTotals, clockMs, minuteOf, ballOwner, possessionTotals, shootoutScore } from "./gameStats.js";
+import { score, teamTotals, clockMs, minuteOf, ballOwner, possessionTotals, shootoutScore, assistLinks } from "./gameStats.js";
 import { slotTimeline } from "./formations.js";
+import { isAttempt, isOnTarget } from "./intelligence/definitions.js";
 
 // What appears in the play-by-play (passes / won / lost are left out).
 const FEED_TYPES = new Set(["goal", "shot_on", "shot_off", "save", "corner", "opp_corner", "opp_goal", "opp_shot", "yellow", "red", "sub", "foul", "opp_foul", "opp_yellow", "opp_red"]);
@@ -28,6 +29,7 @@ export function buildPublicGame(game, events = [], person = () => ({}), now = Da
   const poss = possessionTotals(game.possession, now);
 
   const feed = [];
+  const links = assistLinks(ev); // an assist shows only with its goal
   ev.forEach((e, i) => {
     if (!FEED_TYPES.has(e.type)) return;
     const row = { id: e.id || `e${i}`, t: e.type, min: minuteOf(e.ms || 0), half: Math.min(4, Math.max(1, Number(e.half) || 1)) };
@@ -39,7 +41,7 @@ export function buildPublicGame(game, events = [], person = () => ({}), now = Da
     } else if (e.uid) {
       row.p = who(e.uid);
       if (e.type === "goal") {
-        const a = ev.slice(i + 1, i + 4).find((x) => x.type === "assist" && x.uid && (x.ms || 0) - (e.ms || 0) <= 120000);
+        const a = links.byGoal.get(e);
         if (a) row.a = who(a.uid);
       }
     }
@@ -66,11 +68,13 @@ export function buildPublicGame(game, events = [], person = () => ({}), now = Da
   const bump = (uid, k) => { if (!uid || uid === "__none__") return; row(uid)[k] += 1; };
   for (const uid of game.starters || []) if (uid) row(uid);
   for (const e of ev) if (e.type === "sub" && e.inUid && e.inUid !== "__none__") row(e.inUid);
+  // Shots use the same definition as the app (intelligence/definitions):
+  // goals (not own goals), saved, off target AND blocked shots.
   for (const e of ev) {
-    if (e.type === "goal" && e.how !== "own") { bump(e.uid, "g"); bump(e.uid, "sh"); bump(e.uid, "on"); }
-    else if (e.type === "shot_on") { bump(e.uid, "sh"); bump(e.uid, "on"); }
-    else if (e.type === "shot_off") bump(e.uid, "sh");
-    else if (e.type === "assist") bump(e.uid, "a");
+    if (e.type === "goal" && e.how !== "own") bump(e.uid, "g");
+    if (isAttempt(e)) bump(e.uid, "sh");
+    if (isOnTarget(e)) bump(e.uid, "on");
+    if (e.type === "assist" && links.linked.has(e)) bump(e.uid, "a");
     else if (e.type === "save") bump(e.uid, "sv");
   }
 

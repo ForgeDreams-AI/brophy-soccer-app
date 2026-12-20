@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { onFieldSpells, plusMinus, playerProfile, clockMs, possessionTotals, switchPossession, pausePossession, resumePossession, ballOwner, takeBall, possessionEvents, lastPasserTo, score, minutesPlayed, onFieldNow, playerLines, teamTotals, seasonLines, record } from "./gameStats";
+import { assistLinks, onFieldSpells, plusMinus, playerProfile, clockMs, possessionTotals, switchPossession, pausePossession, resumePossession, ballOwner, takeBall, possessionEvents, lastPasserTo, score, minutesPlayed, onFieldNow, playerLines, teamTotals, seasonLines, record } from "./gameStats";
 
 describe("clock and possession", () => {
   it("adds running time", () => {
@@ -34,8 +34,8 @@ describe("score, minutes, on field", () => {
 describe("lines and totals", () => {
   const game = { id: "g1", starters: ["a"], clock: { running: false, elapsedMs: 80 * 60000 }, status: "final" };
   const ev = [
-    { type: "goal", uid: "a" }, { type: "shot_off", uid: "a" }, { type: "shot_on", uid: "a" },
-    { type: "assist", uid: "b" }, { type: "opp_shot" }, { type: "corner" },
+    { type: "goal", uid: "a", ms: 60000, ts: 100 }, { type: "shot_off", uid: "a" }, { type: "shot_on", uid: "a" },
+    { type: "assist", uid: "b", ms: 60000, ts: 101 }, { type: "opp_shot" }, { type: "corner" },
   ];
   it("per player", () => {
     const l = playerLines(game, ev);
@@ -383,5 +383,78 @@ describe("audit follow-ups 2026-12-19", () => {
     const ev2 = { g: [{ type: "save", uid: "k", ms: 60000 }, { type: "save", uid: "k", ms: 70000 }, { type: "save", uid: "f", ms: 80000 }, { type: "opp_goal", ms: 240000 }] };
     expect(playerProfile("k", [g2], ev2).totals.oppGoalsWhileKeeping).toBe(1);
     expect(playerProfile("f", [g2], ev2).totals.oppGoalsWhileKeeping).toBe(0);
+  });
+});
+
+// ── Phase 1 audit fixes (A3, A4, A5, A8, A11, A12) ─────────────────────────
+describe("audit fixes 2026-12-20 (gameStats)", () => {
+  const S = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "gk"];
+  const fin = (extra = {}) => ({ id: "g1", status: "final", starters: S, clock: { running: false, elapsedMs: 80 * 60000, half: 2 }, possession: null, ...extra });
+  const A = (type, ms, x = {}) => ({ gameId: "g1", type, ms, ts: 1e12 + ms, half: ms >= 40 * 60000 ? 2 : 1, ...x });
+
+  it("A3 a sub of a bench player doesn't leave 12 on the field", () => {
+    expect(onFieldNow(S, [A("sub", 10 * 60000, { outUid: "bench1", inUid: "bench2" })])).toHaveLength(11);
+  });
+  it("A3 a red-carded player can't be replaced, and can't come back", () => {
+    const ev = [A("red", 10 * 60000, { uid: "a" }), A("sub", 20 * 60000, { outUid: "a", inUid: "z" }), A("sub", 30 * 60000, { outUid: "b", inUid: "a" })];
+    const on = onFieldNow(S, ev);
+    expect(on).toHaveLength(10);
+    expect(on).not.toContain("a"); expect(on).not.toContain("z");
+    expect(on).toContain("b"); // the re-entry sub was ignored, so b stayed on
+    const m = minutesPlayed(S, ev, 80 * 60000);
+    expect(m.a).toBe(10); expect(m.z).toBeUndefined();
+  });
+  it("A3 never more than 11: an extra player with no one going off is ignored", () => {
+    expect(onFieldNow(S, [A("sub", 5 * 60000, { outUid: "__none__", inUid: "z" })])).toHaveLength(11);
+    expect(onFieldNow(S.slice(0, 10), [A("sub", 5 * 60000, { outUid: "__none__", inUid: "z" })])).toHaveLength(11);
+  });
+  it("A3 a sub keeps the replaced player's place in the list; re-entry works", () => {
+    const ev = [A("sub", 10 * 60000, { outUid: "a", inUid: "z" }), A("sub", 50 * 60000, { outUid: "z", inUid: "a" })];
+    expect(onFieldNow(S, ev)[0]).toBe("a");
+    expect(minutesPlayed(S, ev, 80 * 60000)).toMatchObject({ a: 40, z: 40 });
+    expect(onFieldSpells(S, ev, 80 * 60000, "a")).toEqual([[0, 10 * 60000], [50 * 60000, 80 * 60000]]);
+  });
+  it("A11 minutes are clamped to [0, end]: negative ms and subs after the whistle", () => {
+    const m = minutesPlayed(S, [A("sub", -5 * 60000, { outUid: "a", inUid: "z" }), A("sub", 95 * 60000, { outUid: "b", inUid: "y" })], 80 * 60000);
+    expect(m.a).toBe(0); expect(m.z).toBe(80);
+    expect(m.b).toBe(80); expect(m.y).toBe(0);
+  });
+  it("A4 an assist counts only with its goal", () => {
+    expect(playerLines(fin(), [A("assist", 5 * 60000, { uid: "b" })]).b.assist).toBe(0);
+    const goal = A("goal", 5 * 60000, { uid: "a" });
+    expect(playerLines(fin(), [goal, { ...A("assist", 5 * 60000, { uid: "b" }), ts: goal.ts + 1 }]).b.assist).toBe(1); // tracker pairing
+    expect(playerLines(fin(), [goal, A("assist", 5 * 60000 + 4000, { uid: "b" })]).b.assist).toBe(1);                   // tapped within 5 s
+    expect(playerLines(fin(), [goal, A("assist", 5 * 60000 + 6000, { uid: "b" })]).b.assist).toBe(0);                   // too far
+    expect(playerLines(fin(), [goal, A("assist", 5 * 60000, { uid: "a" })]).a.assist).toBe(0);                          // own assist
+    const two = [goal, A("assist", 5 * 60000 + 1000, { uid: "b" }), A("assist", 5 * 60000 + 2000, { uid: "c" })];
+    expect(assistLinks(two).linked.size).toBe(1); // one assist per goal
+  });
+  it("A5 team shots = player shots + unattributed shots (an unpaired keeper save is our shot, shooter unknown)", () => {
+    const ev = [A("opp_save", 5 * 60000), A("shot_on", 20 * 60000, { uid: "a" }), A("opp_save", 20 * 60000 + 3000), A("goal", 30 * 60000), A("goal", 31 * 60000, { how: "own" })];
+    const t = teamTotals(fin(), ev);
+    const sum = Object.values(playerLines(fin(), ev)).reduce((n, l) => n + l.shots, 0);
+    expect(t.unattributedShots).toBe(2); // the unpaired save + the goal with no scorer
+    expect(t.shots).toBe(sum + t.unattributedShots);
+    expect(t.shots).toBe(3);
+  });
+  it("A8 season lines leave out live and abandoned games", () => {
+    const now = Date.now();
+    const live = { id: "g2", status: "live", starters: S, clock: { running: true, startedAt: now - 3 * 86400000, elapsedMs: 0 } };
+    expect(seasonLines([fin(), live], { g1: [], g2: [] }, now).a.minutes).toBe(80);
+    expect(playerProfile("a", [fin(), live], { g1: [], g2: [] }, now).totals.games).toBe(1);
+  });
+  it("A11 a goal after the final whistle still counts in the score (validation reports it)", () => {
+    expect(score([A("goal", 95 * 60000, { uid: "a" })]).us).toBe(1);
+  });
+  it("A12 duplicate taps are never removed by the stats (validation flags them)", () => {
+    expect(score([A("goal", 600000, { uid: "a" }), A("goal", 601000, { uid: "a" })]).us).toBe(2);
+  });
+  it("own goals are goals but not shots; the profile shot map skips them", () => {
+    const l = playerLines(fin(), [A("goal", 60000, { uid: "a", how: "own" })]).a;
+    expect(l.goal).toBe(1); expect(l.shots).toBe(0); expect(l.shot_on).toBe(0);
+  });
+  it("retention keeps its math under an honest name", () => {
+    const p = playerProfile("a", [fin()], { g1: [A("pass", 1000, { uid: "a", toUid: "b" }), A("lost", 2000, { uid: "a" })] });
+    expect(p.rates.retention).toBe(50); expect(p.rates.passCompletion).toBe(50);
   });
 });

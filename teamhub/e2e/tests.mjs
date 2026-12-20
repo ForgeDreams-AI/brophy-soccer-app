@@ -7,6 +7,9 @@ const see = (page, text) => page.getByText(text).first().waitFor({ timeout: 1500
 export const tests = {
   'game tracker: pass, sub, undo, goal types, overtime and shootout': async ({ page, signIn }) => {
     await signIn('coach@e2e.test')
+    // Detailed shot entry (spot sheet + assist picker); quick mode is the
+    // default and records a shot in one tap.
+    await page.evaluate(() => localStorage.setItem('brophy_track_detail', '1'))
     await tab(page, 'coach')
     await page.getByText('Game Stats').first().click()
     await page.getByText('New game').click()
@@ -64,6 +67,53 @@ export const tests = {
     await page.getByText(/PK 1–0/).first().click() // open the finished game
     await see(page, 'How goals happen')
     await see(page, 'Penalty')
+  },
+
+  'intelligence: quick-mode drill, then the coach-only Intelligence views': async ({ page, signIn }) => {
+    await signIn('coach@e2e.test')
+    await tab(page, 'coach')
+    await page.getByText('Game Stats').first().click()
+    await page.getByText('New game').click()
+    await page.getByPlaceholder(/Opponent/).fill('Intel FC')
+    for (const name of STARTERS) await page.getByRole('button', { name, exact: false }).first().click()
+    await page.getByRole('button', { name: 'Start tracking' }).click()
+    const tracker = page.locator('[data-no-reload]')
+    const sheet = () => page.getByRole('dialog').last()
+    await tracker.getByText('1st half').waitFor({ timeout: 15000 })
+    // Acceptance drill (quick mode is the default): #4 → #6 → #10 → Blocked.
+    await tracker.getByRole('button', { name: /Franco C\./ }).click()
+    await tracker.getByRole('button', { name: /Austin S\./ }).click()
+    await tracker.getByRole('button', { name: /Gavin H\./ }).click()
+    await tracker.getByRole('button', { name: /^Shot blocked$/ }).click()
+    await see(tracker, 'Loose ball')
+    // No follow-up sheet in quick mode: the tracker is usable straight away.
+    await tracker.getByRole('button', { name: 'Halftime' }).click()
+    await tracker.getByText('2nd half').waitFor()
+    // A one-tap goal so regulation doesn't end level.
+    await tracker.getByRole('button', { name: /Alex S\./ }).click()
+    await tracker.getByRole('button', { name: /^goal$/i }).first().click()
+    await see(tracker, /BRO\s*1/)
+    await tracker.getByRole('button', { name: 'End game' }).click()
+    await sheet().getByRole('button', { name: /end the game/i }).first().click()
+    await see(page, 'Intel FC')
+    // Coach Center → Intelligence.
+    await page.getByRole('button', { name: /Game Stats/ }).first().click()
+    await page.getByRole('button', { name: /Coach Center/ }).first().click()
+    await page.getByText('Intelligence', { exact: true }).first().click()
+    await see(page, 'Intel FC')
+    await see(page, 'What stood out')
+    await page.screenshot({ path: 'e2e/out/intel-match.png', fullPage: true })
+    await page.getByRole('tab', { name: 'Passing' }).click()
+    await see(page, 'Franco C.')
+    await see(page, '2 passes')
+    await page.screenshot({ path: 'e2e/out/intel-passing.png', fullPage: true })
+    await page.getByRole('tab', { name: 'Players' }).click()
+    await see(page, 'Every player')
+    await page.getByRole('tab', { name: 'Season' }).click()
+    await see(page, 'Record (W-D-L)')
+    await page.getByRole('tab', { name: 'Data' }).click()
+    await see(page, 'Export entire season')
+    await page.screenshot({ path: 'e2e/out/intel-data.png', fullPage: true })
   },
 
   'chat: a coach message reaches a player': async ({ page, signIn }) => {
