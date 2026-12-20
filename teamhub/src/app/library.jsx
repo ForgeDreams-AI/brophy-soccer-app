@@ -209,8 +209,8 @@ export const LibraryPage = ({ user, items = [], activeTeamId, addItem, updateIte
     <div className="px-5 pt-3 pb-6 space-y-3">
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="font-display text-[34px] text-white flex items-center gap-2.5"><span className="w-2 h-7 bg-brand-bright -skew-x-12" aria-hidden="true" />Documents</h3>
-          <p className="text-[13px] text-zinc-400 mt-1">Playbooks, scouting, forms and plans from your coaches</p>
+          <h3 className="sr-only">Documents</h3>
+          
         </div>
         {isAdmin && <button onClick={() => setForm({})} className="press min-h-11 px-4 rounded-xl text-sm font-semibold text-white flex items-center gap-1.5 flex-shrink-0 bg-brand hover:bg-brand-deep"><Plus className="w-4 h-4" /> Share</button>}
       </div>
@@ -469,9 +469,9 @@ export const VideosPage = ({ user, videos, addVideo, updateVideo, deleteVideo, i
   return (
     <div className="pt-5 pb-4 space-y-5">
       <div className="px-5 flex items-end justify-between gap-3">
-        <h3 className="font-display text-[34px] text-white flex items-center gap-2.5"><span className="w-2 h-7 bg-brand-bright -skew-x-12" aria-hidden="true" />Videos & Links</h3>
+        <h3 className="sr-only">Videos & Links</h3>
         {isAdmin ? (
-          <div className="flex gap-2 flex-shrink-0">
+          <div className="flex gap-2 flex-shrink-0 ml-auto">
             <button onClick={() => { setImporting(!importing); setImportMsg(""); }} aria-pressed={importing} className="press min-h-11 px-3 rounded-xl text-sm font-semibold bg-ink-800 border border-line text-white">Import</button>
             <button onClick={() => { setAdding(!adding); setEditingVideoId(null); setForm(blank); }} aria-pressed={adding} className="press min-h-11 px-3 rounded-xl text-sm font-semibold text-white flex items-center gap-1.5 bg-brand hover:bg-brand-deep"><Plus className="w-4 h-4" /> Upload</button>
           </div>

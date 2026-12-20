@@ -14,3 +14,6 @@
 .ath-os progress{accent-color:#ff5362}
 .ath-os button:active{transform:scale(.98)}
 .ath-os progress{appearance:none;background:#ffffff26;border-radius:8px;height:8px;overflow:hidden}.ath-os progress::-webkit-progress-bar{background:#ffffff26}.ath-os progress::-webkit-progress-value{background:#ff5966}.ath-os progress::-moz-progress-bar{background:#ff5966}
+.ath-area:before{height:100%}
+.ath-area .ath-range-area{top:36px;height:240px}
+.ath-area .big{font-size:28px}
