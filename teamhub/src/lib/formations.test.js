@@ -106,6 +106,8 @@ describe("passDirection / passTactics", () => {
     expect(t.forwardRuns2).toBe(1);
     expect(t.longestForwardRun).toBe(2);
     expect(t.lineBreaking).toBe(1);
+    expect(t.lineSkipping).toBe(1); // "positional line-skipping": same number, honest name
+    expect(t.estimated).toBe(true);
     expect(t.perPlayer.m.forward).toBe(1);
   });
   it("returns null for games without a formation", () => {

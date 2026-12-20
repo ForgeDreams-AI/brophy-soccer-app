@@ -476,6 +476,27 @@ service cloud.firestore {
       // Stat keepers delete taps too (Undo / fixing the timeline).
       allow delete: if coachDelete() || isStatKeeperOf(rTeam());
     }
+    // Intelligence (coach-only). Players can read games and gameEvents, so
+    // anything private lives here instead, readable by that team's coaches
+    // only (never stat keepers, never players).
+    //   gameReviews/{gameId}: post-whistle corrections as an overlay
+    //     { teamId, gameId, corrections, excluded, added, updatedAt, by }.
+    //     The original events are never changed.
+    //   ratingAssessments/{gameId}_{coachUid}: a coach's independent 1–10
+    //     ratings for a game { teamId, gameId, coachUid, ratings, at }.
+    //     Each coach writes only their own, so ratings stay independent.
+    match /gameReviews/{gameId} {
+      allow read:   if isCoachOf(rTeam());
+      allow create: if coachCreate() && request.resource.data.gameId == gameId;
+      allow update: if coachUpdate() && request.resource.data.gameId == gameId;
+      allow delete: if coachDelete();
+    }
+    match /ratingAssessments/{id} {
+      allow read:   if isCoachOf(rTeam());
+      allow create: if coachCreate() && request.resource.data.coachUid == request.auth.uid && id == request.resource.data.gameId + '_' + request.auth.uid;
+      allow update: if coachUpdate() && resource.data.coachUid == request.auth.uid && request.resource.data.coachUid == request.auth.uid;
+      allow delete: if coachDelete() && resource.data.coachUid == request.auth.uid;
+    }
     // Shared documents library (Train → Documents, next to Videos): coach-
     // shared files (uploaded to Storage library/…) or links (Google Drive,
     // etc.). `teamId` is 'all' (every Brophy team) or one team id.

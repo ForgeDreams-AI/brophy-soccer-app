@@ -4,9 +4,10 @@
 // no LLM, no backend. A section is left out when there is no data for it —
 // nothing is ever guessed. Team-first: players are only ever named for
 // something they did well; what to improve is framed for the team.
-import { score, playerLines, teamTotals, minuteOf, possessionTotals, gameResult, pensText, isOwnGoal } from "./gameStats.js";
+import { score, playerLines, teamTotals, minuteOf, possessionTotals, gameResult, pensText, isOwnGoal, assistLinks } from "./gameStats.js";
 import { passTactics } from "./formations.js";
-import { shotZones, shotSources, passCompletion, passNetwork, turnoverDamage, regainValue, possessionByHalf, subImpact, chains, scoreStates, PERIODS, byClock } from "./gameAnalytics.js";
+import { shotZones, shotSources, passCompletion, passNetwork, turnoverDamage, regainValue, possessionByHalf, subImpact, chains, scoreStates, PERIODS, periodIndex, byClock } from "./gameAnalytics.js";
+import { isAttempt, isOppAttempt } from "./intelligence/definitions.js";
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
@@ -36,9 +37,10 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
 
   // Key moments: goals (with the assist recorded with them) and cards, by minute.
   const moments = [];
-  ordered.forEach((e, i) => {
+  const assistOf = assistLinks(ev).byGoal;
+  ordered.forEach((e) => {
     if (e.type === "goal") {
-      const a = ordered.slice(i + 1, i + 3).find((x) => x.type === "assist" && (x.ms || 0) - (e.ms || 0) <= 120000);
+      const a = assistOf.get(e);
       moments.push(`${minuteOf(e.ms || 0)}′ ⚽ Goal${name(e.uid) ? ` — ${name(e.uid)}` : ""}${a && name(a.uid) ? ` (assist ${name(a.uid)})` : ""}`);
     } else if (e.type === "opp_goal") moments.push(`${minuteOf(e.ms || 0)}′ ${opp} goal${isOwnGoal(e) ? " (own goal)" : ""}`);
     else if (e.type === "red") moments.push(`${minuteOf(e.ms || 0)}′ 🟥 Red card`);
@@ -60,7 +62,7 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
   add("Standouts", standouts);
 
   // 3. Attack — shots, on-target %, zones, where chances came from.
-  const shots = ev.filter((e) => ["goal", "shot_on", "shot_off"].includes(e.type));
+  const shots = ev.filter((e) => ["goal", "shot_on", "shot_off"].includes(e.type) && !isOwnGoal(e));
   const attack = [];
   if (t.shots) {
     const onPct = pct(t.shotsOn, t.shots);
@@ -87,7 +89,7 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
   const pc = passCompletion(ev);
   const passing = [];
   if (pc.passes) {
-    passing.push(`${plural(pc.passes, "completed pass", "completed passes")}${pc.all != null ? ` — ${pc.all}% completion` : ""}${pc.half1 != null && pc.half2 != null ? ` (1st half ${pc.half1}%, 2nd half ${pc.half2}%)` : ""}.`);
+    passing.push(`${plural(pc.passes, "completed pass", "completed passes")}${pc.all != null ? ` — ${pc.all}% ball retention (passes vs balls lost)` : ""}${pc.half1 != null && pc.half2 != null ? ` (1st half ${pc.half1}%, 2nd half ${pc.half2}%)` : ""}.`);
     const passers = {};
     for (const e of ev) if (e.type === "pass" && e.uid) passers[e.uid] = (passers[e.uid] || 0) + 1;
     const top = Object.entries(passers).sort((a, b) => b[1] - a[1]).filter(([u]) => name(u)).slice(0, 2);
@@ -96,10 +98,11 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
     if (net.length) passing.push(`Strongest link${net.length > 1 ? "s" : ""}: ${net.map((x) => `${name(x.from)} → ${name(x.to)} (${x.n})`).join(", ")}.`);
     const tac = passTactics(game, ev);
     if (tac && tac.total >= 5) {
-      passing.push(`Direction (${game.formation || "starting"} positions): ${tac.forwardPct}% forward, ${tac.sidewaysPct}% sideways, ${tac.backPct}% back; ${plural(tac.forwardRuns2, "move")} with 2+ forward passes in a row${tac.lineBreaking ? `, ${plural(tac.lineBreaking, "line-breaking pass", "line-breaking passes")}` : ""}.`);
+      // Direction is estimated from formation spots, not from where the ball was.
+      passing.push(`Estimated direction (from ${game.formation || "starting"} positions): ${tac.forwardPct}% estimated forward, ${tac.sidewaysPct}% estimated lateral, ${tac.backPct}% estimated backward; ${plural(tac.forwardRuns2, "move")} with 2+ estimated forward passes in a row${tac.lineBreaking ? `, ${plural(tac.lineBreaking, "positional line-skipping pass", "positional line-skipping passes")}` : ""}.`);
       const LN = { GK: "keeper", DEF: "defense", MID: "midfield", FWD: "attack" };
       const back = Object.entries(tac.backByLine).sort((a, b) => b[1] - a[1])[0];
-      if (back && back[1] >= 2) { const [a, b] = back[0].split("→"); passing.push(`Most common back pass: ${LN[a]} → ${LN[b]} (${back[1]}).`); }
+      if (back && back[1] >= 2) { const [a, b] = back[0].split("→"); passing.push(`Most common estimated backward pass: ${LN[a]} → ${LN[b]} (${back[1]}).`); }
     }
     const ch = chains(ev);
     if (ch.count >= 3 && ch.avgPasses != null) passing.push(`Average move: ${ch.avgPasses} passes; longest ${ch.longest}; ${ch.endedInShot ?? 0}% of moves ended in a shot.`);
@@ -124,16 +127,17 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
   else if (halves) possession.push(`Possession: ${halves}.`);
   add("Possession", possession);
 
-  // Momentum: shots for / against in 15-minute spells, and the score state.
+  // Momentum: shots for / against in 10-minute spells of each half (same
+  // segments as goalsByPeriod), and the score state.
   const momentum = [];
-  const spells = PERIODS.map(([label, a, b]) => {
-    const inP = ev.filter((e) => { const m = (e.ms || 0) / 60000; return m >= a && m < b; });
+  const spells = PERIODS.map(([label], i) => {
+    const inP = ev.filter((e) => periodIndex(e) === i);
     return {
       label,
       // Same shot counts as the totals: blocked shots are ours, and a keeper
       // save is their shot on target; own goals are nobody's shot.
-      shots: inP.filter((e) => ["goal", "shot_on", "shot_off", "shot_blocked"].includes(e.type) && !isOwnGoal(e)).length,
-      opp: inP.filter((e) => e.type === "opp_shot" || e.type === "save" || (e.type === "opp_goal" && !isOwnGoal(e))).length,
+      shots: inP.filter(isAttempt).length,
+      opp: inP.filter(isOppAttempt).length,
       gf: inP.filter((e) => e.type === "goal").length,
       ga: inP.filter((e) => e.type === "opp_goal").length,
     };
@@ -199,8 +203,10 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
     line("Against", sc.them, avg((o) => score(o.events).them), "", true);
     line("Shots", t.shots, avg((o) => tt(o).shots));
     line("On target", pct(t.shotsOn, t.shots), avg((o) => { const x = tt(o); return pct(x.shotsOn, x.shots); }), "%");
-    line("Pass completion", pc.all, avg((o) => passCompletion(o.events).all), "%");
-    line("Possession", t.possession, avg((o) => possessionTotals(o.game.possession, now).usPct), "%");
+    line("Ball retention", pc.all, avg((o) => passCompletion(o.events).all), "%");
+    // Possession of the other games pools their time (not a mean of %).
+    const pool = others.reduce((a, o) => { const p = possessionTotals(o.game.possession, now); return { us: a.us + p.usMs, them: a.them + p.themMs }; }, { us: 0, them: 0 });
+    line("Possession", t.possession, pct(pool.us, pool.us + pool.them), "%");
     if (cmp.length) add("Compared with the season", [`vs the other ${others.length} games: ${cmp.join(" · ")}.`]);
   }
 
@@ -208,11 +214,11 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
   const keep = [];
   if (sc.them === 0 && ev.length) keep.push(`Clean sheet — ${opp} didn't score.`);
   if (t.shots >= 4 && pct(t.shotsOn, t.shots) >= 50) keep.push(`Finishing: ${pct(t.shotsOn, t.shots)}% of shots on target.`);
-  if (pc.passes + pc.lost >= 10 && pc.all >= 80) keep.push(`Ball retention: ${pc.all}% pass completion.`);
+  if (pc.passes + pc.lost >= 10 && pc.all >= 80) keep.push(`Ball retention: ${pc.all}% (passes vs balls lost).`);
   if (rv.total.toShot >= 2) keep.push(`Winning it back high: ${rv.total.toShot} regains turned into shots within a minute.`);
   if (t.shots - t.oppShots >= 5) keep.push(`Pressure: out-shot ${opp} ${t.shots}–${t.oppShots}.`);
   const tacK = passTactics(game, ev);
-  if (tacK && tacK.total >= 10 && tacK.forwardPct >= 45) keep.push(`Playing forward: ${tacK.forwardPct}% of passes went forward${tacK.forwardRuns2 ? `, ${plural(tacK.forwardRuns2, "move")} with 2+ forward passes in a row` : ""}.`);
+  if (tacK && tacK.total >= 10 && tacK.forwardPct >= 45) keep.push(`Playing forward: an estimated ${tacK.forwardPct}% of passes went forward (from formation positions)${tacK.forwardRuns2 ? `, ${plural(tacK.forwardRuns2, "move")} with 2+ estimated forward passes in a row` : ""}.`);
   if (t.possession != null && t.possession >= 55) keep.push(`Control: ${t.possession}% of the ball.`);
   if (states.losing.min > 0 && sc.us >= sc.them) keep.push(`Resilience: came back from behind to ${sc.us > sc.them ? "win" : rl === "W" ? "win on penalties" : "draw"}.`);
   add("Keep doing", keep.slice(0, 3));
@@ -222,9 +228,9 @@ export function buildGameAnalysis(game, events = [], nameOf = () => "", now = Da
   if (t.shots >= 4 && pct(t.shotsOn, t.shots) < 40) work.push(`Shot quality: ${pct(t.shotsOn, t.shots)}% of shots were on target — work on getting shots on frame and on creating closer chances.`);
   const z = shotZones(shots);
   if (z.mapped >= 4 && z.zones.outside.shots / z.mapped > 0.5) work.push(`Getting into the box: ${z.zones.outside.shots} of ${z.mapped} shots came from outside it — work on combinations that break into the box.`);
-  if (pc.passes + pc.lost >= 10 && pc.all != null && pc.all < 70) work.push(`Keeping the ball: ${pc.all}% pass completion — work on support angles and first touch under pressure.`);
+  if (pc.passes + pc.lost >= 10 && pc.all != null && pc.all < 70) work.push(`Keeping the ball: ${pc.all}% ball retention (passes vs balls lost) — work on support angles and first touch under pressure.`);
   const tac = passTactics(game, ev);
-  if (tac && tac.total >= 10 && tac.backPct >= 40) work.push(`Playing forward: ${tac.backPct}% of passes went backwards — work on body shape to receive facing forward and on forward passing options.`);
+  if (tac && tac.total >= 10 && tac.backPct >= 40) work.push(`Playing forward: an estimated ${tac.backPct}% of passes went backward (from formation positions) — work on body shape to receive facing forward and on forward passing options.`);
   if (td.total.toShot >= 2) work.push(`Ball security: ${td.total.toShot} lost balls led straight to ${opp} shots — work on rest defense and safer options when pressed.`);
   if (ph["1"] != null && ph["2"] != null && ph["1"] - ph["2"] >= 10) work.push(`Second-half control: possession dropped from ${ph["1"]}% to ${ph["2"]}% — work on keeping shape and the ball late in games.`);
   if (t.oppShots >= t.shots + 5) work.push(`Defending: ${opp} out-shot us ${t.oppShots}–${t.shots} — work on pressing triggers and winning second balls.`);

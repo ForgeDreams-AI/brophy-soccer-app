@@ -144,8 +144,8 @@ function PassingInsights({ events, games, playerById }) {
   const regainers = Object.entries(rv.perPlayer).filter(([, v]) => v.toShot > 0).sort((a, b) => b[1].toShot - a[1].toShot).slice(0, 5);
   return (
     <>
-      <Card title="Passing" hint="Completion = passes vs. balls lost">
-        <Meter label="Pass completion" value={pc.all} right={`(${pc.passes} passes · ${pc.lost} lost)`} />
+      <Card title="Passing" hint="Ball retention = passes vs. passes + balls lost. Every lost ball counts, so it is not true pass completion.">
+        <Meter label="Ball retention" value={pc.all} right={`(${pc.passes} passes · ${pc.lost} lost)`} />
         <Meter label="1st half" value={pc.half1} />
         <Meter label="2nd half" value={pc.half2} />
         {halves && (halves[1] != null || halves[2] != null) && (
@@ -200,14 +200,14 @@ export function PassDirectionInsights({ game, events, playerById }) {
   const backs = Object.entries(t.backByLine).sort((a, b) => b[1] - a[1]);
   const top = Object.entries(t.perPlayer).filter(([, v]) => v.forward > 0).sort((a, b) => b[1].forward - a[1].forward).slice(0, 3);
   return (
-    <Card title="Pass direction" hint={`From each player's spot in the ${game.formation || "starting"} formation · ${t.total} passes`}>
-      <Meter label="Forward" value={t.forwardPct} right={` (${t.forward})`} />
-      <Meter label="Sideways" value={t.sidewaysPct} right={` (${t.sideways})`} />
-      <Meter label="Back" value={t.backPct} right={` (${t.back})`} />
-      <Row label="2+ forward passes in a row" value={t.forwardRuns2} sub={`Longest: ${t.longestForwardRun} forward in a row`} />
-      <Row label="Line-breaking passes" value={t.lineBreaking} sub="Skipped a whole line (e.g. defense straight to attack)" />
-      {backs.map(([k, n]) => { const [a, b] = k.split("→"); return <Row key={k} label={`Back: ${LINE_NAME[a]} → ${LINE_NAME[b]}`} value={n} />; })}
-      {top.length > 0 && <Row label="Most forward passes" value="" sub={top.map(([u, v]) => `${short(playerById[u]?.name) || "?"} ${v.forward}`).join(" · ")} />}
+    <Card title="Pass direction (estimated)" hint={`Estimated from each player's spot in the ${game.formation || "starting"} formation, not where the ball went · ${t.total} passes`}>
+      <Meter label="Estimated forward" value={t.forwardPct} right={` (${t.forward})`} />
+      <Meter label="Estimated lateral" value={t.sidewaysPct} right={` (${t.sideways})`} />
+      <Meter label="Estimated backward" value={t.backPct} right={` (${t.back})`} />
+      <Row label="2+ estimated forward passes in a row" value={t.forwardRuns2} sub={`Longest: ${t.longestForwardRun} in a row`} />
+      <Row label="Positional line-skipping passes" value={t.lineSkipping ?? t.lineBreaking} sub="Receiver listed two lines further up the formation (e.g. defense to attack)" />
+      {backs.map(([k, n]) => { const [a, b] = k.split("→"); return <Row key={k} label={`Est. backward: ${LINE_NAME[a]} → ${LINE_NAME[b]}`} value={n} />; })}
+      {top.length > 0 && <Row label="Most estimated forward passes" value="" sub={top.map(([u, v]) => `${short(playerById[u]?.name) || "?"} ${v.forward}`).join(" · ")} />}
     </Card>
   );
 }
@@ -232,11 +232,14 @@ export function GameInsights({ game, events, playerById }) {
 }
 
 // ── Season ─────────────────────────────────────────────────────────────────
-export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups }) {
+export function SeasonAnalytics({ view, games: allGames, eventsByGame, playerById, groups }) {
+  // Season views use finished games only (live / abandoned games are left
+  // out everywhere, like the record and the export).
+  const games = useMemo(() => allGames.filter((g) => g.status === "final"), [allGames]);
   const allEvents = useMemo(() => games.flatMap((g) => eventsByGame[g.id] || []), [games, eventsByGame]);
   const ids = useMemo(() => Object.keys(playerById), [playerById]);
   const keeperIds = groups?.GK?.map((p) => p.id) || [];
-  if (!games.length) return <Empty>No games yet.</Empty>;
+  if (!games.length) return <Empty>{allGames.length ? "No finished games yet." : "No games yet."}</Empty>;
 
   if (view === "team") {
     const t = teamSeason(games, eventsByGame, keeperIds);
@@ -248,7 +251,7 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
       ["Shots on target", tot.shotsOn, tot.oppShotsOn],
       ["On target %", v(tot.onTargetPct, "%"), v(tot.oppOnTargetPct, "%")],
       ["Shots per game", v(tot.shotsPerGame), v(tot.oppShotsPerGame)],
-      ["Possession (avg)", v(tot.possession, "%"), v(tot.possession == null ? null : 100 - tot.possession, "%")],
+      ["Possession (time, all games)", v(tot.possession, "%"), v(tot.possession == null ? null : 100 - tot.possession, "%")],
       ["Corners", tot.corners, tot.oppCorners],
     ];
     const fg = firstGoalImpact(games, eventsByGame);
@@ -281,7 +284,7 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
             </div>
             <div className="mt-3 pt-2 border-t border-line">
               <Row label="Goals per shot" value={v(tot.conversionPct, "%")} sub="How many of our shots go in" />
-              <Row label="Passes" value={tot.passes} sub={`${v(tot.passesPerGame)} per game · ${v(tot.passPct, "%")} kept (passes vs balls lost)`} />
+              <Row label="Passes" value={tot.passes} sub={`${v(tot.passesPerGame)} per game · ${v(tot.passPct, "%")} ball retention (passes vs balls lost)`} />
               <Row label="Assists" value={tot.assists} />
               <Row label="Won the ball / lost it" value={`${tot.won} / ${tot.turnovers}`} />
               <Row label="Saves" value={tot.saves} sub={tot.savePct != null ? `${tot.savePct}% of their shots on target saved` : ""} />
@@ -293,8 +296,8 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
           <TrendRow label="Shots" rows={trends} field="shots" minDelta={1.5} />
           <TrendRow label="Shots on target" rows={trends} field="onTargetPct" unit="%" minDelta={5} />
           <TrendRow label="Possession" rows={trends} field="possession" unit="%" />
-          <TrendRow label="Pass completion" rows={trends} field="passPct" unit="%" />
-          <TrendRow label="Passes played forward" rows={trends} field="forwardPct" unit="%" />
+          <TrendRow label="Ball retention" rows={trends} field="passPct" unit="%" />
+          <TrendRow label="Estimated forward passes" rows={trends} field="forwardPct" unit="%" />
           <TrendRow label="Shots against" rows={trends} field="oppShots" minDelta={1.5} downIsGood />
         </TrendCard>
         <Card title="Home vs away">
@@ -306,10 +309,10 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
           <Row label="When they score first" value={rec(fg.concededFirst)} />
           {fg.goalless > 0 && <Row label="0–0 games" value={fg.goalless} />}
         </Card>
-        <Card title="When goals happen" hint="Goals for (red) and against (grey) by 15 minutes">
+        <Card title="When goals happen" hint="Goals for (red) and against (grey) in 10-minute spells of each 40-minute half · stoppage time counts in the last spell of its half">
           {gp.periods.map((r) => (
             <div key={r.label} className="flex items-center gap-2 py-1">
-              <span className="w-14 text-[12px] font-semibold text-zinc-400 tabular-nums">{r.label}</span>
+              <span className="w-16 text-[12px] font-semibold text-zinc-400 tabular-nums">{r.label}</span>
               <div className="flex-1 flex flex-col gap-0.5">
                 <div className="h-2 rounded-full" style={{ width: `${(r.for / maxG) * 100}%`, backgroundColor: RED, minWidth: r.for ? 6 : 0 }} />
                 <div className="h-2 rounded-full bg-zinc-300" style={{ width: `${(r.against / maxG) * 100}%`, minWidth: r.against ? 6 : 0 }} />
@@ -320,7 +323,7 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
           <Row label="1st half" value={`${gp.halves[1].for}–${gp.halves[1].against}`} />
           <Row label="2nd half" value={`${gp.halves[2].for}–${gp.halves[2].against}`} />
         </Card>
-        <Card title="Keepers">
+        <Card title="Keepers" hint="Clean sheet = a shutout with 30+ minutes on the field">
           {Object.keys(t.keepers).length ? Object.entries(t.keepers).map(([u, k]) => (
             <Row key={u} label={playerById[u]?.name || "Keeper"} value={`${k.cleanSheets} CS`} sub={`${k.games} games · ${k.saves} saves · ${k.conceded} conceded${k.savePct != null ? ` · ${k.savePct}% saves` : ""}`} />
           )) : <Empty>Set your keepers in Roster → positions.</Empty>}
@@ -398,7 +401,8 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
 }
 
 // ── Extra player numbers (My Stats) ────────────────────────────────────────
-export function PlayerInsights({ uid, games, eventsByGame }) {
+export function PlayerInsights({ uid, games: allGames, eventsByGame }) {
+  const games = allGames.filter((g) => g.status === "final"); // finished games only
   const allEvents = games.flatMap((g) => eventsByGame[g.id] || []);
   const myShots = allEvents.filter((e) => e.uid === uid && ["goal", "shot_on", "shot_off"].includes(e.type) && e.how !== "own");
   const td = turnoverDamage(allEvents).perPlayer[uid];

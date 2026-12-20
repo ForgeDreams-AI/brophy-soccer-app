@@ -186,18 +186,23 @@ export function arrangementAt(slots = [], events = [], ms = 0, ignoreId = null) 
   return { ...current };
 }
 
-// Forward / back / sideways from the passer's spot to the receiver's spot:
-// by height on the pitch (attacking up), with a dead zone so a pass across
-// the same line is "sideways".
+// ESTIMATED forward / back / sideways (shown as "estimated forward /
+// lateral / backward") from the passer's formation spot to the receiver's
+// spot: by height on the pitch (attacking up), with a dead zone so a pass
+// across the same line is "sideways". It is where the players are listed in
+// the formation, not where the ball actually went.
 export function passDirection(from, to, dead = 0.08) {
   if (!from || !to) return null;
   const dy = from.y - to.y; // + = towards their goal
   return dy > dead ? "forward" : dy < -dead ? "back" : "sideways";
 }
 
-// Pass tactics for one game: direction counts, back passes by line, line-
-// breaking passes (skipping a whole line, e.g. DEF → FWD), runs of forward
-// passes in a row, and per-player forward / back.
+// Pass tactics for one game (all ESTIMATED from formation spots): direction
+// counts, back passes by line, positional line-skipping passes (from one
+// line to one two lines up the formation, e.g. DEF → FWD — not proof the
+// pass broke an opponent line), runs of forward passes in a row, and
+// per-player forward / back. `lineBreaking` is the old key, kept for older
+// screens; `lineSkipping` is the same number.
 export function passTactics(game, events = []) {
   if (!Array.isArray(game?.slots) || !game.slots.length) return null;
   const { slotAt } = slotTimeline(game.slots, events);
@@ -228,5 +233,7 @@ export function passTactics(game, events = []) {
   }
   const pct = (n) => (out.total ? Math.round((n / out.total) * 100) : null);
   out.forwardPct = pct(out.forward); out.backPct = pct(out.back); out.sidewaysPct = pct(out.sideways);
+  out.lineSkipping = out.lineBreaking;
+  out.estimated = true;
   return out;
 }

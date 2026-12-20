@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   shotZone, shotZones, shotSources, chains, passCompletion, passNetwork, turnoverDamage, regainValue,
   possessionByHalf, goalsByPeriod, firstGoalImpact, scoreStates, pairPlusMinus, startRecords, subImpact,
-  minutesLoad, teamSeason, bestXI, momentum, playerRatings, topRated, statSections,
+  minutesLoad, teamSeason, bestXI, momentum, playerRatings, topRated, statSections, periodIndex, KEEPER_CLEAN_SHEET_MIN,
   eventsForHalf, seasonRowAverages, shotQuality, dangerZones, topPerformers, opponentScoutingLine,
 } from "./gameAnalytics";
 
@@ -73,8 +73,13 @@ describe("flow", () => {
   };
   it("goals by period and half", () => {
     const g = goalsByPeriod([g1, g2], ebg);
-    expect(g.periods[0]).toMatchObject({ for: 1, against: 1 });
-    expect(g.periods[3]).toMatchObject({ for: 1, against: 0 });
+    // 10-minute segments of each 40-minute half; no overtime row without OT goals.
+    expect(g.periods.map((p) => p.label)).toEqual(["1–10′", "11–20′", "21–30′", "31–40′", "41–50′", "51–60′", "61–70′", "71–80′"]);
+    expect(g.periods[0]).toMatchObject({ label: "1–10′", for: 1, against: 0 });
+    expect(g.periods[1]).toMatchObject({ for: 0, against: 1 });
+    expect(g.periods[5]).toMatchObject({ label: "51–60′", for: 1, against: 0 });
+    expect(g.periods[6]).toMatchObject({ for: 0, against: 1 });
+    expect(g.periods[7]).toMatchObject({ for: 1, against: 0 });
     expect(g.halves[2]).toEqual({ for: 2, against: 1 });
   });
   it("first goal impact", () => {
@@ -173,7 +178,9 @@ describe("FotMob-style stat sections", () => {
     expect(labels).toEqual(["Open play", "From a corner"]);
   });
   it("passes section is Brophy only and drops empty rows", () => {
-    expect(row("Passes and ball", "Pass completion")).toMatchObject({ us: 67, them: null });
+    // Retention proxy, labelled as such (A2): same math, honest name.
+    expect(row("Passes and ball", "Ball retention")).toMatchObject({ us: 67, them: null });
+    expect(row("Passes and ball", "Pass completion")).toBeUndefined();
     const empty = statSections({}, [{ type: "goal", uid: "a" }]);
     expect(empty.find((s) => s.title === "Passes and ball")).toBeUndefined();
     expect(empty.find((s) => s.title === "Possession by half")).toBeUndefined();
@@ -412,5 +419,66 @@ describe("audit follow-ups 2026-12-19", () => {
     const t = teamSeason([g], { g: [{ type: "sub", outUid: "k1", inUid: "k2", ms: 40 * M }] }, ["k1", "k2"]);
     expect(t.keepers.k1.cleanSheets).toBe(1);
     expect(t.keepers.k2.cleanSheets).toBe(1);
+  });
+});
+
+// ── Phase 1 audit fixes (A1, A2, A6, A7, A10, A13) ─────────────────────────
+describe("audit fixes 2026-12-20 (gameAnalytics)", () => {
+  const S = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "gk"];
+  const fin = (extra = {}) => ({ id: "g1", status: "final", starters: S, clock: { running: false, elapsedMs: 80 * M, half: 2 }, possession: null, ...extra });
+  const A = (type, ms, x = {}) => ({ gameId: "g1", type, ms, ts: 1e12 + ms, half: ms >= 40 * M ? 2 : 1, ...x });
+
+  it("A1 clock never ran: minutes unknown, rated from events without the cameo shrink, never eligible", () => {
+    const g = fin({ clock: { running: false, elapsedMs: 0, half: 1 } });
+    const r = playerRatings(g, [A("goal", 0, { uid: "a" }), { ...A("goal", 0, { uid: "a" }), ts: 2e12 }, { ...A("goal", 0, { uid: "a" }), ts: 3e12 }]).a;
+    expect(r.rating).toBeGreaterThan(6.0);
+    expect(r.rating).toBe(9); // 6 + 3 goals × 1.0, the unchanged legacy formula
+    expect(r).toMatchObject({ minutesKnown: false, eligible: false });
+    expect(topRated({ a: r })).toBeNull();
+  });
+  it("A1 with a running clock the legacy formula and shrink are unchanged", () => {
+    const r = playerRatings(fin(), [A("goal", M, { uid: "a" })]).a;
+    expect(r).toMatchObject({ rating: 7, minutesKnown: true, eligible: true }); // 6.0 + 1 goal
+    const cameo = playerRatings(fin(), [A("sub", 70 * M, { outUid: "b", inUid: "z" }), A("goal", 75 * M, { uid: "z" })]).z;
+    expect(cameo).toMatchObject({ rating: 6.3, minutes: 10, eligible: false }); // shrunk by 10/30
+  });
+  it("A2 the retention proxy keeps its math but is labelled ball retention", () => {
+    const ev = [...Array(9)].map((_, i) => A("pass", i * 1000, { uid: "a", toUid: "b" })).concat([A("lost", 20000, { uid: "c" })]);
+    expect(passCompletion(ev).all).toBe(90);
+    const rows = statSections(fin(), ev).flatMap((s) => s.rows.map((r) => r.label));
+    expect(rows).toContain("Ball retention");
+    expect(rows).not.toContain("Pass completion");
+  });
+  it("A6 goals by period: 10-minute segments of each 40-minute half, halves never mixed", () => {
+    const r = goalsByPeriod([fin()], { g1: [A("goal", 35 * M, { uid: "a" }), A("goal", 42 * M, { uid: "a", half: 2 }), A("goal", 41 * M, { uid: "a", half: 1 }), A("opp_goal", 85 * M, { half: 3 })] });
+    const at = (label) => r.periods.find((p) => p.label === label);
+    expect(at("31–40′").for).toBe(2); // 35′ and 1st-half stoppage at 41′
+    expect(at("41–50′").for).toBe(1);
+    expect(at("Overtime").against).toBe(1);
+    expect(periodIndex({ ms: 45 * M })).toBe(4); // no half stamp: clock says 2nd half
+  });
+  it("A7 season possession pools time across games", () => {
+    const g1 = fin({ id: "g1", possession: { usMs: 70 * M, themMs: 10 * M } });
+    const g2 = fin({ id: "g2", possession: { usMs: 1 * M, themMs: 9 * M } });
+    const t = seasonTotals([g1, g2], { g1: [], g2: [] });
+    expect(t.possession).toBe(79);
+    expect(t.possessionMs).toEqual({ us: 71 * M, them: 19 * M });
+  });
+  it("A10 a keeper's clean sheet needs 30+ minutes on the field", () => {
+    const ts = teamSeason([fin()], { g1: [A("sub", 79 * M, { outUid: "gk", inUid: "gk2" })] }, ["gk", "gk2"]);
+    expect(ts.keepers.gk2.cleanSheets).toBe(0);
+    expect(ts.keepers.gk.cleanSheets).toBe(1);
+    expect(KEEPER_CLEAN_SHEET_MIN).toBe(30);
+  });
+  it("A13 momentum doesn't double count a shot on target and its paired keeper save", () => {
+    const ev = [A("shot_on", 10 * M, { uid: "a" }), A("opp_save", 10 * M + 5000), A("corner", 1), A("corner", 2), A("corner", 3), A("corner", 4)];
+    const m = momentum(fin(), ev);
+    expect(m.minutes[10].value / 0.5).toBeCloseTo(4, 5);
+  });
+  it("assists in the season totals and stat sections need their goal", () => {
+    const goal = A("goal", 5 * M, { uid: "a" });
+    const ev = [goal, { ...A("assist", 5 * M, { uid: "b" }), ts: goal.ts + 1 }, A("assist", 30 * M, { uid: "c" })];
+    expect(seasonTotals([fin()], { g1: ev }).assists).toBe(1);
+    expect(statSections(fin(), ev).flatMap((s) => s.rows).find((r) => r.label === "Assists").us).toBe(1);
   });
 });

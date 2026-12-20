@@ -5,6 +5,7 @@
 // undo (= delete the event) always fixes everything.
 
 import { slotTimeline } from "./formations.js";
+import { ATTEMPT_TYPES, isAttempt, isOnTarget } from "./intelligence/definitions.js";
 
 // Player actions, in the order the buttons appear.
 export const PLAYER_ACTIONS = [
@@ -91,7 +92,10 @@ export function goalHow(events) {
   return out;
 }
 
-const SHOT_TYPES = new Set(["goal", "shot_on", "shot_off", "shot_blocked"]);
+// Our attempts (goal, saved, off target, blocked) come from the shared
+// definitions, so a "shot" means the same thing on every screen. isShot is
+// by type only (shot maps); isAttempt also leaves out own goals.
+const SHOT_TYPES = new Set(ATTEMPT_TYPES);
 // Events that record who is on the field / where — not plays. Sequence
 // stats (what came before a shot, the last pass…) must skip them.
 export const NON_PLAY = new Set(["sub", "move", "shape"]);
@@ -198,6 +202,9 @@ export function lastPasserTo(events, uid) {
   return last && last.type === "pass" && last.toUid === uid ? last.uid : null;
 }
 
+// The score is every goal / opp_goal event, including one logged after the
+// final whistle: results are never changed silently. Suspect goals (after
+// the whistle, duplicate taps) are reported by intelligence/dataValidation.
 export function score(events) {
   let us = 0;
   let them = 0;
@@ -214,45 +221,101 @@ const emptyLine = () => ({ goal: 0, assist: 0, shots: 0, shot_on: 0, shot_off: 0
 // plus a red card (sent off: off the field, nobody comes on).
 const offOn = (events) => events
   .filter((e) => e.type === "sub" || (e.type === "red" && e.uid))
-  .map((e) => (e.type === "red" ? { ms: e.ms, outUid: e.uid, inUid: null, sentOff: true } : e))
-  .sort((a, b) => (a.ms || 0) - (b.ms || 0));
+  .map((e) => (e.type === "red" ? { ms: e.ms, ts: e.ts, outUid: e.uid, inUid: null, sentOff: true } : e))
+  .sort((a, b) => (a.ms || 0) - (b.ms || 0) || (a.ts || 0) - (b.ts || 0));
+
+const NO_PLAYER = new Set([null, undefined, "", "__none__"]);
+export const MAX_ON_FIELD = 11;
+// Walks the line-up changes and returns each player's on-field spells
+// { uid: [[from, to]] } in clock ms. Same rules as intelligence/lineups.js:
+//  - a sub of someone who is not on the field is ignored (nobody comes on),
+//  - a sent-off player can't be replaced or come back,
+//  - someone already on can't come on again,
+//  - an extra player (no one going off) can't make it 12,
+//  - clock times are clamped to [0, endMs] (endMs > 0 only; 0 = unknown).
+// Ignored steps are reported by intelligence/dataValidation, never deleted.
+function lineupSpells(starters = [], events = [], endMs = 0) {
+  const cap = (ms) => { const m = Math.max(0, Number(ms) || 0); return endMs > 0 ? Math.min(m, endMs) : m; };
+  const open = new Map();
+  for (const u of starters) if (!NO_PLAYER.has(u) && !open.has(u)) open.set(u, 0);
+  const spells = {};
+  const sentOff = new Set();
+  const order = [...open.keys()]; // on-field list, a sub takes the place of who went off
+  const close = (u, ms) => { const from = open.get(u); (spells[u] = spells[u] || []).push([from, Math.max(from, ms)]); open.delete(u); };
+  for (const s of offOn(events)) {
+    const ms = cap(s.ms);
+    if (s.sentOff) { if (open.has(s.outUid)) { close(s.outUid, ms); order.splice(order.indexOf(s.outUid), 1); } sentOff.add(s.outUid); continue; }
+    const out = NO_PLAYER.has(s.outUid) ? null : s.outUid;
+    const inn = NO_PLAYER.has(s.inUid) ? null : s.inUid;
+    if (out && !open.has(out)) continue;
+    if (inn && (open.has(inn) || sentOff.has(inn))) continue;
+    if (!out && inn && open.size >= MAX_ON_FIELD) continue;
+    const at = out ? order.indexOf(out) : -1;
+    if (out) close(out, ms);
+    if (inn) open.set(inn, ms);
+    if (at >= 0) { if (inn) order.splice(at, 1, inn); else order.splice(at, 1); } else if (inn) order.push(inn);
+  }
+  return { spells, open, sentOff, order };
+}
 
 // Minutes each player was on the field: starters from 0, subs move people
 // on/off at the event's clock time; open spells end at endMs.
 export function minutesPlayed(starters = [], events = [], endMs = 0) {
-  const onSince = new Map(starters.filter(Boolean).map((u) => [u, 0]));
+  const end = Math.max(0, Number(endMs) || 0);
+  const { spells, open } = lineupSpells(starters, events, end);
   const total = new Map();
-  const add = (u, ms) => total.set(u, (total.get(u) || 0) + Math.max(0, ms));
-  for (const s of offOn(events)) {
-    if (s.outUid && onSince.has(s.outUid)) { add(s.outUid, (s.ms || 0) - onSince.get(s.outUid)); onSince.delete(s.outUid); }
-    if (s.inUid && !onSince.has(s.inUid)) onSince.set(s.inUid, s.ms || 0);
-  }
-  for (const [u, since] of onSince) add(u, endMs - since);
+  for (const [u, list] of Object.entries(spells)) total.set(u, list.reduce((n, [a, b]) => n + (b - a), 0));
+  for (const [u, since] of open) total.set(u, (total.get(u) || 0) + Math.max(0, end - since));
   const out = {};
   for (const [u, ms] of total) out[u] = Math.round(ms / 60000);
   return out;
 }
 
-// Who is on the field right now (starters + subs applied in order).
+// Who is on the field right now (starters + valid subs / red cards applied
+// in order). Never more than 11; a sent-off player's spot stays empty.
 export function onFieldNow(starters = [], events = []) {
-  const on = [...starters.filter(Boolean)];
-  for (const s of offOn(events)) {
-    const i = on.indexOf(s.outUid);
-    if (i >= 0) { if (s.inUid) on.splice(i, 1, s.inUid); else on.splice(i, 1); } else if (s.inUid && !on.includes(s.inUid)) on.push(s.inUid);
+  return lineupSpells(starters, events, 0).order;
+}
+
+// Assists belong to a goal. The tracker writes the assist right after its
+// goal with ts = goal.ts + 1; an assist tapped on its own counts only when
+// it is within ASSIST_LINK_MS of match clock of one of our goals (not an
+// own goal, not the scorer's own assist). Each goal takes one assist.
+// Returns { byGoal: Map(goal → assist), linked: Set(assist) }. Unlinked
+// assists are reported by validation, not counted.
+export const ASSIST_LINK_MS = 5000;
+export function assistLinks(events = []) {
+  const goals = events.filter((e) => e.type === "goal" && !isOwnGoal(e));
+  const assists = events.filter((e) => e.type === "assist" && e.uid);
+  const byGoal = new Map(); const linked = new Set();
+  const sameGame = (a, g) => !a.gameId || !g.gameId || a.gameId === g.gameId;
+  const link = (g, a) => { byGoal.set(g, a); linked.add(a); };
+  for (const a of assists) {
+    const g = goals.find((x) => !byGoal.has(x) && sameGame(a, x) && x.ts != null && a.ts === x.ts + 1 && x.uid !== a.uid);
+    if (g) link(g, a);
   }
-  return on;
+  for (const a of assists) {
+    if (linked.has(a) || a.ms == null) continue;
+    const near = goals
+      .filter((x) => !byGoal.has(x) && sameGame(a, x) && x.ms != null && Math.abs(x.ms - a.ms) <= ASSIST_LINK_MS && x.uid !== a.uid)
+      .sort((x, y) => Math.abs(x.ms - a.ms) - Math.abs(y.ms - a.ms));
+    if (near[0]) link(near[0], a);
+  }
+  return { byGoal, linked };
 }
 
 // Per-player lines for one game: { [uid]: line }.
 export function playerLines(game, events, now = Date.now()) {
   const lines = {};
+  const links = assistLinks(events);
   const line = (u) => (lines[u] = lines[u] || emptyLine());
   for (const e of events) {
     if (!e.uid || e.type === "sub" || e.type === "move") continue;
+    if (e.type === "assist" && !links.linked.has(e)) continue; // an assist needs its goal (A4)
     const l = line(e.uid);
     if (e.type in l) l[e.type] += 1;
-    if (isShot(e.type)) l.shots += 1;
-    if (e.type === "goal") l.shot_on += 1; // a goal is a shot on target too
+    if (isAttempt(e)) l.shots += 1;
+    if (e.type === "goal" && isOnTarget(e)) l.shot_on += 1; // a goal is a shot on target too (not an own goal)
   }
   const mins = minutesPlayed(game?.starters || [], events, clockMs(game?.clock, now));
   for (const [u, m] of Object.entries(mins)) { line(u).minutes = m; line(u).games = 1; }
@@ -266,7 +329,7 @@ export function playerLines(game, events, now = Date.now()) {
 // clock wasn't running). A shot pairs with one save at most, so two logged
 // shots + two saves are two shots, and one logged shot + two saves are two.
 const SAVE_PAIR_MS = 30000;
-function loggedSaves(events) {
+export function pairedOppSaves(events) {
   const near = (a, b) => (a.ms != null && b.ms != null && Math.abs(a.ms - b.ms) <= SAVE_PAIR_MS)
     || (a.ts != null && b.ts != null && Math.abs(a.ts - b.ts) <= SAVE_PAIR_MS);
   const shots = events.filter((x) => x.type === "shot_on").sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -283,9 +346,14 @@ function loggedSaves(events) {
 export function teamTotals(game, events, now = Date.now()) {
   // A save IS an opponent shot on target, so opponent shots = their goals +
   // our saves + "Opponent shot" taps (missed / blocked ones).
-  const paired = loggedSaves(events);
-  const t = { goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, oppShotsOn: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, oppFouls: 0, oppYellow: 0, oppRed: 0, passes: 0, turnovers: 0, bigChances: 0, bigChancesMissed: 0, oppBigChances: 0, oppPasses: 0, oppKeyPasses: 0, oppSaves: 0, oppWon: 0, oppLost: 0, oppCrosses: 0, oppOffsides: 0 };
+  const paired = pairedOppSaves(events);
+  // unattributedShots: our attempts with no shooter recorded — a goal / shot
+  // tapped without a player, or an unpaired "Their keeper save" (= one of
+  // our shots on target, shooter unknown). They are in the team totals, so
+  // shots = sum of player shots + unattributedShots.
+  const t = { unattributedShots: 0, goals: 0, oppGoals: 0, shots: 0, shotsOn: 0, oppShots: 0, oppShotsOn: 0, corners: 0, oppCorners: 0, fouls: 0, yellow: 0, red: 0, oppFouls: 0, oppYellow: 0, oppRed: 0, passes: 0, turnovers: 0, bigChances: 0, bigChancesMissed: 0, oppBigChances: 0, oppPasses: 0, oppKeyPasses: 0, oppSaves: 0, oppWon: 0, oppLost: 0, oppCrosses: 0, oppOffsides: 0 };
   for (const e of events) {
+    if (isAttempt(e) && !e.uid) t.unattributedShots += 1;
     if (e.type === "goal") { t.goals += 1; if (!isOwnGoal(e)) { t.shots += 1; t.shotsOn += 1; } }
     else if (e.type === "shot_on") { t.shots += 1; t.shotsOn += 1; }
     else if (e.type === "shot_off" || e.type === "shot_blocked") t.shots += 1;
@@ -308,7 +376,7 @@ export function teamTotals(game, events, now = Date.now()) {
     // Their keeper saving our shot is also our shot on target, unless that
     // shot was already logged on its own (Shot on target, then Keeper save):
     // then it's the same shot and isn't counted twice.
-    else if (e.type === "opp_save") { t.oppSaves += 1; if (!paired.has(e)) { t.shots += 1; t.shotsOn += 1; } }
+    else if (e.type === "opp_save") { t.oppSaves += 1; if (!paired.has(e)) { t.shots += 1; t.shotsOn += 1; t.unattributedShots += 1; } }
     else if (e.type === "opp_pass") t.oppPasses += 1;
     else if (e.type === "opp_key_pass") t.oppKeyPasses += 1;
     else if (e.type === "opp_won") t.oppWon += 1;
@@ -320,10 +388,13 @@ export function teamTotals(game, events, now = Date.now()) {
   return t;
 }
 
-// Season lines across games: { [uid]: line } (games = games they played in).
+// Season lines across FINISHED games: { [uid]: line } (games = games they
+// played in). Live and abandoned games are left out, like the record and the
+// export, so a clock left running can't add minutes.
 export function seasonLines(games, eventsByGame, now = Date.now()) {
   const out = {};
   for (const g of games) {
+    if (g.status !== "final") continue;
     const lines = playerLines(g, eventsByGame[g.id] || [], now);
     for (const [u, l] of Object.entries(lines)) {
       const s = (out[u] = out[u] || emptyLine());
@@ -349,15 +420,13 @@ export function record(games, eventsByGame) {
 // recorded.
 
 // On-field spells [from, to] in clock ms (starters from 0, subs applied).
+// Same rules as minutesPlayed (impossible subs ignored, clamped to the game).
 export function onFieldSpells(starters = [], events = [], endMs = 0, uid) {
-  const spells = [];
-  let since = starters.includes(uid) ? 0 : null;
-  for (const s of offOn(events)) {
-    if (s.outUid === uid && since != null) { spells.push([since, s.ms || 0]); since = null; }
-    if (s.inUid === uid && since == null) since = s.ms || 0;
-  }
-  if (since != null) spells.push([since, endMs]);
-  return spells;
+  const end = Math.max(0, Number(endMs) || 0);
+  const { spells, open } = lineupSpells(starters, events, end);
+  const out = (spells[uid] || []).map(([a, b]) => [a, b]);
+  if (open.has(uid)) { const since = open.get(uid); out.push([since, Math.max(since, end)]); }
+  return out;
 }
 
 // Goals for / against while `uid` was on the field.
@@ -393,7 +462,8 @@ export function playerProfile(uid, games, eventsByGame, now = Date.now(), { isKe
   const log = [];
   const shots = [];
   const passTo = {}; const passFrom = {};
-  const sorted = [...games].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  // Finished games only (same rule as seasonLines and the record).
+  const sorted = games.filter((g) => g.status === "final").sort((a, b) => String(b.date).localeCompare(String(a.date)));
   for (const g of sorted) {
     const ev = eventsByGame[g.id] || [];
     const line = playerLines(g, ev, now)[uid];
@@ -411,7 +481,7 @@ export function playerProfile(uid, games, eventsByGame, now = Date.now(), { isKe
     for (const e of ev) {
       if (e.type === "pass" && e.uid === uid && e.toUid) passTo[e.toUid] = (passTo[e.toUid] || 0) + 1;
       if (e.type === "pass" && e.toUid === uid) { totals.received += 1; passFrom[e.uid] = (passFrom[e.uid] || 0) + 1; }
-      if (e.uid === uid && (e.type === "goal" || e.type === "shot_on" || e.type === "shot_off") && e.x != null) shots.push(e);
+      if (e.uid === uid && (e.type === "goal" || e.type === "shot_on" || e.type === "shot_off") && !isOwnGoal(e) && e.x != null) shots.push(e);
     }
     log.push({ game: g, line: { ...emptyLine(), ...l }, pm, score: sc, started: (g.starters || []).includes(uid) });
   }
@@ -424,7 +494,11 @@ export function playerProfile(uid, games, eventsByGame, now = Date.now(), { isKe
     rates: {
       shotAccuracy: pct(totals.shot_on, totals.shots),       // on target / all shots
       conversion: pct(totals.goal, totals.shots),             // goals / shots
-      passCompletion: pct(totals.pass, totals.pass + totals.lost), // passes / (passes + balls lost)
+      // Ball retention proxy: passes / (passes + every ball lost). Not true
+      // pass completion (a lost ball may be a tackle or a bad touch); kept
+      // under its old key for older screens.
+      retention: pct(totals.pass, totals.pass + totals.lost),
+      passCompletion: pct(totals.pass, totals.pass + totals.lost),
       savePct: pct(totals.save, totals.save + totals.oppGoalsWhileKeeping),
       goalsPer80: per80(totals.goal),
       involvementPer80: per80(totals.goal + totals.assist),
