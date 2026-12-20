@@ -1,0 +1,16 @@
+.ath-os{position:relative;isolation:isolate;overflow:hidden;background:#0e0e10;color:#fafbfd;border-radius:24px;padding:16px;letter-spacing:-.01em}
+.ath-os:before{content:"";position:absolute;inset:0 0 auto;height:745px;z-index:-2;background:radial-gradient(ellipse at 88% 41%,#ff5362 0%,#98000099 9%,transparent 31%),linear-gradient(#260e14,#760a17 25%,#a81926 42%,#461620 59%,#0e0e10 95%)}
+.ath-range{position:absolute;top:166px;left:0;width:100%;height:450px;z-index:-1;pointer-events:none}
+.ath-os .glass,.ath-os .bg-ink-900{background:linear-gradient(135deg,#222126bc,#09090bcd);border:1px solid #ffffff30;backdrop-filter:blur(14px);box-shadow:0 5px 16px #07070822;border-radius:17px}
+.ath-os summary{padding:5px 0}
+.ath-os .metric{padding:13px;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:7px;text-align:left}
+.ath-os .caption{display:flex;align-items:center;gap:6px;font-size:10px;text-transform:uppercase;letter-spacing:.11em;font-weight:700;color:#f2eee9}
+.ath-os .big{font-weight:500;font-size:32px;line-height:1.05;letter-spacing:-.05em}
+.ath-os small{font-size:11px;color:#e5eaf1;letter-spacing:0}
+.ath-os .bg-brand{background:#980000;color:#ffffff}
+.ath-os .text-brand-text{color:#ff7580}
+.ath-os .text-zinc-400,.ath-os .text-zinc-300{color:#e1e8ef}
+.ath-os select option{background:#161619}
+.ath-os progress{accent-color:#ff5362}
+.ath-os button:active{transform:scale(.98)}
+.ath-os progress{appearance:none;background:#ffffff26;border-radius:8px;height:8px;overflow:hidden}.ath-os progress::-webkit-progress-bar{background:#ffffff26}.ath-os progress::-webkit-progress-value{background:#ff5966}.ath-os progress::-moz-progress-bar{background:#ff5966}

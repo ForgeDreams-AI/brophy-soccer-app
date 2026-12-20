@@ -1,3 +1,4 @@
+import AthleteOS from "./app/AthleteOS";
 import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ClipboardList, Dumbbell, Eye, Home, MessageCircle } from "lucide-react";
 import { isSignInWithEmailLink, signInWithEmailLink } from "firebase/auth";
@@ -767,6 +768,7 @@ export default function TeamHubRolesApp() {
     ? normalizeWellness(myWellnessDocs[0])
     : (wellness.find((w) => w.uid === user?.uid) || null);
   const wellnessLoggedToday = !!myWellnessToday;
+  const athleteLifts = useCollection(!noData && user?.role === "player" && tab === "train" ? "users/"+user.uid+"/liftLogs" : null, orderBy("createdAt","desc"), limit(60));
   const loggedToday = useMemo(
     () => logged.some((l) => formatDayKey(l.createdAt) === today),
     [logged, today],
@@ -1542,7 +1544,12 @@ export default function TeamHubRolesApp() {
               nutrition: `Water today: ${waterCups} cup${waterCups === 1 ? "" : "s"}${recipes.length ? ` · ${recipes.length} recipes` : ""}`,
               videos: videos.length ? `${videos.length} video${videos.length === 1 ? "" : "s"}` : "",
               library: libraryItems.length ? `${libraryItems.length} file${libraryItems.length === 1 ? "" : "s"}` : "",
-            }} />
+            }}>
+              {effUser.role === "player" && user?.uid && !noData && (
+                <AthleteOS key={user.uid + today} uid={user.uid} today={today}
+                  lifts={athleteLifts} proteinTarget={myNutritionGoal?.protein} foods={logged.map(l=>({date:formatDayKey(l.createdAt),p:l.p}))} wellness={wellnessLoggedToday} food={loggedToday} water={waterCups} onPick={setTrainView} />
+              )}
+            </TrainHub>
           )}
           {activeTab === "practice" && effUser.role === "admin" && (
             <CoachCenterPage
