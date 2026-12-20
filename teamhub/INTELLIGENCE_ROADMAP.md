@@ -19,6 +19,7 @@ Nothing here is deployed until the head coach approves.
 - Every calculation has a unit test; existing tests and the build must stay green.
 
 ## Status log
+- **2026-12-20 · v2.1.0 deployed** with coach approval (merge b2062f3, rules + hosting). Same-day games now ordered by creation time. Next: verify against the real ACP export and games 11–13 (Phase 17.4).
 - **2026-12-20 · v2.1.0 increment (branch `claude/full-app-walkthrough-audit-ytqu45`, not deployed).** Phases 1–3 done; first slices of 4, 5, 6, 7, 8, 12 and 13. 494 unit tests, 129 rules tests, 5 e2e flows, build all pass. Tested on fixtures and the emulator only — not on the real season (no production data access from the dev environment). `[~]` = partly done.
 | Date | Increment | Notes |
 |---|---|---|
