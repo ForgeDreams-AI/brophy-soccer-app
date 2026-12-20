@@ -14,10 +14,10 @@ import { COLORS } from "./shared";
 
 const Shell = ({ title, onClose, children }) => (
   <div className="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose} role="dialog" aria-label={title}>
-    <div className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-4 pb-[calc(16px+env(safe-area-inset-bottom))] max-h-[88vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+    <div className="w-full max-w-md bg-ink-850 rounded-t-3xl sm:rounded-3xl p-4 pb-[calc(16px+env(safe-area-inset-bottom))] max-h-[88vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
       <div className="flex items-center justify-between mb-2">
-        <h3 className="font-bold text-base text-slate-900">{title}</h3>
-        <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-1 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+        <h3 className="font-bold text-base text-white">{title}</h3>
+        <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-1 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></button>
       </div>
       {children}
     </div>
@@ -74,15 +74,15 @@ export function LogWorkoutSheet({ workout, onClose }) {
       <Shell title="Workout logged" onClose={onClose}>
         {done.length ? (
           <>
-            <p className="text-sm text-slate-700 mb-2 flex items-center gap-1.5"><Trophy className="w-4 h-4 text-yellow-500" /> New personal record{done.length === 1 ? "" : "s"}</p>
-            <ul className="space-y-1.5 mb-3">{done.map((p) => <li key={p.exerciseId} className="text-sm bg-yellow-50 border border-yellow-200 rounded-xl px-3 py-2"><b>{p.name}</b> — {p.weight} × {p.reps} <span className="text-slate-500">(about a {p.e1rm} {p.unit} max)</span></li>)}</ul>
+            <p className="text-sm text-zinc-200 mb-2 flex items-center gap-1.5"><Trophy className="w-4 h-4 text-yellow-500" /> New personal record{done.length === 1 ? "" : "s"}</p>
+            <ul className="space-y-1.5 mb-3">{done.map((p) => <li key={p.exerciseId} className="text-sm bg-yellow-500/15 border border-yellow-500/40 rounded-xl px-3 py-2"><b>{p.name}</b> — {p.weight} × {p.reps} <span className="text-zinc-400">(about a {p.e1rm} {p.unit} max)</span></li>)}</ul>
             <button onClick={updateMaxes} className="w-full h-12 rounded-2xl text-white font-black" style={{ backgroundColor: COLORS.primary }}>Update my maxes</button>
-            <button onClick={onClose} className="w-full h-11 mt-2 rounded-2xl bg-slate-100 text-sm font-bold text-slate-600">Not now</button>
-            <p className="text-[11px] text-slate-500 mt-2">The estimated max comes from your heaviest set. Only update it if the set was clean — ask your coach if unsure.</p>
+            <button onClick={onClose} className="w-full h-11 mt-2 rounded-2xl bg-ink-800 text-sm font-bold text-zinc-300">Not now</button>
+            <p className="text-[11px] text-zinc-400 mt-2">The estimated max comes from your heaviest set. Only update it if the set was clean — ask your coach if unsure.</p>
           </>
         ) : (
           <>
-            <p className="text-sm text-slate-700 mb-3">Saved to your lift log.</p>
+            <p className="text-sm text-zinc-200 mb-3">Saved to your lift log.</p>
             <button onClick={onClose} className="w-full h-12 rounded-2xl text-white font-black" style={{ backgroundColor: COLORS.primary }}>Done</button>
           </>
         )}
@@ -91,19 +91,19 @@ export function LogWorkoutSheet({ workout, onClose }) {
   }
   return (
     <Shell title={`Log: ${workout.name || "Workout"}`} onClose={onClose}>
-      <p className="text-[12px] text-slate-500 mb-3">Write what you actually did. Leave weight blank for bodyweight or bands.</p>
+      <p className="text-[12px] text-zinc-400 mb-3">Write what you actually did. Leave weight blank for bodyweight or bands.</p>
       <div className="space-y-3">
         {rows.map((r, i) => (
-          <div key={i} className="rounded-2xl border border-slate-100 p-3">
-            <div className="font-semibold text-sm text-slate-900 mb-2">{r.name}</div>
+          <div key={i} className="rounded-2xl border border-line p-3">
+            <div className="font-semibold text-sm text-white mb-2">{r.name}</div>
             <div className="space-y-1.5">
               {r.sets.map((s, j) => (
                 <div key={j} className="flex items-center gap-2">
-                  <span className="w-10 text-[11px] font-bold text-slate-500">Set {j + 1}</span>
-                  <input inputMode="decimal" value={s.weight} onChange={(e) => setSet(i, j, "weight", e.target.value)} placeholder="lb" aria-label={`${r.name} set ${j + 1} weight`} className="w-20 border border-slate-200 rounded-lg px-2 py-2 text-sm text-center" />
-                  <span className="text-slate-400">×</span>
-                  <input inputMode="numeric" value={s.reps} onChange={(e) => setSet(i, j, "reps", e.target.value)} placeholder="reps" aria-label={`${r.name} set ${j + 1} reps`} className="w-16 border border-slate-200 rounded-lg px-2 py-2 text-sm text-center" />
-                  <button onClick={() => delSet(i, j)} aria-label={`Remove set ${j + 1}`} className="ml-auto w-11 h-11 rounded-full text-slate-400 flex items-center justify-center"><Trash2 className="w-4 h-4" /></button>
+                  <span className="w-10 text-[11px] font-bold text-zinc-400">Set {j + 1}</span>
+                  <input inputMode="decimal" value={s.weight} onChange={(e) => setSet(i, j, "weight", e.target.value)} placeholder="lb" aria-label={`${r.name} set ${j + 1} weight`} className="w-20 border border-line rounded-lg px-2 py-2 text-sm text-center" />
+                  <span className="text-zinc-500">×</span>
+                  <input inputMode="numeric" value={s.reps} onChange={(e) => setSet(i, j, "reps", e.target.value)} placeholder="reps" aria-label={`${r.name} set ${j + 1} reps`} className="w-16 border border-line rounded-lg px-2 py-2 text-sm text-center" />
+                  <button onClick={() => delSet(i, j)} aria-label={`Remove set ${j + 1}`} className="ml-auto w-11 h-11 rounded-full text-zinc-500 flex items-center justify-center"><Trash2 className="w-4 h-4" /></button>
                 </div>
               ))}
             </div>
@@ -123,9 +123,9 @@ export function TeamLiftLogsSheet({ players = [], onClose }) {
   const list = [...players].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
   return (
     <Shell title="Players' lift logs" onClose={onClose}>
-      {list.length === 0 ? <p className="text-sm text-slate-500 py-6 text-center">No players have joined this team yet.</p> : (
-        <ul className="divide-y divide-slate-100">
-          {list.map((p) => <li key={p.id}><button onClick={() => setWho(p)} className="w-full text-left min-h-[44px] py-3 text-sm font-semibold text-slate-900">{p.name || p.email || "Player"}</button></li>)}
+      {list.length === 0 ? <p className="text-sm text-zinc-400 py-6 text-center">No players have joined this team yet.</p> : (
+        <ul className="divide-y divide-line">
+          {list.map((p) => <li key={p.id}><button onClick={() => setWho(p)} className="w-full text-left min-h-[44px] py-3 text-sm font-semibold text-white">{p.name || p.email || "Player"}</button></li>)}
         </ul>
       )}
     </Shell>
@@ -143,23 +143,23 @@ export function LiftHistorySheet({ onClose, uid: forUid = "", name = "" }) {
   return (
     <Shell title={own ? "My lift log" : `${name} · lift log`} onClose={onClose}>
       {isLoading(logs) ? (
-        <p className="text-sm text-slate-500 py-6 text-center">Loading…</p>
+        <p className="text-sm text-zinc-400 py-6 text-center">Loading…</p>
       ) : logs.length === 0 ? (
-        <p className="text-sm text-slate-500 py-6 text-center">{own ? "Nothing logged yet. Open a workout and tap “Log this workout”." : "Nothing logged yet."}</p>
+        <p className="text-sm text-zinc-400 py-6 text-center">{own ? "Nothing logged yet. Open a workout and tap “Log this workout”." : "Nothing logged yet."}</p>
       ) : (
         <>
           {prs.length > 0 && (
             <div className="mb-4">
-              <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5 flex items-center gap-1"><Trophy className="w-3 h-3 text-yellow-500" /> Personal records</div>
-              <ul className="space-y-1">{prs.map((p) => <li key={p.key} className="flex items-center gap-2 text-sm"><span className="flex-1 min-w-0 truncate text-slate-800">{p.name}</span><span className="font-bold tabular-nums">{p.weight} × {p.reps}</span><span className="text-[11px] text-slate-400 w-20 text-right">{p.date}</span></li>)}</ul>
+              <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1.5 flex items-center gap-1"><Trophy className="w-3 h-3 text-yellow-500" /> Personal records</div>
+              <ul className="space-y-1">{prs.map((p) => <li key={p.key} className="flex items-center gap-2 text-sm"><span className="flex-1 min-w-0 truncate text-zinc-100">{p.name}</span><span className="font-bold tabular-nums">{p.weight} × {p.reps}</span><span className="text-[11px] text-zinc-500 w-20 text-right">{p.date}</span></li>)}</ul>
             </div>
           )}
-          <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">History</div>
+          <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1.5">History</div>
           <ul className="space-y-2">
             {logs.map((l) => (
-              <li key={l.id} className="rounded-2xl border border-slate-100 p-3">
-                <div className="flex items-center gap-2 mb-1"><span className="flex-1 font-semibold text-sm text-slate-900 truncate">{l.workoutName || "Workout"}</span><span className="text-[11px] text-slate-500">{l.date}</span>{own && <button onClick={() => del(l)} aria-label={`Delete ${l.workoutName || "workout"} log from ${l.date || "this day"}`} className="w-11 h-11 -my-2 -mr-2 flex items-center justify-center text-slate-400"><Trash2 className="w-4 h-4" /></button>}</div>
-                <ul className="space-y-0.5">{(l.entries || []).map((e, i) => <li key={i} className="text-[12px] text-slate-600"><b className="text-slate-800">{e.name}</b> — {(e.sets || []).map((s) => (s.weight ? `${s.weight}×${s.reps}` : `${s.reps}`)).join(", ")}</li>)}</ul>
+              <li key={l.id} className="rounded-2xl border border-line p-3">
+                <div className="flex items-center gap-2 mb-1"><span className="flex-1 font-semibold text-sm text-white truncate">{l.workoutName || "Workout"}</span><span className="text-[11px] text-zinc-400">{l.date}</span>{own && <button onClick={() => del(l)} aria-label={`Delete ${l.workoutName || "workout"} log from ${l.date || "this day"}`} className="w-11 h-11 -my-2 -mr-2 flex items-center justify-center text-zinc-500"><Trash2 className="w-4 h-4" /></button>}</div>
+                <ul className="space-y-0.5">{(l.entries || []).map((e, i) => <li key={i} className="text-[12px] text-zinc-300"><b className="text-zinc-100">{e.name}</b> — {(e.sets || []).map((s) => (s.weight ? `${s.weight}×${s.reps}` : `${s.reps}`)).join(", ")}</li>)}</ul>
               </li>
             ))}
           </ul>

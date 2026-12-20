@@ -66,11 +66,11 @@ export const DocumentUploadCard = ({ onUpload }) => {
     finally { setBusy(false); }
   };
   return (
-    <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2 mb-3">
-      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Document title (e.g. Code of Conduct)" aria-label="Document title" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+    <div className="bg-ink-850 rounded-2xl p-3 shadow-sm border border-line space-y-2 mb-3">
+      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Document title (e.g. Code of Conduct)" aria-label="Document title" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
       <input ref={fileRef} type="file" accept={DOC_ACCEPT} className="hidden" onChange={(e) => { setPendingFile(e.target.files?.[0] || null); e.target.value = ""; }} />
       <div className="flex gap-2">
-        <button onClick={() => fileRef.current?.click()} className="flex-1 min-h-[44px] py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600 truncate px-2">{pendingFile ? pendingFile.name : "Choose file (PDF, Word, PowerPoint, Excel, image…)"}</button>
+        <button onClick={() => fileRef.current?.click()} className="flex-1 min-h-[44px] py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300 truncate px-2">{pendingFile ? pendingFile.name : "Choose file (PDF, Word, PowerPoint, Excel, image…)"}</button>
         <button onClick={doUpload} disabled={!pendingFile || busy} className="flex-1 min-h-[44px] py-2 rounded-full text-xs font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Uploading…" : "Upload"}</button>
       </div>
     </div>
@@ -140,10 +140,10 @@ export const SignaturePad = ({ onChange }) => {
   return (
     <div>
       <canvas ref={canvasRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
-        className="w-full h-32 rounded-xl border border-dashed border-slate-300 bg-slate-50 touch-none" aria-label="Draw your signature" />
+        className="w-full h-32 rounded-xl border border-dashed border-line-strong bg-ink-800 touch-none" aria-label="Draw your signature" />
       <div className="flex items-center justify-between mt-1">
-        <span className="text-[10px] text-slate-500">Sign with your finger or mouse</span>
-        <button type="button" onClick={clear} className="min-h-[44px] px-2 -mr-2 text-xs font-semibold text-slate-600">Clear signature</button>
+        <span className="text-[10px] text-zinc-400">Sign with your finger or mouse</span>
+        <button type="button" onClick={clear} className="min-h-[44px] px-2 -mr-2 text-xs font-semibold text-zinc-300">Clear signature</button>
       </div>
     </div>
   );
@@ -171,27 +171,27 @@ export const SignDocumentModal = ({ user, d, onSign, onClose }) => {
   };
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-ink-850 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2">
-          <h3 className="font-bold text-base text-slate-900 leading-tight">Sign: {d.title}</h3>
-          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 -mt-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
+          <h3 className="font-bold text-base text-white leading-tight">Sign: {d.title}</h3>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 -mt-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
-        <a href={d.url} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)} className="flex items-center gap-2 text-sm font-semibold rounded-xl border border-slate-200 px-3 py-2.5" style={{ color: COLORS.primary }}>
+        <a href={d.url} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)} className="flex items-center gap-2 text-sm font-semibold rounded-xl border border-line px-3 py-2.5" style={{ color: COLORS.primary }}>
           <FileText className="w-4 h-4" /> {opened ? "Opened — read it before signing" : "Open the document to read it"} <ExternalLink className="w-3.5 h-3.5 ml-auto" />
         </a>
         <label className="block">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Full legal name</span>
-          <input value={typedName} onChange={(e) => setTypedName(e.target.value)} placeholder="First and last name" className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+          <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Full legal name</span>
+          <input value={typedName} onChange={(e) => setTypedName(e.target.value)} placeholder="First and last name" className="mt-1 w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
         </label>
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Signature</span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Signature</span>
           <div className="mt-1"><SignaturePad onChange={setDrawing} /></div>
         </div>
-        <label className="flex items-start gap-2 text-[12px] text-slate-600 leading-snug">
+        <label className="flex items-start gap-2 text-[12px] text-zinc-300 leading-snug">
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 w-5 h-5 flex-shrink-0" />
           <span>{consent}</span>
         </label>
-        <p className="text-[10px] text-slate-500">Signing as {user.email}. The date and time come from the server, and the record is tied to this exact file — it can't be edited afterwards.</p>
+        <p className="text-[10px] text-zinc-400">Signing as {user.email}. The date and time come from the server, and the record is tied to this exact file — it can't be edited afterwards.</p>
         <button onClick={submit} disabled={!ready} className="w-full min-h-[44px] py-2.5 rounded-full text-sm font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Signing…" : "Agree and sign"}</button>
       </div>
     </div>
@@ -237,17 +237,17 @@ export const DocumentRow = ({ user, d, isAdmin, rosterCount = 0, roster = [], on
     return t ? t.toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
   };
   return (
-    <li className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+    <li className="bg-ink-850 rounded-2xl shadow-sm border border-line overflow-hidden">
       <div className="p-3 flex items-center gap-3">
         <div className="w-9 h-9 rounded-xl flex flex-col items-center justify-center flex-shrink-0 gap-0.5" style={{ backgroundColor: COLORS.accentSoft }}><FileText className="w-3.5 h-3.5" style={{ color: COLORS.accent }} /><span className="text-[7px] font-black leading-none tracking-tight" style={{ color: COLORS.accent }}>{docTypeLabel(d)}</span></div>
         <a href={d.url} target="_blank" rel="noopener noreferrer" className="flex-1 min-w-0">
-          <div className="text-sm font-semibold text-slate-900 truncate">{d.title}</div>
-          <div className="text-[10px] text-slate-500">{isAdmin ? `${sigs.length}${rosterCount ? `/${rosterCount}` : ""} signed` : (mine ? `You signed${mySig ? ` · ${fmtWhen(mySig)}` : ""}` : "Tap to read")}</div>
+          <div className="text-sm font-semibold text-white truncate">{d.title}</div>
+          <div className="text-[10px] text-zinc-400">{isAdmin ? `${sigs.length}${rosterCount ? `/${rosterCount}` : ""} signed` : (mine ? `You signed${mySig ? ` · ${fmtWhen(mySig)}` : ""}` : "Tap to read")}</div>
         </a>
         {isAdmin ? (
           <div className="flex items-center gap-2 flex-shrink-0">
             <button onClick={() => setWhoOpen(!whoOpen)} aria-expanded={whoOpen} aria-label={`${whoOpen ? "Hide" : "Show"} who signed ${d.title || "this document"}`} className="min-h-[44px] px-2 text-xs font-semibold" style={{ color: COLORS.primary }}>{whoOpen ? "Hide" : "Who signed"}</button>
-            <button onClick={async () => { if (confirm(`Delete "${d.title}"? Players will no longer see it. Its signature records are kept on file (Firebase console).`)) { try { await onDelete(d.id); } catch (e) { toast("Couldn't delete — " + (e.message || "")); } } }} aria-label={`Delete ${d.title || "document"}`} className="w-11 h-11 -mr-2 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+            <button onClick={async () => { if (confirm(`Delete "${d.title}"? Players will no longer see it. Its signature records are kept on file (Firebase console).`)) { try { await onDelete(d.id); } catch (e) { toast("Couldn't delete — " + (e.message || "")); } } }} aria-label={`Delete ${d.title || "document"}`} className="w-11 h-11 -mr-2 flex items-center justify-center text-zinc-500 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
           </div>
         ) : (
           mine
@@ -256,26 +256,26 @@ export const DocumentRow = ({ user, d, isAdmin, rosterCount = 0, roster = [], on
         )}
       </div>
       {isAdmin && whoOpen && (
-        <div className="px-3 pb-3 border-t border-slate-100 pt-2 space-y-2">
-          {sigs.length === 0 ? <p className="text-[11px] text-slate-400 italic">No signatures yet.</p> : (
+        <div className="px-3 pb-3 border-t border-line pt-2 space-y-2">
+          {sigs.length === 0 ? <p className="text-[11px] text-zinc-500 italic">No signatures yet.</p> : (
             <ul className="space-y-1.5">{sigs.map((s, i) => (
-              <li key={s.id || s.uid || i} className="text-[11px] text-slate-600 flex items-center gap-2">
+              <li key={s.id || s.uid || i} className="text-[11px] text-zinc-300 flex items-center gap-2">
                 <Check className="w-3 h-3 flex-shrink-0" style={{ color: COLORS.success }} />
                 <span className="min-w-0 flex-1">
-                  <span className="font-semibold text-slate-800">{s.typedName || s.name}</span>
-                  {s.email ? <span className="text-slate-400"> · {s.email}</span> : null}
-                  <span className="block text-[10px] text-slate-500">{fmtWhen(s)}{s.consentVersion ? "" : " · legacy (typed name only)"}</span>
+                  <span className="font-semibold text-zinc-100">{s.typedName || s.name}</span>
+                  {s.email ? <span className="text-zinc-500"> · {s.email}</span> : null}
+                  <span className="block text-[10px] text-zinc-400">{fmtWhen(s)}{s.consentVersion ? "" : " · legacy (typed name only)"}</span>
                 </span>
-                {s.drawing && <img src={s.drawing} alt={`Signature of ${s.typedName || s.name || "signer"}`} className="h-8 w-20 object-contain bg-slate-50 rounded border border-slate-100" />}
+                {s.drawing && <img src={s.drawing} alt={`Signature of ${s.typedName || s.name || "signer"}`} className="h-8 w-20 object-contain bg-ink-800 rounded border border-line" />}
               </li>
             ))}</ul>
           )}
           {roster.length > 0 && (
-            <div className="pt-2 border-t border-slate-100">
-              <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Not signed yet · {missing.length}</div>
-              {missing.length === 0 ? <p className="text-[11px] text-emerald-700 font-semibold">Everyone on the roster has signed.</p> : (
+            <div className="pt-2 border-t border-line">
+              <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">Not signed yet · {missing.length}</div>
+              {missing.length === 0 ? <p className="text-[11px] text-emerald-300 font-semibold">Everyone on the roster has signed.</p> : (
                 <>
-                  <p className="text-[11px] text-slate-700 leading-relaxed">{missing.map((p) => p.name || p.email || "Player").join(", ")}</p>
+                  <p className="text-[11px] text-zinc-200 leading-relaxed">{missing.map((p) => p.name || p.email || "Player").join(", ")}</p>
                   {onRemind && <button onClick={remind} disabled={reminded} className="mt-2 px-3 h-9 rounded-full text-[11px] font-bold uppercase tracking-wider text-white disabled:opacity-50" style={{ backgroundColor: COLORS.primary }}>{reminded ? "Reminder sent" : `Remind ${missing.length === 1 ? "them" : `all ${missing.length}`}`}</button>}
                 </>
               )}
@@ -307,21 +307,21 @@ export const DocumentsSection = ({ user, documents = [], isAdmin, rosterCount = 
     <section>
       {!hideHeader && (
         <button onClick={() => setOpen(!open)} aria-expanded={open} className="w-full min-h-[44px] flex items-center justify-between mb-3">
-          <h3 className="text-base font-bold text-slate-900">Team Documents <span className="text-[11px] font-semibold text-slate-400">· {documents.length}</span></h3>
-          {open ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+          <h3 className="text-base font-bold text-white">Team Documents <span className="text-[11px] font-semibold text-zinc-500">· {documents.length}</span></h3>
+          {open ? <ChevronUp className="w-4 h-4 text-zinc-500" /> : <ChevronDown className="w-4 h-4 text-zinc-500" />}
         </button>
       )}
       {!open ? null : (<>
       {isAdmin && <DocumentUploadCard onUpload={onUpload} />}
       {isLoading(documents) ? <LoadingNote /> : documents.length === 0 ? (
-        <p className="text-sm text-slate-400 italic">{isAdmin ? "No documents yet — upload one for the team to sign." : "No documents to sign right now."}</p>
+        <p className="text-sm text-zinc-500 italic">{isAdmin ? "No documents yet — upload one for the team to sign." : "No documents to sign right now."}</p>
       ) : groupByType ? (
         <div className="space-y-3">
           {folders.map((k) => (
             <div key={k}>
               <button onClick={() => setClosedFolders((p) => ({ ...p, [k]: !p[k] }))} aria-expanded={!closedFolders[k]} className="w-full min-h-[44px] flex items-center justify-between py-1 mb-1">
-                <h4 className="text-sm font-bold text-slate-700">{DOC_FOLDER_LABELS[k] || k} <span className="text-slate-400">· {grouped[k].length}</span></h4>
-                {closedFolders[k] ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronUp className="w-4 h-4 text-slate-400" />}
+                <h4 className="text-sm font-bold text-zinc-200">{DOC_FOLDER_LABELS[k] || k} <span className="text-zinc-500">· {grouped[k].length}</span></h4>
+                {closedFolders[k] ? <ChevronDown className="w-4 h-4 text-zinc-500" /> : <ChevronUp className="w-4 h-4 text-zinc-500" />}
               </button>
               {!closedFolders[k] && (
                 <ul className="space-y-2">

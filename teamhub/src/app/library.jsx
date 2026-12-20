@@ -82,52 +82,52 @@ export const LibraryItemForm = ({ initial, activeTeamId, folders, onSave, onClos
   const busy = progress !== null;
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={busy ? undefined : onClose}>
-      <div className="bg-white rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-ink-850 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-base text-slate-900">{editing ? "Edit document" : "Share a document"}</h3>
-          <button onClick={onClose} disabled={busy} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center disabled:opacity-40"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
+          <h3 className="font-bold text-base text-white">{editing ? "Edit document" : "Share a document"}</h3>
+          <button onClick={onClose} disabled={busy} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center disabled:opacity-40"><span className="w-8 h-8 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         {!editing && (
-          <div className="grid grid-cols-2 gap-1 bg-slate-100 rounded-full p-1">
+          <div className="grid grid-cols-2 gap-1 bg-ink-800 rounded-full p-1">
             {[["file", "Upload a file"], ["link", "Share a link"]].map(([k, label]) => (
-              <button key={k} onClick={() => setKind(k)} aria-pressed={kind === k} className={`min-h-[40px] rounded-full text-xs font-bold ${kind === k ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}>{label}</button>
+              <button key={k} onClick={() => setKind(k)} aria-pressed={kind === k} className={`min-h-[40px] rounded-full text-xs font-bold ${kind === k ? "bg-ink-850 shadow-sm text-white" : "text-zinc-400"}`}>{label}</button>
             ))}
           </div>
         )}
         {!editing && kind === "file" && (
-          <label className="block border border-dashed border-slate-300 rounded-xl px-3 py-4 text-center cursor-pointer">
+          <label className="block border border-dashed border-line-strong rounded-xl px-3 py-4 text-center cursor-pointer">
             <input type="file" accept={DOC_ACCEPT} className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setFile(f); if (f && !title.trim()) setTitle(f.name.replace(/\.[^.]+$/, "")); }} />
-            {file ? <span className="text-sm font-semibold text-slate-800">{file.name} <span className="text-slate-400 font-normal">· {fileSizeLabel(file.size)}</span></span>
-              : <span className="text-sm text-slate-500"><Paperclip className="w-4 h-4 inline mr-1" />PDF, Word, PowerPoint, Excel, images… up to 50 MB</span>}
+            {file ? <span className="text-sm font-semibold text-zinc-100">{file.name} <span className="text-zinc-500 font-normal">· {fileSizeLabel(file.size)}</span></span>
+              : <span className="text-sm text-zinc-400"><Paperclip className="w-4 h-4 inline mr-1" />PDF, Word, PowerPoint, Excel, images… up to 50 MB</span>}
           </label>
         )}
         {kind === "link" && (
-          <input value={url} onChange={(e) => setUrl(e.target.value)} type="url" inputMode="url" placeholder="https://drive.google.com/…" aria-label="Link" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+          <input value={url} onChange={(e) => setUrl(e.target.value)} type="url" inputMode="url" placeholder="https://drive.google.com/…" aria-label="Link" className="w-full border border-line rounded-lg px-3 py-2 text-sm" />
         )}
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (e.g. Set-piece playbook)" aria-label="Title" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (e.g. Set-piece playbook)" aria-label="Title" className="w-full border border-line rounded-lg px-3 py-2 text-sm" />
         <div>
-          <input value={folder} onChange={(e) => setFolder(e.target.value)} list="library-folders" placeholder="Folder (pick or type a new one)" aria-label="Folder" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+          <input value={folder} onChange={(e) => setFolder(e.target.value)} list="library-folders" placeholder="Folder (pick or type a new one)" aria-label="Folder" className="w-full border border-line rounded-lg px-3 py-2 text-sm" />
           <datalist id="library-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
         </div>
-        <AutoGrowTextarea value={desc} onChange={(e) => setDesc(e.target.value)} minRows={2} placeholder="Short note for the team (optional)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+        <AutoGrowTextarea value={desc} onChange={(e) => setDesc(e.target.value)} minRows={2} placeholder="Short note for the team (optional)" className="w-full border border-line rounded-lg px-3 py-2 text-sm" />
         {!editing && (
           <div className="space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Share with</span>
-            <div className="grid grid-cols-2 gap-1 bg-slate-100 rounded-full p-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Share with</span>
+            <div className="grid grid-cols-2 gap-1 bg-ink-800 rounded-full p-1">
               {[["all", "All teams"], [activeTeamId, `${getTeamShortName(activeTeamId)} only`]].map(([k, label]) => (
-                <button key={k} onClick={() => setScope(k)} aria-pressed={scope === k} className={`min-h-[40px] rounded-full text-xs font-bold ${scope === k ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}>{label}</button>
+                <button key={k} onClick={() => setScope(k)} aria-pressed={scope === k} className={`min-h-[40px] rounded-full text-xs font-bold ${scope === k ? "bg-ink-850 shadow-sm text-white" : "text-zinc-400"}`}>{label}</button>
               ))}
             </div>
           </div>
         )}
         {!editing && (
-          <label className="flex items-center gap-2 min-h-[44px] text-sm text-slate-700">
+          <label className="flex items-center gap-2 min-h-[44px] text-sm text-zinc-200">
             <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="w-5 h-5" /> Notify players
           </label>
         )}
-        {err && <p className="text-xs text-red-600">{err}</p>}
+        {err && <p className="text-xs text-red-400">{err}</p>}
         {busy && kind === "file" && !editing && (
-          <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full transition-all" style={{ width: `${progress}%`, backgroundColor: COLORS.success }} /></div>
+          <div className="h-2 rounded-full bg-ink-800 overflow-hidden"><div className="h-full transition-all" style={{ width: `${progress}%`, backgroundColor: COLORS.success }} /></div>
         )}
         <button onClick={submit} disabled={busy} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white disabled:opacity-50" style={{ backgroundColor: COLORS.primary }}>
           {busy ? (kind === "file" && !editing ? `Uploading… ${progress}%` : "Saving…") : editing ? "Save changes" : "Share"}
@@ -150,19 +150,19 @@ export const SendToChatSheet = ({ label, chatGroups = [], onSend, onClose, note 
   };
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-3xl w-full max-w-md max-h-[80vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between gap-2">
-          <h3 className="font-bold text-base text-slate-900 truncate">Send {label} to…</h3>
-          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
+      <div className="bg-ink-850 rounded-3xl w-full max-w-md max-h-[80vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 bg-ink-850 border-b border-line px-5 py-3 flex items-center justify-between gap-2">
+          <h3 className="font-bold text-base text-white truncate">Send {label} to…</h3>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <div className="p-4 space-y-2">
           {channels.map((ch) => (
-            <button key={ch.id} onClick={() => send(ch)} disabled={!!busy} className="w-full flex items-center justify-between px-4 py-3 rounded-2xl border border-slate-200 bg-white disabled:opacity-60">
-              <span className="flex items-center gap-2 font-semibold text-sm text-slate-800"><Hash className="w-4 h-4 text-slate-400" />{ch.name}</span>
-              {busy === ch.id ? <span className="inline-block w-4 h-4 border-2 border-slate-300 border-t-transparent rounded-full animate-spin" /> : <Send className="w-4 h-4" style={{ color: COLORS.primary }} />}
+            <button key={ch.id} onClick={() => send(ch)} disabled={!!busy} className="w-full flex items-center justify-between px-4 py-3 rounded-2xl border border-line bg-ink-850 disabled:opacity-60">
+              <span className="flex items-center gap-2 font-semibold text-sm text-zinc-100"><Hash className="w-4 h-4 text-zinc-500" />{ch.name}</span>
+              {busy === ch.id ? <span className="inline-block w-4 h-4 border-2 border-line-strong border-t-transparent rounded-full animate-spin" /> : <Send className="w-4 h-4" style={{ color: COLORS.primary }} />}
             </button>
           ))}
-          <p className="text-[10px] text-slate-500 leading-relaxed px-1 pt-1">{note}</p>
+          <p className="text-[10px] text-zinc-400 leading-relaxed px-1 pt-1">{note}</p>
         </div>
       </div>
     </div>
@@ -209,12 +209,12 @@ export const LibraryPage = ({ user, items = [], activeTeamId, addItem, updateIte
     <div className="px-5 pt-3 pb-6 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-bold text-slate-900">Documents</h3>
-          <p className="text-xs text-slate-500">Playbooks, scouting, forms and plans from your coaches</p>
+          <h3 className="text-base font-bold text-white">Documents</h3>
+          <p className="text-xs text-zinc-400">Playbooks, scouting, forms and plans from your coaches</p>
         </div>
         {isAdmin && <button onClick={() => setForm({})} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full text-white flex items-center gap-1 flex-shrink-0" style={{ backgroundColor: COLORS.primary }}><Plus className="w-3 h-3" /> Share</button>}
       </div>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search documents…" aria-label="Search documents" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search documents…" aria-label="Search documents" className="w-full border border-line rounded-xl px-3 py-2 text-sm bg-ink-850" />
       {pills.length > 1 && (
         <div className="flex gap-1.5 overflow-x-auto -mx-5 px-5 pb-1">
           {pills.map((f) => (
@@ -222,15 +222,15 @@ export const LibraryPage = ({ user, items = [], activeTeamId, addItem, updateIte
           ))}
         </div>
       )}
-      {focusMissing && <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">That document was removed or isn't shared with your team any more.</p>}
+      {focusMissing && <p className="text-xs font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/40 rounded-xl px-3 py-2">That document was removed or isn't shared with your team any more.</p>}
       {onSendToChat && activeFolder !== "All" && (
-        <button onClick={() => sendFolder(activeFolder)} className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200" style={{ color: COLORS.primary }}>
+        <button onClick={() => sendFolder(activeFolder)} className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold bg-ink-850 border border-line" style={{ color: COLORS.primary }}>
           <Folder className="w-3.5 h-3.5" /> Send the {activeFolder} folder to a chat
         </button>
       )}
-      {isLoading(items) ? <p className="text-sm text-slate-400 text-center py-8">Loading documents…</p>
+      {isLoading(items) ? <p className="text-sm text-zinc-500 text-center py-8">Loading documents…</p>
         : shown.length === 0 ? (
-          <div className="text-center py-10 text-slate-400">
+          <div className="text-center py-10 text-zinc-500">
             <FileText className="w-8 h-8 mx-auto mb-2" />
             <p className="text-sm">{items.length ? "No documents match." : isAdmin ? "Nothing shared yet. Tap Share to add a playbook, form or link." : "Nothing shared yet."}</p>
           </div>
@@ -240,18 +240,18 @@ export const LibraryPage = ({ user, items = [], activeTeamId, addItem, updateIte
               const isLink = i.kind === "link";
               const isImg = !isLink && (i.fileType || "").startsWith("image/");
               return (
-                <li key={i.id} ref={i.id === focus?.docId ? focusRef : undefined} className={`bg-white rounded-2xl shadow-sm border p-3 flex items-center gap-3 ${i.id === focus?.docId ? "border-transparent ring-2" : "border-slate-100"}`} style={i.id === focus?.docId ? { "--tw-ring-color": COLORS.accent } : undefined}>
+                <li key={i.id} ref={i.id === focus?.docId ? focusRef : undefined} className={`bg-ink-850 rounded-2xl shadow-sm border p-3 flex items-center gap-3 ${i.id === focus?.docId ? "border-transparent ring-2" : "border-line"}`} style={i.id === focus?.docId ? { "--tw-ring-color": COLORS.accent } : undefined}>
                   {isImg ? <img src={i.url} alt="" loading="lazy" className="w-11 h-11 rounded-xl object-cover flex-shrink-0" />
                     : <div className="w-11 h-11 rounded-xl flex flex-col items-center justify-center flex-shrink-0 gap-0.5" style={{ backgroundColor: COLORS.accentSoft }}>
                       {isLink ? <LinkIcon className="w-4 h-4" style={{ color: COLORS.accent }} /> : <FileText className="w-4 h-4" style={{ color: COLORS.accent }} />}
                       <span className="text-[7px] font-black leading-none" style={{ color: COLORS.accent }}>{isLink ? "LINK" : docTypeLabel(i)}</span>
                     </div>}
                   <a href={i.url} target="_blank" rel="noopener noreferrer" className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold text-slate-900 truncate">{i.title}</div>
-                    <div className="text-[10px] text-slate-500 truncate">
+                    <div className="text-sm font-semibold text-white truncate">{i.title}</div>
+                    <div className="text-[10px] text-zinc-400 truncate">
                       {[i.folder, i.teamId === "all" ? "All teams" : getTeamShortName(i.teamId), fileSizeLabel(i.size), fmtDate(i.createdAt)].filter(Boolean).join(" · ")}
                     </div>
-                    {i.desc && <div className="text-[11px] text-slate-600 line-clamp-2 mt-0.5">{i.desc}</div>}
+                    {i.desc && <div className="text-[11px] text-zinc-300 line-clamp-2 mt-0.5">{i.desc}</div>}
                   </a>
                   <a href={i.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${i.title}`} className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: COLORS.bg, color: COLORS.primary }}>
                     {isLink ? <ExternalLink className="w-4 h-4" /> : <Download className="w-4 h-4" />}
@@ -263,8 +263,8 @@ export const LibraryPage = ({ user, items = [], activeTeamId, addItem, updateIte
                   )}
                   {isAdmin && (
                     <div className="flex flex-col flex-shrink-0 -my-2 -mr-2">
-                      <button onClick={() => setForm(i)} aria-label={`Edit ${i.title}`} className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
-                      <button onClick={() => remove(i)} aria-label={`Delete ${i.title}`} className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                      <button onClick={() => setForm(i)} aria-label={`Edit ${i.title}`} className="w-10 h-10 flex items-center justify-center text-zinc-500 hover:text-zinc-300"><Pencil className="w-4 h-4" /></button>
+                      <button onClick={() => remove(i)} aria-label={`Delete ${i.title}`} className="w-10 h-10 flex items-center justify-center text-zinc-500 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   )}
                 </li>
@@ -469,47 +469,47 @@ export const VideosPage = ({ user, videos, addVideo, updateVideo, deleteVideo, i
   return (
     <div className="pt-5 pb-4 space-y-5">
       <div className="px-5 flex items-center justify-between gap-2">
-        <h3 className="text-base font-bold text-slate-900">Videos & Links</h3>
+        <h3 className="text-base font-bold text-white">Videos & Links</h3>
         {isAdmin ? (
           <div className="flex gap-2">
-            <button onClick={() => { setImporting(!importing); setImportMsg(""); }} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full border-2 bg-white" style={{ borderColor: COLORS.primary, color: COLORS.primary }}>Import</button>
+            <button onClick={() => { setImporting(!importing); setImportMsg(""); }} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full border-2 bg-ink-850" style={{ borderColor: COLORS.primary, color: COLORS.primary }}>Import</button>
             <button onClick={() => { setAdding(!adding); setEditingVideoId(null); setForm(blank); }} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full text-white flex items-center gap-1" style={{ backgroundColor: COLORS.primary }}><Plus className="w-3 h-3" /> Upload</button>
           </div>
         ) : <ReadOnlyHint label="Coach uploads film & drills" />}
       </div>
 
       {isAdmin && importing && (
-        <div className="px-5"><div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
-          <div className="text-[11px] font-semibold text-slate-600">Paste a video CSV — one video per line.</div>
-          <textarea value={csvText} onChange={(e) => { setCsvText(e.target.value); setImportMsg(""); }} rows={8} placeholder={VIDEO_CSV_TEMPLATE} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-slate-200" />
+        <div className="px-5"><div className="bg-ink-850 rounded-2xl p-4 shadow-sm border border-line space-y-2">
+          <div className="text-[11px] font-semibold text-zinc-300">Paste a video CSV — one video per line.</div>
+          <textarea value={csvText} onChange={(e) => { setCsvText(e.target.value); setImportMsg(""); }} rows={8} placeholder={VIDEO_CSV_TEMPLATE} className="w-full border border-line rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-line" />
           <div className="flex gap-2">
-            <label className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600 text-center cursor-pointer">
+            <label className="flex-1 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300 text-center cursor-pointer">
               Upload CSV
               <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => setCsvText(String(r.result)); r.readAsText(f); }} />
             </label>
-            <button onClick={() => setCsvText(VIDEO_CSV_TEMPLATE)} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Fill example</button>
+            <button onClick={() => setCsvText(VIDEO_CSV_TEMPLATE)} className="flex-1 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300">Fill example</button>
             <button onClick={doImport} className="flex-1 py-2 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Import</button>
           </div>
           {importMsg && <p className="text-[10px] font-semibold px-1" style={{ color: importMsg.startsWith("Imported") ? COLORS.success : "#dc2626" }}>{importMsg}</p>}
-          <p className="text-[10px] text-slate-500 leading-relaxed px-1">
+          <p className="text-[10px] text-zinc-400 leading-relaxed px-1">
             Columns: <span className="font-mono">title,url,cat,dur,diff,desc,type,subfolder</span>. <span className="font-semibold">cat</span> is a folder name. New folders are created automatically. <span className="font-semibold">subfolder</span> is optional, the name of a subfolder inside that folder, blank for none. <span className="font-semibold">diff</span> Easy/Medium/Hard. <span className="font-semibold">type</span> video/audio/external. Wrap descriptions containing commas in "quotes".
           </p>
         </div></div>
       )}
 
       {isAdmin && adding && (
-        <div className="px-5"><div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
-          <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Title" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-          <input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="YouTube / Vimeo / link URL" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+        <div className="px-5"><div className="bg-ink-850 rounded-2xl p-4 shadow-sm border border-line space-y-2">
+          <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Title" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
+          <input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="YouTube / Vimeo / link URL" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
           <div className="grid grid-cols-3 gap-2">
-            <select value={form.cat} onChange={(e) => setForm({ ...form, cat: e.target.value })} className="border border-slate-200 rounded-lg px-2 py-2 text-xs">{effectiveCats.map((c) => <option key={c}>{c}</option>)}</select>
-            <input value={form.dur} onChange={(e) => setForm({ ...form, dur: e.target.value })} placeholder="Duration" className="border border-slate-200 rounded-lg px-2 py-2 text-xs" />
-            <select value={form.diff} onChange={(e) => setForm({ ...form, diff: e.target.value })} className="border border-slate-200 rounded-lg px-2 py-2 text-xs">{["Easy", "Medium", "Hard"].map((d) => <option key={d}>{d}</option>)}</select>
+            <select value={form.cat} onChange={(e) => setForm({ ...form, cat: e.target.value })} className="border border-line rounded-lg px-2 py-2 text-xs">{effectiveCats.map((c) => <option key={c}>{c}</option>)}</select>
+            <input value={form.dur} onChange={(e) => setForm({ ...form, dur: e.target.value })} placeholder="Duration" className="border border-line rounded-lg px-2 py-2 text-xs" />
+            <select value={form.diff} onChange={(e) => setForm({ ...form, diff: e.target.value })} className="border border-line rounded-lg px-2 py-2 text-xs">{["Easy", "Medium", "Hard"].map((d) => <option key={d}>{d}</option>)}</select>
           </div>
-          <input list="video-subfolders" value={form.subfolder} onChange={(e) => setForm({ ...form, subfolder: e.target.value })} placeholder="Subfolder (optional, e.g. Opponents 2026)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+          <input list="video-subfolders" value={form.subfolder} onChange={(e) => setForm({ ...form, subfolder: e.target.value })} placeholder="Subfolder (optional, e.g. Opponents 2026)" className="w-full border border-line rounded-lg px-3 py-2 text-sm" />
           <datalist id="video-subfolders">{subfolders.filter((s) => s !== "All").map((s) => <option key={s} value={s} />)}</datalist>
-          <input value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} placeholder="Short description" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
-          <div className="flex gap-2"><button onClick={cancelEditVideo} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Cancel</button><button onClick={add} className="flex-1 py-2 rounded-full text-xs font-bold text-white" style={{ backgroundColor: COLORS.primary }}>{editingVideoId ? "Save changes" : "Publish"}</button></div>
+          <input value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} placeholder="Short description" className="w-full border border-line rounded-lg px-3 py-2 text-sm" />
+          <div className="flex gap-2"><button onClick={cancelEditVideo} className="flex-1 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300">Cancel</button><button onClick={add} className="flex-1 py-2 rounded-full text-xs font-bold text-white" style={{ backgroundColor: COLORS.primary }}>{editingVideoId ? "Save changes" : "Publish"}</button></div>
         </div></div>
       )}
 
@@ -517,19 +517,19 @@ export const VideosPage = ({ user, videos, addVideo, updateVideo, deleteVideo, i
       <div className="overflow-x-auto px-5">
         <div className="flex gap-2 w-max">
           {effectiveCats.map((c) => (
-            <button key={c} onClick={() => { setCat(c); setSubfolder("All"); }} className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap ${cat === c ? "text-white" : "bg-white text-slate-600 border border-slate-200"}`} style={cat === c ? { backgroundColor: COLORS.primary } : {}}>{c}</button>
+            <button key={c} onClick={() => { setCat(c); setSubfolder("All"); }} className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap ${cat === c ? "text-white" : "bg-ink-850 text-zinc-300 border border-line"}`} style={cat === c ? { backgroundColor: COLORS.primary } : {}}>{c}</button>
           ))}
           {isAdmin && (
-            <button onClick={() => { setShowNewFolder((s) => !s); setFolderMsg(""); }} className="px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap bg-white text-slate-600 border border-dashed border-slate-300 flex items-center gap-1"><Plus className="w-3 h-3" /> Folder</button>
+            <button onClick={() => { setShowNewFolder((s) => !s); setFolderMsg(""); }} className="px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap bg-ink-850 text-zinc-300 border border-dashed border-line-strong flex items-center gap-1"><Plus className="w-3 h-3" /> Folder</button>
           )}
         </div>
       </div>
 
       {isAdmin && showNewFolder && (
         <div className="px-5 flex gap-2">
-          <input value={newFolderName} onChange={(e) => setNewFolderName(e.target.value)} placeholder="New folder name" className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+          <input value={newFolderName} onChange={(e) => setNewFolderName(e.target.value)} placeholder="New folder name" className="flex-1 border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
           <button onClick={submitNewFolder} className="px-4 py-2 rounded-full text-xs font-bold text-white flex-shrink-0" style={{ backgroundColor: COLORS.primary }}>Add folder</button>
-          <button onClick={() => { setShowNewFolder(false); setNewFolderName(""); }} className="px-3 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600 flex-shrink-0">Cancel</button>
+          <button onClick={() => { setShowNewFolder(false); setNewFolderName(""); }} className="px-3 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300 flex-shrink-0">Cancel</button>
         </div>
       )}
 
@@ -539,10 +539,10 @@ export const VideosPage = ({ user, videos, addVideo, updateVideo, deleteVideo, i
         <div className="overflow-x-auto px-5">
           <div className="flex gap-1.5 w-max">
             {subfolders.map((s) => (
-              <button key={s} onClick={() => setSubfolder(s)} className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap ${subfolder === s ? "text-white" : "bg-white text-slate-600 border border-slate-200"}`} style={subfolder === s ? { backgroundColor: COLORS.accent, color: "#fff" } : {}}>{s}</button>
+              <button key={s} onClick={() => setSubfolder(s)} className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap ${subfolder === s ? "text-white" : "bg-ink-850 text-zinc-300 border border-line"}`} style={subfolder === s ? { backgroundColor: COLORS.accent, color: "#fff" } : {}}>{s}</button>
             ))}
             {isAdmin && (
-              <button onClick={() => { setShowNewSub((s) => !s); setFolderMsg(""); }} className="px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap bg-white text-slate-600 border border-dashed border-slate-300 flex items-center gap-1"><Plus className="w-3 h-3" /> Subfolder</button>
+              <button onClick={() => { setShowNewSub((s) => !s); setFolderMsg(""); }} className="px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap bg-ink-850 text-zinc-300 border border-dashed border-line-strong flex items-center gap-1"><Plus className="w-3 h-3" /> Subfolder</button>
             )}
           </div>
         </div>
@@ -550,50 +550,50 @@ export const VideosPage = ({ user, videos, addVideo, updateVideo, deleteVideo, i
 
       {isAdmin && showNewSub && (
         <div className="px-5 flex gap-2">
-          <input value={newSubName} onChange={(e) => setNewSubName(e.target.value)} placeholder={`New subfolder in ${cat}`} className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+          <input value={newSubName} onChange={(e) => setNewSubName(e.target.value)} placeholder={`New subfolder in ${cat}`} className="flex-1 border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
           <button onClick={submitNewSubfolder} className="px-4 py-2 rounded-full text-xs font-bold text-white flex-shrink-0" style={{ backgroundColor: COLORS.primary }}>Add subfolder</button>
-          <button onClick={() => { setShowNewSub(false); setNewSubName(""); }} className="px-3 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600 flex-shrink-0">Cancel</button>
+          <button onClick={() => { setShowNewSub(false); setNewSubName(""); }} className="px-3 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300 flex-shrink-0">Cancel</button>
         </div>
       )}
 
       <div className="px-5">
         <div className="flex items-center justify-between gap-2 mb-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">{cat}{subfolder !== "All" ? ` · ${subfolder}` : ""}</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">{cat}{subfolder !== "All" ? ` · ${subfolder}` : ""}</h3>
           {isAdmin && managedFolder && !renaming && (
             <div className="flex gap-1.5 flex-shrink-0">
-              <button onClick={() => { setRenameName(managedFolder.name); setRenaming(true); setFolderMsg(""); }} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white border border-slate-200 text-slate-600 flex items-center gap-1"><Pencil className="w-3 h-3" /> Rename</button>
-              <button onClick={deleteManagedFolder} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white border border-slate-200 text-red-500 flex items-center gap-1"><Trash2 className="w-3 h-3" /> Delete</button>
+              <button onClick={() => { setRenameName(managedFolder.name); setRenaming(true); setFolderMsg(""); }} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-ink-850 border border-line text-zinc-300 flex items-center gap-1"><Pencil className="w-3 h-3" /> Rename</button>
+              <button onClick={deleteManagedFolder} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-ink-850 border border-line text-red-500 flex items-center gap-1"><Trash2 className="w-3 h-3" /> Delete</button>
             </div>
           )}
         </div>
         {isAdmin && renaming && managedFolder && (
           <div className="flex gap-2 mb-3">
-            <input value={renameName} onChange={(e) => setRenameName(e.target.value)} placeholder="Folder name" className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+            <input value={renameName} onChange={(e) => setRenameName(e.target.value)} placeholder="Folder name" className="flex-1 border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
             <button onClick={submitRename} className="px-4 py-2 rounded-full text-xs font-bold text-white flex-shrink-0" style={{ backgroundColor: COLORS.primary }}>Save</button>
-            <button onClick={() => setRenaming(false)} className="px-3 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600 flex-shrink-0">Cancel</button>
+            <button onClick={() => setRenaming(false)} className="px-3 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300 flex-shrink-0">Cancel</button>
           </div>
         )}
-        {folderMsg && <p className="text-[11px] font-semibold text-slate-600 mb-3">{folderMsg}</p>}
-        {focusMissing && <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-3">That video was removed from the library.</p>}
+        {folderMsg && <p className="text-[11px] font-semibold text-zinc-300 mb-3">{folderMsg}</p>}
+        {focusMissing && <p className="text-xs font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/40 rounded-xl px-3 py-2 mb-3">That video was removed from the library.</p>}
         {onSendToChat && filtered.length > 0 && (
-          <button onClick={() => sendVideoFolder(cat, subfolder)} className="w-full flex items-center justify-center gap-2 py-2 mb-3 rounded-xl text-xs font-bold bg-white border border-slate-200" style={{ color: COLORS.primary }}>
+          <button onClick={() => sendVideoFolder(cat, subfolder)} className="w-full flex items-center justify-center gap-2 py-2 mb-3 rounded-xl text-xs font-bold bg-ink-850 border border-line" style={{ color: COLORS.primary }}>
             <Folder className="w-3.5 h-3.5" /> Send the {cat}{subfolder !== "All" ? ` · ${subfolder}` : ""} folder to a chat
           </button>
         )}
-        {isLoading(videos) ? <LoadingNote /> : filtered.length === 0 ? <p className="text-sm text-slate-400 italic">Nothing here yet.</p> : (
+        {isLoading(videos) ? <LoadingNote /> : filtered.length === 0 ? <p className="text-sm text-zinc-500 italic">Nothing here yet.</p> : (
           <div className="grid grid-cols-2 gap-3">
             {filtered.map((v) => {
               const Icon = CAT_ICON[v.cat] || Video;
               return (
-                <div key={v.id} ref={v.id === focus?.videoId ? focusRef : undefined} className={`bg-white rounded-2xl p-4 shadow-sm border relative ${v.id === focus?.videoId ? "border-transparent ring-2" : "border-slate-100"} ${onSendToChat ? "pb-12" : ""}`} style={v.id === focus?.videoId ? { "--tw-ring-color": COLORS.accent } : undefined}>
+                <div key={v.id} ref={v.id === focus?.videoId ? focusRef : undefined} className={`bg-ink-850 rounded-2xl p-4 shadow-sm border relative ${v.id === focus?.videoId ? "border-transparent ring-2" : "border-line"} ${onSendToChat ? "pb-12" : ""}`} style={v.id === focus?.videoId ? { "--tw-ring-color": COLORS.accent } : undefined}>
                   <button onClick={() => setModal(v)} className="text-left w-full">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-3" style={{ backgroundColor: COLORS.accentSoft }}><Icon className="w-5 h-5" style={{ color: COLORS.accent }} /></div>
-                    <h4 className={`font-bold text-sm text-slate-900 leading-tight ${isAdmin ? "pr-14" : ""}`}>{v.title}</h4>
+                    <h4 className={`font-bold text-sm text-white leading-tight ${isAdmin ? "pr-14" : ""}`}>{v.title}</h4>
                     <div className="flex items-center gap-2 mt-2">
-                      <span className="text-[10px] font-semibold text-slate-500 uppercase">{v.dur}</span><span className="text-[10px] text-slate-300">·</span>
-                      <span className={`text-[10px] font-bold uppercase ${v.diff === "Easy" ? "text-emerald-600" : v.diff === "Medium" ? "text-orange-500" : "text-red-500"}`}>{v.diff}</span>
+                      <span className="text-[10px] font-semibold text-zinc-400 uppercase">{v.dur}</span><span className="text-[10px] text-zinc-500">·</span>
+                      <span className={`text-[10px] font-bold uppercase ${v.diff === "Easy" ? "text-emerald-400" : v.diff === "Medium" ? "text-orange-500" : "text-red-500"}`}>{v.diff}</span>
                     </div>
-                    {v.desc && <p className="text-[11px] text-slate-500 mt-1.5 leading-snug line-clamp-2">{v.desc}</p>}
+                    {v.desc && <p className="text-[11px] text-zinc-400 mt-1.5 leading-snug line-clamp-2">{v.desc}</p>}
                   </button>
                   {onSendToChat && (
                     <button onClick={(e) => { e.stopPropagation(); sendVideo(v); }} aria-label={`Send ${v.title} to a chat`} className="absolute bottom-1 right-1 w-11 h-11 rounded-full flex items-center justify-center" style={{ backgroundColor: COLORS.bg, color: COLORS.primary }}>
@@ -602,8 +602,8 @@ export const VideosPage = ({ user, videos, addVideo, updateVideo, deleteVideo, i
                   )}
                   {isAdmin && (
                     <div className="absolute top-1 right-1 flex">
-                      <button onClick={(e) => { e.stopPropagation(); startEditVideo(v); }} aria-label={`Edit ${v.title}`} className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-600"><Pencil className="w-4 h-4" /></button>
-                      <button onClick={(e) => { e.stopPropagation(); del(v.id); }} aria-label={`Delete ${v.title}`} className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                      <button onClick={(e) => { e.stopPropagation(); startEditVideo(v); }} aria-label={`Edit ${v.title}`} className="w-10 h-10 flex items-center justify-center text-zinc-500 hover:text-zinc-300"><Pencil className="w-4 h-4" /></button>
+                      <button onClick={(e) => { e.stopPropagation(); del(v.id); }} aria-label={`Delete ${v.title}`} className="w-10 h-10 flex items-center justify-center text-zinc-500 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   )}
                 </div>
@@ -628,10 +628,10 @@ export const VideoModal = ({ item, onClose }) => {
   const embedUrl = toEmbedUrl(item.url);
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="p-5 flex items-start justify-between border-b border-slate-100">
-          <div className="flex-1 pr-2"><span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>{item.cat}</span><h3 className="text-lg font-bold text-slate-900 mt-2 leading-tight">{item.title}</h3></div>
-          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 -mt-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
+      <div className="bg-ink-850 rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="p-5 flex items-start justify-between border-b border-line">
+          <div className="flex-1 pr-2"><span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>{item.cat}</span><h3 className="text-lg font-bold text-white mt-2 leading-tight">{item.title}</h3></div>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 -mt-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <div className="p-5 space-y-4">
           {embedUrl ? (
@@ -653,8 +653,8 @@ export const VideoModal = ({ item, onClose }) => {
           ) : (
             <div className="aspect-video rounded-2xl bg-slate-900 flex items-center justify-center text-white/50 text-xs font-medium">No URL on this video</div>
           )}
-          <p className="text-sm text-slate-600 leading-relaxed">{item.desc}</p>
-          <div className="flex gap-4 text-xs"><div><div className="text-slate-400 uppercase font-bold tracking-wider">Duration</div><div className="font-bold text-slate-900 mt-1">{item.dur}</div></div><div><div className="text-slate-400 uppercase font-bold tracking-wider">Difficulty</div><div className="font-bold text-slate-900 mt-1">{item.diff}</div></div></div>
+          <p className="text-sm text-zinc-300 leading-relaxed">{item.desc}</p>
+          <div className="flex gap-4 text-xs"><div><div className="text-zinc-500 uppercase font-bold tracking-wider">Duration</div><div className="font-bold text-white mt-1">{item.dur}</div></div><div><div className="text-zinc-500 uppercase font-bold tracking-wider">Difficulty</div><div className="font-bold text-white mt-1">{item.diff}</div></div></div>
         </div>
       </div>
     </div>

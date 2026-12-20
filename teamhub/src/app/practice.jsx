@@ -44,7 +44,7 @@ export const DrillDiagram = ({ d, icon: Icon, className = "" }) => (
 export const ArrowLegendChips = () => (
   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pt-1">
     {ARROW_LEGEND.map((a) => (
-      <span key={a.id} className="flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+      <span key={a.id} className="flex items-center gap-1 text-[10px] font-semibold text-zinc-400">
         <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
           {a.id === "dribble"
             ? <path d={wavyPath(1, 5, 23, 5, 2.5, 8)} fill="none" stroke="#D97706" strokeWidth={1.8} />
@@ -91,15 +91,15 @@ export const DrillModal = ({ item, onClose }) => {
   return (
     <>
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-ink-850 rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="h-1.5 w-full rounded-t-3xl" style={{ backgroundColor: COLORS.primary }} />
-        <div className="p-5 flex items-start justify-between border-b border-slate-100">
+        <div className="p-5 flex items-start justify-between border-b border-line">
           <div className="flex-1 pr-2">
             <div className="flex flex-wrap gap-1.5">
               <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>{item.cat}</span>
-              {item.playerTag && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{item.playerTag}</span>}
+              {item.playerTag && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-ink-800 text-zinc-300">{item.playerTag}</span>}
             </div>
-            <h3 className="text-lg font-bold text-slate-900 mt-2 leading-tight">{title}</h3>
+            <h3 className="text-lg font-bold text-white mt-2 leading-tight">{title}</h3>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
             {hasAnimation && (
@@ -114,12 +114,12 @@ export const DrillModal = ({ item, onClose }) => {
             )}
             <button
               onClick={(e) => { e.stopPropagation(); setPrintOpen(true); }}
-              className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-full bg-white border border-slate-200 text-slate-700 min-h-11"
+              className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-full bg-ink-850 border border-line text-zinc-200 min-h-11"
               title="Print / Save PDF"
             >
               <Printer className="w-3.5 h-3.5" /> Print / Save PDF
             </button>
-            <button onClick={onClose} aria-label="Close" className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><X className="w-4 h-4" /></button>
+            <button onClick={onClose} aria-label="Close" className="w-11 h-11 rounded-full bg-ink-800 flex items-center justify-center flex-shrink-0"><X className="w-4 h-4" /></button>
           </div>
         </div>
         <div className="p-5 space-y-4">
@@ -127,12 +127,12 @@ export const DrillModal = ({ item, onClose }) => {
           {item.diagramData && <ArrowLegendChips />}
           {setupRows.length > 0 && (
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Setup</h4>
-              <div className="bg-slate-50 rounded-xl divide-y divide-slate-100 border border-slate-100">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Setup</h4>
+              <div className="bg-ink-800 rounded-xl divide-y divide-line border border-line">
                 {setupRows.map(([label, value]) => (
                   <div key={label} className="flex items-center justify-between gap-3 px-3 py-1.5">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
-                    <span className="text-xs font-semibold text-slate-800 text-right">{value}</span>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">{label}</span>
+                    <span className="text-xs font-semibold text-zinc-100 text-right">{value}</span>
                   </div>
                 ))}
               </div>
@@ -140,16 +140,16 @@ export const DrillModal = ({ item, onClose }) => {
           )}
           {howTo && (
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">How to run it</h4>
-              <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{howTo}</p>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">How to run it</h4>
+              <p className="text-sm text-zinc-200 leading-relaxed whitespace-pre-wrap">{howTo}</p>
             </div>
           )}
           {objectives.length > 0 && (
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Look for</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Look for</h4>
               <ul className="space-y-1.5">
                 {objectives.map((o, i) => (
-                  <li key={i} className="flex gap-2 text-sm text-slate-700 leading-relaxed">
+                  <li key={i} className="flex gap-2 text-sm text-zinc-200 leading-relaxed">
                     <span className="mt-1.5 w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.accent }} />
                     <span>{o}</span>
                   </li>
@@ -159,8 +159,8 @@ export const DrillModal = ({ item, onClose }) => {
           )}
           {coachNotes && (
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Coach notes</h4>
-              <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{coachNotes}</p>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Coach notes</h4>
+              <p className="text-sm text-zinc-200 leading-relaxed whitespace-pre-wrap">{coachNotes}</p>
             </div>
           )}
           {item.photos?.length > 0 && <PhotoCarousel photos={item.photos} />}
@@ -171,10 +171,10 @@ export const DrillModal = ({ item, onClose }) => {
           )}
           {item.tags?.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-1">
-              {item.tags.map((t) => <span key={t} className="text-[10px] font-semibold text-slate-500 bg-slate-100 rounded-full px-2 py-0.5">#{t}</span>)}
+              {item.tags.map((t) => <span key={t} className="text-[10px] font-semibold text-zinc-400 bg-ink-800 rounded-full px-2 py-0.5">#{t}</span>)}
             </div>
           )}
-          {source && <p className="text-[10px] text-slate-500">Source: {source}</p>}
+          {source && <p className="text-[10px] text-zinc-400">Source: {source}</p>}
         </div>
       </div>
     </div>
@@ -341,29 +341,29 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
   return (
     <div className="pt-1 pb-4 space-y-5">
       <div className="px-5 flex items-center justify-between gap-2">
-        <h3 className="text-base font-bold text-slate-900">Drill Library</h3>
+        <h3 className="text-base font-bold text-white">Drill Library</h3>
         {isAdmin
           ? <button onClick={() => (adding ? cancel() : setAdding(true))} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full text-white flex items-center gap-1" style={{ backgroundColor: COLORS.primary }}><Plus className="w-3 h-3" /> New drill</button>
           : <ReadOnlyHint label="Coach builds the drills" />}
       </div>
 
       {isAdmin && adding && (
-        <div className="px-5"><div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
-          <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Drill name" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-          <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Display title (shown on the card — defaults to drill name)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+        <div className="px-5"><div className="bg-ink-850 rounded-2xl p-4 shadow-sm border border-line space-y-2">
+          <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Drill name" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
+          <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Display title (shown on the card — defaults to drill name)" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
           <div className="grid grid-cols-2 gap-2">
             {newCat ? (
               <div className="flex gap-1">
-                <input autoFocus value={form.cat} onChange={(e) => setForm({ ...form, cat: e.target.value })} placeholder="New category" className="flex-1 min-w-0 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
-                <button type="button" onClick={() => { setNewCat(false); setForm({ ...form, cat: cats[0] || DRILL_CATS[0] }); }} className="w-11 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center" aria-label="Back to the category list"><X className="w-4 h-4" /></button>
+                <input autoFocus value={form.cat} onChange={(e) => setForm({ ...form, cat: e.target.value })} placeholder="New category" className="flex-1 min-w-0 border border-line rounded-lg px-3 py-2 text-sm" />
+                <button type="button" onClick={() => { setNewCat(false); setForm({ ...form, cat: cats[0] || DRILL_CATS[0] }); }} className="w-11 rounded-lg bg-ink-800 text-zinc-400 flex items-center justify-center" aria-label="Back to the category list"><X className="w-4 h-4" /></button>
               </div>
             ) : (
-              <select value={form.cat} onChange={(e) => { if (e.target.value === "__new__") { setNewCat(true); setForm({ ...form, cat: "" }); } else setForm({ ...form, cat: e.target.value }); }} className="border border-slate-200 rounded-lg px-3 py-2 text-sm">
+              <select value={form.cat} onChange={(e) => { if (e.target.value === "__new__") { setNewCat(true); setForm({ ...form, cat: "" }); } else setForm({ ...form, cat: e.target.value }); }} className="border border-line rounded-lg px-3 py-2 text-sm">
                 {cats.map((c) => <option key={c} value={c}>{c}</option>)}
                 <option value="__new__">＋ Add new category…</option>
               </select>
             )}
-            <input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="Tags (comma-separated) — or tap a phase below" className="border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+            <input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="Tags (comma-separated) — or tap a phase below" className="border border-line rounded-lg px-3 py-2 text-sm" />
           </div>
           {/* Session-phase quick-add chips */}
           <div className="flex flex-wrap gap-1.5 px-0.5">
@@ -374,40 +374,40 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
                   const cur = form.tags.split(",").map((t) => t.trim()).filter(Boolean);
                   const next = active ? cur.filter((t) => t !== p) : [...cur, p];
                   setForm({ ...form, tags: next.join(", ") });
-                }} className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${active ? "text-white border-transparent" : "text-slate-500 border-slate-200 bg-white"}`} style={active ? { backgroundColor: COLORS.primary } : {}}>{p}</button>
+                }} className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${active ? "text-white border-transparent" : "text-zinc-400 border-line bg-ink-850"}`} style={active ? { backgroundColor: COLORS.primary } : {}}>{p}</button>
               );
             })}
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <input value={form.dur} onChange={(e) => setForm({ ...form, dur: e.target.value })} placeholder="Duration" className="border border-slate-200 rounded-lg px-2 py-2 text-xs" />
-            <input value={form.players} onChange={(e) => setForm({ ...form, players: e.target.value })} placeholder="# Players" className="border border-slate-200 rounded-lg px-2 py-2 text-xs" />
-            <input value={form.equipment} onChange={(e) => setForm({ ...form, equipment: e.target.value })} placeholder="Equipment (comma-separated)" className="border border-slate-200 rounded-lg px-2 py-2 text-xs" />
+            <input value={form.dur} onChange={(e) => setForm({ ...form, dur: e.target.value })} placeholder="Duration" className="border border-line rounded-lg px-2 py-2 text-xs" />
+            <input value={form.players} onChange={(e) => setForm({ ...form, players: e.target.value })} placeholder="# Players" className="border border-line rounded-lg px-2 py-2 text-xs" />
+            <input value={form.equipment} onChange={(e) => setForm({ ...form, equipment: e.target.value })} placeholder="Equipment (comma-separated)" className="border border-line rounded-lg px-2 py-2 text-xs" />
           </div>
           {/* Structured setup — dimensions in yards + counts. The board uses
               the same yard dimensions, so the diagram is drawn to scale. */}
-          <div className="bg-slate-50 rounded-xl border border-slate-100 p-3 space-y-2">
-            <div className="text-[10px] font-black uppercase tracking-wider text-slate-500">Setup — grid &amp; equipment</div>
+          <div className="bg-ink-800 rounded-xl border border-line p-3 space-y-2">
+            <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Setup — grid &amp; equipment</div>
             <div className="grid grid-cols-3 gap-2">
-              <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-600">
-                <input type="number" min={0} value={form.setupLengthYd} onChange={(e) => setForm({ ...form, setupLengthYd: e.target.value })} placeholder="—" className="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-2 text-xs text-center" /> yd long
+              <label className="flex items-center gap-1 text-[11px] font-semibold text-zinc-300">
+                <input type="number" min={0} value={form.setupLengthYd} onChange={(e) => setForm({ ...form, setupLengthYd: e.target.value })} placeholder="—" className="w-full min-w-0 border border-line rounded-lg px-2 py-2 text-xs text-center" /> yd long
               </label>
-              <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-600">
-                <input type="number" min={0} value={form.setupWidthYd} onChange={(e) => setForm({ ...form, setupWidthYd: e.target.value })} placeholder="—" className="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-2 text-xs text-center" /> yd wide
+              <label className="flex items-center gap-1 text-[11px] font-semibold text-zinc-300">
+                <input type="number" min={0} value={form.setupWidthYd} onChange={(e) => setForm({ ...form, setupWidthYd: e.target.value })} placeholder="—" className="w-full min-w-0 border border-line rounded-lg px-2 py-2 text-xs text-center" /> yd wide
               </label>
-              <input value={form.setupTeams} onChange={(e) => setForm({ ...form, setupTeams: e.target.value })} placeholder="Teams (e.g. 4v4+2)" className="border border-slate-200 rounded-lg px-2 py-2 text-xs" />
+              <input value={form.setupTeams} onChange={(e) => setForm({ ...form, setupTeams: e.target.value })} placeholder="Teams (e.g. 4v4+2)" className="border border-line rounded-lg px-2 py-2 text-xs" />
             </div>
             <div className="grid grid-cols-4 gap-2">
-              <label className="text-[11px] font-semibold text-slate-600">Cones<input type="number" min={0} value={form.setupCones} onChange={(e) => setForm({ ...form, setupCones: e.target.value })} placeholder="0" className="w-full mt-0.5 border border-slate-200 rounded-lg px-2 py-2 text-xs text-center" /></label>
-              <label className="text-[11px] font-semibold text-slate-600">Balls<input type="number" min={0} value={form.setupBalls} onChange={(e) => setForm({ ...form, setupBalls: e.target.value })} placeholder="0" className="w-full mt-0.5 border border-slate-200 rounded-lg px-2 py-2 text-xs text-center" /></label>
-              <label className="text-[11px] font-semibold text-slate-600">Goals<input type="number" min={0} value={form.setupGoals} onChange={(e) => setForm({ ...form, setupGoals: e.target.value })} placeholder="0" className="w-full mt-0.5 border border-slate-200 rounded-lg px-2 py-2 text-xs text-center" /></label>
-              <label className="text-[11px] font-semibold text-slate-600">Mannequins<input type="number" min={0} value={form.setupMannequins} onChange={(e) => setForm({ ...form, setupMannequins: e.target.value })} placeholder="0" className="w-full mt-0.5 border border-slate-200 rounded-lg px-2 py-2 text-xs text-center" /></label>
+              <label className="text-[11px] font-semibold text-zinc-300">Cones<input type="number" min={0} value={form.setupCones} onChange={(e) => setForm({ ...form, setupCones: e.target.value })} placeholder="0" className="w-full mt-0.5 border border-line rounded-lg px-2 py-2 text-xs text-center" /></label>
+              <label className="text-[11px] font-semibold text-zinc-300">Balls<input type="number" min={0} value={form.setupBalls} onChange={(e) => setForm({ ...form, setupBalls: e.target.value })} placeholder="0" className="w-full mt-0.5 border border-line rounded-lg px-2 py-2 text-xs text-center" /></label>
+              <label className="text-[11px] font-semibold text-zinc-300">Goals<input type="number" min={0} value={form.setupGoals} onChange={(e) => setForm({ ...form, setupGoals: e.target.value })} placeholder="0" className="w-full mt-0.5 border border-line rounded-lg px-2 py-2 text-xs text-center" /></label>
+              <label className="text-[11px] font-semibold text-zinc-300">Mannequins<input type="number" min={0} value={form.setupMannequins} onChange={(e) => setForm({ ...form, setupMannequins: e.target.value })} placeholder="0" className="w-full mt-0.5 border border-line rounded-lg px-2 py-2 text-xs text-center" /></label>
             </div>
           </div>
-          <AutoGrowTextarea value={form.howTo} onChange={(e) => setForm({ ...form, howTo: e.target.value })} minRows={3} placeholder="How to run it — instructions" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-          <AutoGrowTextarea value={form.objectives} onChange={(e) => setForm({ ...form, objectives: e.target.value })} minRows={2} placeholder="Look for — one goal per line" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-          <AutoGrowTextarea value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} minRows={2} placeholder="Description" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-          <AutoGrowTextarea value={form.info} onChange={(e) => setForm({ ...form, info: e.target.value })} minRows={2} placeholder="Coach notes (optional)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-          <input value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} placeholder="Video URL (optional)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+          <AutoGrowTextarea value={form.howTo} onChange={(e) => setForm({ ...form, howTo: e.target.value })} minRows={3} placeholder="How to run it — instructions" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
+          <AutoGrowTextarea value={form.objectives} onChange={(e) => setForm({ ...form, objectives: e.target.value })} minRows={2} placeholder="Look for — one goal per line" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
+          <AutoGrowTextarea value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} minRows={2} placeholder="Description" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
+          <AutoGrowTextarea value={form.info} onChange={(e) => setForm({ ...form, info: e.target.value })} minRows={2} placeholder="Coach notes (optional)" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
+          <input value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} placeholder="Video URL (optional)" className="w-full border border-line rounded-lg px-3 py-2 text-sm" />
 
           {/* Photo carousel uploads */}
           {form.photos.length > 0 && (
@@ -415,20 +415,20 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
               {form.photos.map((src, i) => (
                 <div key={i} className="relative flex-shrink-0">
                   <img src={src} alt="" className="w-16 h-16 rounded-lg object-cover" />
-                  <button onClick={() => setForm((p) => ({ ...p, photos: p.photos.filter((_, j) => j !== i) }))} aria-label={`Remove photo ${i + 1}`} className="absolute -top-1.5 -right-1.5 w-7 h-7 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow"><X className="w-3 h-3 text-slate-500" /></button>
+                  <button onClick={() => setForm((p) => ({ ...p, photos: p.photos.filter((_, j) => j !== i) }))} aria-label={`Remove photo ${i + 1}`} className="absolute -top-1.5 -right-1.5 w-7 h-7 rounded-full bg-ink-850 border border-line flex items-center justify-center shadow"><X className="w-3 h-3 text-zinc-400" /></button>
                 </div>
               ))}
             </div>
           )}
           <div className="flex gap-2">
-            <label className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600 text-center cursor-pointer flex items-center justify-center gap-1.5">
+            <label className="flex-1 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300 text-center cursor-pointer flex items-center justify-center gap-1.5">
               <ImagePlus className="w-3.5 h-3.5" /> Photos
               <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
             </label>
             <button type="button" onClick={() => setBoardOpen(true)} className="flex-1 py-2 rounded-full text-xs font-bold text-white text-center flex items-center justify-center gap-1.5" style={{ backgroundColor: COLORS.primary }}>
               <Layers className="w-3.5 h-3.5" /> {form.diagramData ? "Edit board" : "Build on the board"}
             </button>
-            <label className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600 text-center cursor-pointer flex items-center justify-center gap-1.5">
+            <label className="flex-1 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300 text-center cursor-pointer flex items-center justify-center gap-1.5">
               <ImageIcon className="w-3.5 h-3.5" /> {form.diagram && !form.diagramData ? "Diagram ✓" : "Diagram"}
               <input type="file" accept="image/*" className="hidden" onChange={(e) => { setDiagram(e.target.files?.[0]); setForm((p) => ({ ...p, diagramData: null, diagramImage: "" })); e.target.value = ""; }} />
             </label>
@@ -437,26 +437,26 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
               uploaded raster (photo-first rule, same as the Drill Library) */}
           {form.diagramImage ? (
             <div className="relative">
-              <img src={form.diagramImage} alt="Diagram photo from the video" className="w-full rounded-xl border border-slate-100" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-              <button type="button" onClick={() => setForm((p) => ({ ...p, diagramImage: "" }))} aria-label="Remove diagram photo" className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full bg-white/90 border border-slate-200 flex items-center justify-center shadow"><X className="w-3.5 h-3.5 text-slate-600" /></button>
+              <img src={form.diagramImage} alt="Diagram photo from the video" className="w-full rounded-xl border border-line" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+              <button type="button" onClick={() => setForm((p) => ({ ...p, diagramImage: "" }))} aria-label="Remove diagram photo" className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full bg-white/90 border border-line flex items-center justify-center shadow"><X className="w-3.5 h-3.5 text-zinc-300" /></button>
             </div>
           ) : form.diagramData ? (
             <div className="relative">
-              <BoardSvg state={form.diagramData} showLegend className="w-full rounded-xl border border-slate-100" />
-              <button type="button" onClick={() => setForm((p) => ({ ...p, diagram: "", diagramData: null }))} aria-label="Remove diagram" className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full bg-white/90 border border-slate-200 flex items-center justify-center shadow"><X className="w-3.5 h-3.5 text-slate-600" /></button>
+              <BoardSvg state={form.diagramData} showLegend className="w-full rounded-xl border border-line" />
+              <button type="button" onClick={() => setForm((p) => ({ ...p, diagram: "", diagramData: null }))} aria-label="Remove diagram" className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full bg-white/90 border border-line flex items-center justify-center shadow"><X className="w-3.5 h-3.5 text-zinc-300" /></button>
             </div>
           ) : null}
           {form.diagram && !form.diagramData && !form.diagramImage && (
             <div className="relative">
-              <img src={form.diagram} alt="Drill diagram" className="w-full rounded-xl border border-slate-100" />
-              <button type="button" onClick={() => setForm((p) => ({ ...p, diagram: "", diagramData: null }))} aria-label="Remove diagram" className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full bg-white/90 border border-slate-200 flex items-center justify-center shadow"><X className="w-3.5 h-3.5 text-slate-600" /></button>
+              <img src={form.diagram} alt="Drill diagram" className="w-full rounded-xl border border-line" />
+              <button type="button" onClick={() => setForm((p) => ({ ...p, diagram: "", diagramData: null }))} aria-label="Remove diagram" className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full bg-white/90 border border-line flex items-center justify-center shadow"><X className="w-3.5 h-3.5 text-zinc-300" /></button>
             </div>
           )}
-          {uploading && <p className="text-[10px] font-semibold text-slate-500 px-1">Uploading…</p>}
+          {uploading && <p className="text-[10px] font-semibold text-zinc-400 px-1">Uploading…</p>}
           {boardOpen && <TacticsBoard initial={form.diagramData} title={form.name || "Diagram"} onSave={saveBoard} onClose={() => setBoardOpen(false)} />}
 
           <div className="flex gap-2 pt-1">
-            <button onClick={cancel} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Cancel</button>
+            <button onClick={cancel} className="flex-1 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300">Cancel</button>
             <button onClick={save} disabled={uploading || !form.name.trim()} className="flex-1 py-2 rounded-full text-xs font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{editingId ? "Save changes" : "Add drill"}</button>
           </div>
         </div></div>
@@ -467,7 +467,7 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
       <div className="overflow-x-auto px-5">
         <div className="flex gap-2 w-max">
           {["All", ...cats].map((c) => (
-            <button key={c} onClick={() => { setCat(c); setTag("All"); }} className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap ${cat === c ? "text-white" : "bg-white text-slate-600 border border-slate-200"}`} style={cat === c ? { backgroundColor: COLORS.primary } : {}}>{c}</button>
+            <button key={c} onClick={() => { setCat(c); setTag("All"); }} className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap ${cat === c ? "text-white" : "bg-ink-850 text-zinc-300 border border-line"}`} style={cat === c ? { backgroundColor: COLORS.primary } : {}}>{c}</button>
           ))}
         </div>
       </div>
@@ -477,50 +477,50 @@ export const DrillsPage = ({ user, drills, addDrill, updateDrill, deleteDrill, s
         <div className="overflow-x-auto px-5">
           <div className="flex gap-1.5 w-max">
             {tags.map((t) => (
-              <button key={t} onClick={() => setTag(t)} className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap flex items-center gap-1 ${tag === t ? "text-white" : "bg-white text-slate-600 border border-slate-200"}`} style={tag === t ? { backgroundColor: COLORS.accent, color: "#fff" } : {}}>{t !== "All" && <Tag className="w-2.5 h-2.5" />}{t}</button>
+              <button key={t} onClick={() => setTag(t)} className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap flex items-center gap-1 ${tag === t ? "text-white" : "bg-ink-850 text-zinc-300 border border-line"}`} style={tag === t ? { backgroundColor: COLORS.accent, color: "#fff" } : {}}>{t !== "All" && <Tag className="w-2.5 h-2.5" />}{t}</button>
             ))}
           </div>
         </div>
       )}
 
       <div className="px-5">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">{cat}{tag !== "All" ? ` · ${tag}` : ""}</h3>
+        <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">{cat}{tag !== "All" ? ` · ${tag}` : ""}</h3>
         {isLoading(drills) ? <LoadingNote /> : filtered.length === 0 ? (
-          <p className="text-sm text-slate-400 italic">{isAdmin ? "No drills here yet — add one." : "Nothing here yet."}</p>
+          <p className="text-sm text-zinc-500 italic">{isAdmin ? "No drills here yet — add one." : "Nothing here yet."}</p>
         ) : (
           <div className="grid grid-cols-2 gap-3">
             {filtered.map((d) => {
               const Icon = DRILL_CAT_ICON[d.cat] || Target;
               return (
-                <div key={d.id} className="bg-white rounded-2xl shadow-sm border border-slate-100 relative overflow-hidden flex flex-col">
+                <div key={d.id} className="bg-ink-850 rounded-2xl shadow-sm border border-line relative overflow-hidden flex flex-col">
                   <div className="h-1.5 w-full flex-shrink-0" style={{ backgroundColor: COLORS.primary }} />
                   <button onClick={() => setModal(d)} className="text-left w-full flex-1 flex flex-col">
                     <div className="px-3 pt-3">
                       <DrillDiagram d={d} icon={Icon} className="w-full h-24" />
                     </div>
                     <div className="p-3 pt-2.5 flex-1">
-                      <h4 className="font-bold text-sm text-slate-900 leading-tight">{d.title || d.name}</h4>
+                      <h4 className="font-bold text-sm text-white leading-tight">{d.title || d.name}</h4>
                       {(d.dur || d.players || d.setup?.teams || d.setup?.grid) && (
-                        <div className="flex items-center gap-2 mt-1.5 text-[10px] font-semibold text-slate-500">
+                        <div className="flex items-center gap-2 mt-1.5 text-[10px] font-semibold text-zinc-400">
                           {d.dur && <span className="inline-flex items-center gap-0.5"><Clock className="w-3 h-3" />{d.dur}</span>}
                           {d.players && <span className="inline-flex items-center gap-0.5"><Users className="w-3 h-3" />{d.players}</span>}
                           {d.setup?.grid && <span className="inline-flex items-center gap-0.5"><SquareDashed className="w-3 h-3" />{d.setup.grid}</span>}
                           {d.setup?.teams && <span className="inline-flex items-center gap-0.5"><Swords className="w-3 h-3" />{d.setup.teams}</span>}
-                          {d.diagramData?.animation?.steps?.length ? <span className="inline-flex items-center gap-0.5 text-sky-600"><Play className="w-3 h-3 fill-sky-600" />Animated</span> : null}
+                          {d.diagramData?.animation?.steps?.length ? <span className="inline-flex items-center gap-0.5 text-sky-400"><Play className="w-3 h-3 fill-sky-600" />Animated</span> : null}
                         </div>
                       )}
                       {d.tags?.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1.5">
-                          {d.tags.slice(0, 3).map((t) => <span key={t} className="text-[10px] font-bold text-slate-500 bg-slate-100 rounded-full px-1.5 py-0.5">{t}</span>)}
+                          {d.tags.slice(0, 3).map((t) => <span key={t} className="text-[10px] font-bold text-zinc-400 bg-ink-800 rounded-full px-1.5 py-0.5">{t}</span>)}
                         </div>
                       )}
                     </div>
                   </button>
                   {isAdmin && (
-                    <div className="flex border-t border-slate-100">
-                      <button onClick={(e) => { e.stopPropagation(); startEdit(d); }} aria-label={`Edit ${d.title || d.name}`} className="flex-1 h-11 flex items-center justify-center text-slate-500 hover:text-slate-700"><Pencil className="w-4 h-4" /></button>
-                      <button onClick={(e) => { e.stopPropagation(); duplicateDrill(d); }} aria-label={`Duplicate ${d.title || d.name} as a progression`} className="flex-1 h-11 flex items-center justify-center text-slate-500 hover:text-slate-700"><Copy className="w-4 h-4" /></button>
-                      <button onClick={(e) => { e.stopPropagation(); del(d.id); }} aria-label={`Delete ${d.title || d.name}`} className="flex-1 h-11 flex items-center justify-center text-slate-500 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                    <div className="flex border-t border-line">
+                      <button onClick={(e) => { e.stopPropagation(); startEdit(d); }} aria-label={`Edit ${d.title || d.name}`} className="flex-1 h-11 flex items-center justify-center text-zinc-400 hover:text-zinc-200"><Pencil className="w-4 h-4" /></button>
+                      <button onClick={(e) => { e.stopPropagation(); duplicateDrill(d); }} aria-label={`Duplicate ${d.title || d.name} as a progression`} className="flex-1 h-11 flex items-center justify-center text-zinc-400 hover:text-zinc-200"><Copy className="w-4 h-4" /></button>
+                      <button onClick={(e) => { e.stopPropagation(); del(d.id); }} aria-label={`Delete ${d.title || d.name}`} className="flex-1 h-11 flex items-center justify-center text-zinc-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   )}
                 </div>
@@ -554,13 +554,13 @@ export const DrillThumb = ({ d, className = "w-10 h-10" }) => {
 
 export const DrillPickRow = ({ d, onPick }) => (
   <li>
-    <button onClick={() => onPick(d)} className="w-full bg-white rounded-2xl p-2.5 shadow-sm border border-slate-100 flex items-center gap-3 hover:bg-slate-50 text-left">
+    <button onClick={() => onPick(d)} className="w-full bg-ink-850 rounded-2xl p-2.5 shadow-sm border border-line flex items-center gap-3 hover:bg-ink-800 text-left">
       <DrillThumb d={d} />
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-semibold text-slate-900 leading-tight truncate">{d.name || d.title || "Drill"}</div>
-        <div className="text-[10px] text-slate-500 mt-0.5 truncate">{d.cat}{d.dur ? ` · ${d.dur}` : ""}</div>
+        <div className="text-sm font-semibold text-white leading-tight truncate">{d.name || d.title || "Drill"}</div>
+        <div className="text-[10px] text-zinc-400 mt-0.5 truncate">{d.cat}{d.dur ? ` · ${d.dur}` : ""}</div>
       </div>
-      <Plus className="w-4 h-4 text-slate-400 flex-shrink-0" />
+      <Plus className="w-4 h-4 text-zinc-500 flex-shrink-0" />
     </button>
   </li>
 );
@@ -574,20 +574,20 @@ export const DrillPicker = ({ drills, onPick, onClose }) => {
   const hits = q ? drills.filter((d) => (d.kind || "drill") === "drill" && ((d.name || d.title || "").toLowerCase().includes(q) || (d.tags || []).some((t) => String(t).toLowerCase().includes(q)))) : null;
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
-          <h3 className="text-base font-bold text-slate-900">Add a drill</h3>
-          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
+      <div className="bg-ink-850 rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 bg-ink-850 border-b border-line px-5 py-3 flex items-center justify-between z-10">
+          <h3 className="text-base font-bold text-white">Add a drill</h3>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <div className="p-5 space-y-3">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search drills…" aria-label="Search drills" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-          {drills.length === 0 && <p className="text-sm text-slate-400 italic text-center py-6">No drills yet — add some in the Drills tab first.</p>}
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search drills…" aria-label="Search drills" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
+          {drills.length === 0 && <p className="text-sm text-zinc-500 italic text-center py-6">No drills yet — add some in the Drills tab first.</p>}
           {hits ? (
-            <ul className="space-y-2">{hits.map((d) => <DrillPickRow key={d.id} d={d} onPick={onPick} />)}{hits.length === 0 && <p className="text-sm text-slate-400 italic text-center py-4">No matches.</p>}</ul>
+            <ul className="space-y-2">{hits.map((d) => <DrillPickRow key={d.id} d={d} onPick={onPick} />)}{hits.length === 0 && <p className="text-sm text-zinc-500 italic text-center py-4">No matches.</p>}</ul>
           ) : (
             cats.map((c) => (
               <div key={c}>
-                <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 mt-2">{c}</h4>
+                <h4 className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5 mt-2">{c}</h4>
                 <ul className="space-y-2">{pickable.filter((d) => d.cat === c).map((d) => <DrillPickRow key={d.id} d={d} onPick={onPick} />)}</ul>
               </div>
             ))
@@ -621,14 +621,14 @@ export const SESSION_TEMPLATES = [
 export function parseBlockMin(dur) { const n = parseInt(String(dur || ""), 10); return Number.isFinite(n) ? n : 0; }
 
 export const PracticeCard = ({ practice, onOpen }) => (
-  <button onClick={onOpen} className="w-full bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between gap-3 text-left">
+  <button onClick={onOpen} className="w-full bg-ink-850 rounded-2xl p-4 shadow-sm border border-line flex items-center justify-between gap-3 text-left">
     <div className="min-w-0">
-      <div className="font-bold text-sm text-slate-900 leading-tight truncate">{practice.name || "Untitled practice"}</div>
-      <div className="text-[11px] text-slate-500 mt-0.5 truncate">{practice.blocks?.length || 0} drill{(practice.blocks?.length || 0) === 1 ? "" : "s"}{(practice.blocks || []).reduce((s, b) => s + parseBlockMin(b.dur), 0) > 0 ? ` · ${(practice.blocks || []).reduce((s, b) => s + parseBlockMin(b.dur), 0)} min` : ""}{practice.desc ? ` · ${practice.desc}` : ""}</div>
+      <div className="font-bold text-sm text-white leading-tight truncate">{practice.name || "Untitled practice"}</div>
+      <div className="text-[11px] text-zinc-400 mt-0.5 truncate">{practice.blocks?.length || 0} drill{(practice.blocks?.length || 0) === 1 ? "" : "s"}{(practice.blocks || []).reduce((s, b) => s + parseBlockMin(b.dur), 0) > 0 ? ` · ${(practice.blocks || []).reduce((s, b) => s + parseBlockMin(b.dur), 0)} min` : ""}{practice.desc ? ` · ${practice.desc}` : ""}</div>
     </div>
     <div className="flex items-center gap-2 flex-shrink-0">
       {planPublished(practice) && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>Published</span>}
-      <ChevronRight className="w-4 h-4 text-slate-300" />
+      <ChevronRight className="w-4 h-4 text-zinc-500" />
     </div>
   </button>
 );
@@ -686,33 +686,33 @@ export const PracticeDetail = ({ practice, drills, canEdit, onSave, onDelete, on
 
   return (
     <div className="px-5 pb-4 space-y-4">
-      <button onClick={handleBack} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Back</button>
+      <button onClick={handleBack} className="text-xs font-semibold text-zinc-400 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Back</button>
 
       {canEdit ? (
         <>
-          <input value={name} onChange={(e) => { setName(e.target.value); setDirty(true); }} placeholder="Practice name" className="w-full text-xl font-bold text-slate-900 bg-transparent focus:outline-none border-b border-transparent focus:border-slate-200 pb-1" />
-          <input value={desc} onChange={(e) => { setDesc(e.target.value); setDirty(true); }} placeholder="Short description (optional)" className="w-full text-sm text-slate-600 bg-transparent focus:outline-none" />
-          <input list="practice-cats" value={cat} onChange={(e) => { setCat(e.target.value); setDirty(true); }} placeholder="Category (e.g. Technical, Game Prep)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+          <input value={name} onChange={(e) => { setName(e.target.value); setDirty(true); }} placeholder="Practice name" className="w-full text-xl font-bold text-white bg-transparent focus:outline-none border-b border-transparent focus:border-line pb-1" />
+          <input value={desc} onChange={(e) => { setDesc(e.target.value); setDirty(true); }} placeholder="Short description (optional)" className="w-full text-sm text-zinc-300 bg-transparent focus:outline-none" />
+          <input list="practice-cats" value={cat} onChange={(e) => { setCat(e.target.value); setDirty(true); }} placeholder="Category (e.g. Technical, Game Prep)" className="w-full border border-line rounded-lg px-3 py-2 text-sm" />
           <datalist id="practice-cats">{catOptions.map((c) => <option key={c} value={c} />)}</datalist>
         </>
       ) : (
-        <><h2 className="text-xl font-bold text-slate-900">{name || "Untitled"}</h2>{cat && <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>{cat}</span>}{desc && <p className="text-sm text-slate-600">{desc}</p>}</>
+        <><h2 className="text-xl font-bold text-white">{name || "Untitled"}</h2>{cat && <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>{cat}</span>}{desc && <p className="text-sm text-zinc-300">{desc}</p>}</>
       )}
 
       {/* Timeline total — running minutes vs the session target. */}
-      <div className="bg-white rounded-2xl px-4 py-3 shadow-sm border border-slate-100">
+      <div className="bg-ink-850 rounded-2xl px-4 py-3 shadow-sm border border-line">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-slate-700">Session total</span>
-          <span className={`text-sm font-bold ${totalMin > targetMin ? "text-red-600" : "text-slate-900"}`}>{totalMin} / {targetMin} min</span>
+          <span className="text-xs font-bold text-zinc-200">Session total</span>
+          <span className={`text-sm font-bold ${totalMin > targetMin ? "text-red-400" : "text-white"}`}>{totalMin} / {targetMin} min</span>
         </div>
-        <div className="h-2 rounded-full bg-slate-100 overflow-hidden mt-2">
+        <div className="h-2 rounded-full bg-ink-800 overflow-hidden mt-2">
           <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, (totalMin / Math.max(1, targetMin)) * 100)}%`, backgroundColor: totalMin > targetMin ? "#DC2626" : COLORS.success }} />
         </div>
-        {totalMin > targetMin && <p className="text-[11px] font-semibold text-red-600 mt-1.5">Over the planned length by {totalMin - targetMin} min — trim a block.</p>}
+        {totalMin > targetMin && <p className="text-[11px] font-semibold text-red-400 mt-1.5">Over the planned length by {totalMin - targetMin} min — trim a block.</p>}
         {canEdit && (
-          <label className="flex items-center gap-2 mt-2 text-[11px] font-semibold text-slate-500">
+          <label className="flex items-center gap-2 mt-2 text-[11px] font-semibold text-zinc-400">
             Target length
-            <input type="number" min={10} max={240} value={targetMin} onChange={(e) => { setTargetMin(Number(e.target.value) || 90); setDirty(true); }} className="w-16 border border-slate-200 rounded-lg px-2 py-1 text-xs text-center" /> min
+            <input type="number" min={10} max={240} value={targetMin} onChange={(e) => { setTargetMin(Number(e.target.value) || 90); setDirty(true); }} className="w-16 border border-line rounded-lg px-2 py-1 text-xs text-center" /> min
           </label>
         )}
       </div>
@@ -720,51 +720,51 @@ export const PracticeDetail = ({ practice, drills, canEdit, onSave, onDelete, on
       {blocks.length === 0 ? (
         canEdit ? (
           <div className="space-y-2">
-            <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">Start from a template</p>
+            <p className="text-[11px] font-black uppercase tracking-wider text-zinc-500">Start from a template</p>
             {SESSION_TEMPLATES.map((t) => (
-              <button key={t.name} onClick={() => applyTemplate(t)} className="w-full bg-white rounded-2xl p-3 shadow-sm border border-slate-100 text-left">
-                <div className="text-sm font-bold text-slate-900">{t.name}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">{t.blocks.map((b) => `${b.name} ${b.dur}'`).join(" · ")}</div>
+              <button key={t.name} onClick={() => applyTemplate(t)} className="w-full bg-ink-850 rounded-2xl p-3 shadow-sm border border-line text-left">
+                <div className="text-sm font-bold text-white">{t.name}</div>
+                <div className="text-[11px] text-zinc-400 mt-0.5">{t.blocks.map((b) => `${b.name} ${b.dur}'`).join(" · ")}</div>
               </button>
             ))}
-            <p className="text-[11px] text-slate-400 text-center pt-1">…or add drills below and build it block by block.</p>
+            <p className="text-[11px] text-zinc-500 text-center pt-1">…or add drills below and build it block by block.</p>
           </div>
         ) : (
-          <p className="text-sm text-slate-400 italic text-center py-6">No drills yet.</p>
+          <p className="text-sm text-zinc-500 italic text-center py-6">No drills yet.</p>
         )
       ) : (
         <ul className="space-y-2">
           {blocks.map((b, i) => {
             const d = drillById(b.drillId);
             return (
-              <li key={i} className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100">
+              <li key={i} className="bg-ink-850 rounded-2xl p-3 shadow-sm border border-line">
                 <div className="flex items-center gap-2.5">
                   <span className="flex-shrink-0 w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center text-white" style={{ backgroundColor: COLORS.primary }}>{i + 1}</span>
-                  {d ? <DrillThumb d={d} className="w-9 h-9" /> : <button onClick={() => canEdit && setPickForBlock(i)} className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0" aria-label="Pick a drill"><Plus className="w-4 h-4 text-slate-400" /></button>}
+                  {d ? <DrillThumb d={d} className="w-9 h-9" /> : <button onClick={() => canEdit && setPickForBlock(i)} className="w-9 h-9 rounded-lg bg-ink-800 flex items-center justify-center flex-shrink-0" aria-label="Pick a drill"><Plus className="w-4 h-4 text-zinc-500" /></button>}
                   <button onClick={() => d && setViewDrill(d)} className="flex-1 min-w-0 text-left">
-                    <div className="font-semibold text-sm text-slate-900 leading-tight truncate">{b.name || "Pick a drill"}</div>
-                    <div className="text-[10px] text-slate-500">{b.phase ? `${b.phase} · ` : ""}{b.cat}{b.dur ? ` · ${b.dur} min` : ""}{!d && b.drillId ? " · (drill deleted)" : ""}</div>
+                    <div className="font-semibold text-sm text-white leading-tight truncate">{b.name || "Pick a drill"}</div>
+                    <div className="text-[10px] text-zinc-400">{b.phase ? `${b.phase} · ` : ""}{b.cat}{b.dur ? ` · ${b.dur} min` : ""}{!d && b.drillId ? " · (drill deleted)" : ""}</div>
                   </button>
                   {canEdit && (
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <button onClick={() => moveBlock(i, -1)} disabled={i === 0} aria-label={`Move ${b.name || "block"} up`} className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
-                      <button onClick={() => moveBlock(i, 1)} disabled={i === blocks.length - 1} aria-label={`Move ${b.name || "block"} down`} className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
-                      <button onClick={() => removeBlock(i)} aria-label={`Remove ${b.name || "block"}`} className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                      <button onClick={() => moveBlock(i, -1)} disabled={i === 0} aria-label={`Move ${b.name || "block"} up`} className="w-9 h-11 flex items-center justify-center text-zinc-500 hover:text-zinc-300 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
+                      <button onClick={() => moveBlock(i, 1)} disabled={i === blocks.length - 1} aria-label={`Move ${b.name || "block"} down`} className="w-9 h-11 flex items-center justify-center text-zinc-500 hover:text-zinc-300 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
+                      <button onClick={() => removeBlock(i)} aria-label={`Remove ${b.name || "block"}`} className="w-9 h-11 flex items-center justify-center text-zinc-500 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   )}
                 </div>
                 {canEdit ? (
                   <div className="grid grid-cols-3 gap-2 mt-2">
-                    <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                      <input type="number" min={0} value={b.dur || ""} onChange={(e) => setBlock(i, "dur", e.target.value)} placeholder="Min" aria-label="Minutes" className="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center" /> min
+                    <label className="flex items-center gap-1 text-[11px] font-semibold text-zinc-400">
+                      <input type="number" min={0} value={b.dur || ""} onChange={(e) => setBlock(i, "dur", e.target.value)} placeholder="Min" aria-label="Minutes" className="w-full min-w-0 border border-line rounded-lg px-2 py-1.5 text-xs text-center" /> min
                     </label>
-                    <select value={b.phase || ""} onChange={(e) => setBlock(i, "phase", e.target.value)} aria-label="Phase" className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white">
+                    <select value={b.phase || ""} onChange={(e) => setBlock(i, "phase", e.target.value)} aria-label="Phase" className="border border-line rounded-lg px-2 py-1.5 text-xs bg-ink-850">
                       <option value="">Phase…</option>
                       {SESSION_PHASES.map((p) => <option key={p} value={p}>{p}</option>)}
                     </select>
-                    <input value={b.notes || ""} onChange={(e) => setBlock(i, "notes", e.target.value)} placeholder="Notes (optional)" aria-label="Notes" className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs" />
+                    <input value={b.notes || ""} onChange={(e) => setBlock(i, "notes", e.target.value)} placeholder="Notes (optional)" aria-label="Notes" className="border border-line rounded-lg px-2 py-1.5 text-xs" />
                   </div>
-                ) : (b.notes ? <div className="text-[11px] text-slate-600 mt-1.5 pl-[34px]">{b.notes}</div> : null)}
+                ) : (b.notes ? <div className="text-[11px] text-zinc-300 mt-1.5 pl-[34px]">{b.notes}</div> : null)}
               </li>
             );
           })}
@@ -772,19 +772,19 @@ export const PracticeDetail = ({ practice, drills, canEdit, onSave, onDelete, on
       )}
 
       {/* Export / share: a printable PDF of every block in order. */}
-      <button onClick={() => setPrintOpen(true)} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-slate-200 text-slate-700 bg-white"><Printer className="w-3.5 h-3.5" /> Export / Share PDF</button>
+      <button onClick={() => setPrintOpen(true)} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-line text-zinc-200 bg-ink-850"><Printer className="w-3.5 h-3.5" /> Export / Share PDF</button>
 
       {canEdit && (
         <>
-          <button onClick={() => setPicker(true)} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-slate-200 text-slate-700 bg-white"><Plus className="w-3.5 h-3.5" /> Add drill</button>
-          <label className="flex items-center justify-between bg-white rounded-2xl px-4 py-3 shadow-sm border border-slate-100">
-            <span className="text-sm font-semibold text-slate-700">Published to players <span className="block text-[11px] font-normal text-slate-500">Off = only coaches see this plan</span></span>
-            <button type="button" role="switch" aria-checked={published} onClick={() => { setPublished(!published); setDirty(true); }} aria-label="Published to players" className="flex-shrink-0 w-11 h-6 rounded-full transition-colors relative bg-slate-200" style={published ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${published ? "left-[22px]" : "left-0.5"}`} /></button>
+          <button onClick={() => setPicker(true)} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-line text-zinc-200 bg-ink-850"><Plus className="w-3.5 h-3.5" /> Add drill</button>
+          <label className="flex items-center justify-between bg-ink-850 rounded-2xl px-4 py-3 shadow-sm border border-line">
+            <span className="text-sm font-semibold text-zinc-200">Published to players <span className="block text-[11px] font-normal text-zinc-400">Off = only coaches see this plan</span></span>
+            <button type="button" role="switch" aria-checked={published} onClick={() => { setPublished(!published); setDirty(true); }} aria-label="Published to players" className="flex-shrink-0 w-11 h-6 rounded-full transition-colors relative bg-ink-700" style={published ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-ink-850 shadow transition-all ${published ? "left-[22px]" : "left-0.5"}`} /></button>
           </label>
-          <button onClick={confirmDelete} className="w-full py-2 text-[11px] font-semibold text-red-500 hover:text-red-600">Delete practice</button>
+          <button onClick={confirmDelete} className="w-full py-2 text-[11px] font-semibold text-red-500 hover:text-red-400">Delete practice</button>
         </>
       )}
-      {dirty && canEdit && <p className="text-[10px] text-slate-500 text-center">Saving…</p>}
+      {dirty && canEdit && <p className="text-[10px] text-zinc-400 text-center">Saving…</p>}
       {!dirty && saveErr && <p className="text-[10px] text-red-500 font-semibold text-center">{saveErr}</p>}
       {picker && <DrillPicker drills={drills} onPick={addBlock} onClose={() => setPicker(false)} />}
       {pickForBlock !== null && <DrillPicker drills={drills} onPick={(d) => fillBlock(pickForBlock, d)} onClose={() => setPickForBlock(null)} />}
@@ -815,10 +815,10 @@ export const PracticesView = ({ practices, drills, canEdit, add, update, del, in
     <div className="px-5 space-y-3">
       {canEdit && !hideCreate ? (
         creating ? (
-          <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2">
-            <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder="Practice name (e.g. Tuesday Session)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+          <div className="bg-ink-850 rounded-2xl p-3 shadow-sm border border-line space-y-2">
+            <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder="Practice name (e.g. Tuesday Session)" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
             <div className="flex gap-2">
-              <button onClick={() => { setCreating(false); setNewName(""); }} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Cancel</button>
+              <button onClick={() => { setCreating(false); setNewName(""); }} className="flex-1 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300">Cancel</button>
               <button onClick={create} className="flex-1 py-2 rounded-full text-xs font-bold text-white" style={{ backgroundColor: COLORS.primary }}>Create</button>
             </div>
           </div>
@@ -831,18 +831,18 @@ export const PracticesView = ({ practices, drills, canEdit, add, update, del, in
         <div className="overflow-x-auto -mx-5 px-5">
           <div className="flex gap-2 w-max">
             {cats.map((c) => (
-              <button key={c} onClick={() => setCat(c)} className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap ${cat === c ? "text-white" : "bg-white text-slate-600 border border-slate-200"}`} style={cat === c ? { backgroundColor: COLORS.primary } : {}}>{c}</button>
+              <button key={c} onClick={() => setCat(c)} className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap ${cat === c ? "text-white" : "bg-ink-850 text-zinc-300 border border-line"}`} style={cat === c ? { backgroundColor: COLORS.primary } : {}}>{c}</button>
             ))}
           </div>
         </div>
       )}
 
       {filtered.length > 0 && (
-        <button onClick={() => setPrintAllOpen(true)} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-slate-200 text-slate-700 bg-white"><Printer className="w-3.5 h-3.5" /> Export all practices</button>
+        <button onClick={() => setPrintAllOpen(true)} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-line text-zinc-200 bg-ink-850"><Printer className="w-3.5 h-3.5" /> Export all practices</button>
       )}
 
       {isLoading(practices) ? <LoadingNote /> : filtered.length === 0 ? (
-        <p className="text-sm text-slate-400 italic text-center py-6">No practices{cat !== "All" ? ` in ${cat}` : ""} yet.</p>
+        <p className="text-sm text-zinc-500 italic text-center py-6">No practices{cat !== "All" ? ` in ${cat}` : ""} yet.</p>
       ) : (
         <ul className="space-y-2">{filtered.map((p) => <li key={p.id}><PracticeCard practice={p} onOpen={() => setOpenId(p.id)} /></li>)}</ul>
       )}
@@ -854,17 +854,17 @@ export const PracticesView = ({ practices, drills, canEdit, add, update, del, in
 // Pick a practice for a program day.
 export const PracticePicker = ({ practices, onPick, onClose }) => (
   <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose}>
-    <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-      <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
-        <h3 className="text-base font-bold text-slate-900">Pick a practice</h3>
-        <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
+    <div className="bg-ink-850 rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="sticky top-0 bg-ink-850 border-b border-line px-5 py-3 flex items-center justify-between z-10">
+        <h3 className="text-base font-bold text-white">Pick a practice</h3>
+        <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
       </div>
       <div className="p-5 space-y-2">
-        {practices.length === 0 && <p className="text-sm text-slate-400 italic text-center py-6">No practices yet — build one in the Practices tab first.</p>}
+        {practices.length === 0 && <p className="text-sm text-zinc-500 italic text-center py-6">No practices yet — build one in the Practices tab first.</p>}
         {practices.map((p) => (
-          <button key={p.id} onClick={() => onPick(p)} className="w-full bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex items-center justify-between gap-2 hover:bg-slate-50 text-left">
-            <div className="min-w-0"><div className="text-sm font-semibold text-slate-900 truncate">{p.name}</div><div className="text-[10px] text-slate-500">{p.blocks?.length || 0} drills</div></div>
-            <Plus className="w-4 h-4 text-slate-400 flex-shrink-0" />
+          <button key={p.id} onClick={() => onPick(p)} className="w-full bg-ink-850 rounded-2xl p-3 shadow-sm border border-line flex items-center justify-between gap-2 hover:bg-ink-800 text-left">
+            <div className="min-w-0"><div className="text-sm font-semibold text-white truncate">{p.name}</div><div className="text-[10px] text-zinc-400">{p.blocks?.length || 0} drills</div></div>
+            <Plus className="w-4 h-4 text-zinc-500 flex-shrink-0" />
           </button>
         ))}
       </div>
@@ -873,19 +873,19 @@ export const PracticePicker = ({ practices, onPick, onClose }) => (
 );
 
 export const ProgramCard = ({ program, onOpen, onCopy }) => (
-  <div className="w-full bg-white rounded-2xl shadow-sm border border-slate-100 flex items-center gap-1 pr-2">
+  <div className="w-full bg-ink-850 rounded-2xl shadow-sm border border-line flex items-center gap-1 pr-2">
     <button onClick={onOpen} className="flex-1 min-w-0 p-4 flex items-center justify-between gap-3 text-left">
       <div className="min-w-0">
-        <div className="font-bold text-sm text-slate-900 leading-tight truncate">{program.name || "Untitled program"}</div>
-        <div className="text-[11px] text-slate-500 mt-0.5 truncate">{program.days?.length || 0} day{(program.days?.length || 0) === 1 ? "" : "s"}{program.desc ? ` · ${program.desc}` : ""}{program.createdByName ? ` · ${program.createdByName}` : ""}{program.fromTeam ? ` · ${program.fromTeam}` : ""}</div>
+        <div className="font-bold text-sm text-white leading-tight truncate">{program.name || "Untitled program"}</div>
+        <div className="text-[11px] text-zinc-400 mt-0.5 truncate">{program.days?.length || 0} day{(program.days?.length || 0) === 1 ? "" : "s"}{program.desc ? ` · ${program.desc}` : ""}{program.createdByName ? ` · ${program.createdByName}` : ""}{program.fromTeam ? ` · ${program.fromTeam}` : ""}</div>
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
-        {program.shared && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Shared</span>}
+        {program.shared && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Shared</span>}
         {program.published && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>Published</span>}
-        <ChevronRight className="w-4 h-4 text-slate-300" />
+        <ChevronRight className="w-4 h-4 text-zinc-500" />
       </div>
     </button>
-    {onCopy && <button onClick={onCopy} title={program.fromTeam ? "Copy to my team" : "Copy this program"} aria-label={program.fromTeam ? "Copy program to my team" : "Copy program"} className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><Copy className="w-4 h-4 text-slate-500" /></button>}
+    {onCopy && <button onClick={onCopy} title={program.fromTeam ? "Copy to my team" : "Copy this program"} aria-label={program.fromTeam ? "Copy program to my team" : "Copy program"} className="w-11 h-11 rounded-full bg-ink-800 flex items-center justify-center flex-shrink-0"><Copy className="w-4 h-4 text-zinc-400" /></button>}
   </div>
 );
 
@@ -896,15 +896,15 @@ const sessionSummary = (p) => {
   return { count: blocks.length, min, names: blocks.slice(0, 3).map((b) => b.name).filter(Boolean).join(" · ") + (blocks.length > 3 ? ` +${blocks.length - 3} more` : "") };
 };
 const DaySession = ({ p, missing, loading, onOpen }) => {
-  if (!p) return <div className="text-[12px] text-slate-500 py-1">{loading ? "Loading…" : missing ? "This day's session was deleted." : "Rest day — no session."}</div>;
+  if (!p) return <div className="text-[12px] text-zinc-400 py-1">{loading ? "Loading…" : missing ? "This day's session was deleted." : "Rest day — no session."}</div>;
   const s = sessionSummary(p);
   return (
-    <button onClick={onOpen} className="w-full text-left rounded-xl border border-slate-200 bg-slate-50 active:bg-slate-100 px-3 py-2.5 flex items-center gap-3">
+    <button onClick={onOpen} className="w-full text-left rounded-xl border border-line bg-ink-800 active:bg-ink-800 px-3 py-2.5 flex items-center gap-3">
       <Layers className="w-4 h-4 flex-shrink-0" style={{ color: COLORS.accent }} />
       <span className="flex-1 min-w-0">
-        <span className="block text-sm font-bold text-slate-900 truncate">{p.name || "Training session"}</span>
-        <span className="block text-[11px] text-slate-500">{s.count} drill{s.count === 1 ? "" : "s"}{s.min ? ` · ${s.min} min` : ""}</span>
-        {s.names && <span className="block text-[11px] text-slate-400 truncate">{s.names}</span>}
+        <span className="block text-sm font-bold text-white truncate">{p.name || "Training session"}</span>
+        <span className="block text-[11px] text-zinc-400">{s.count} drill{s.count === 1 ? "" : "s"}{s.min ? ` · ${s.min} min` : ""}</span>
+        {s.names && <span className="block text-[11px] text-zinc-500 truncate">{s.names}</span>}
       </span>
       <span className="text-[11px] font-bold flex items-center flex-shrink-0" style={{ color: COLORS.primary }}>Open <ChevronRight className="w-3.5 h-3.5" /></span>
     </button>
@@ -956,45 +956,45 @@ export const ProgramDetail = ({ program, practices, drills = [], updatePractice,
 
   return (
     <div className="px-5 pb-4 space-y-4">
-      <button onClick={handleBack} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Back</button>
+      <button onClick={handleBack} className="text-xs font-semibold text-zinc-400 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Back</button>
 
       {canEdit ? (
         <>
-          <input value={name} onChange={(e) => { setName(e.target.value); setDirty(true); }} placeholder="Program name (e.g. Preseason Week 1)" className="w-full text-xl font-bold text-slate-900 bg-transparent focus:outline-none border-b border-transparent focus:border-slate-200 pb-1" />
-          <input value={desc} onChange={(e) => { setDesc(e.target.value); setDirty(true); }} placeholder="Short description (optional)" className="w-full text-sm text-slate-600 bg-transparent focus:outline-none" />
+          <input value={name} onChange={(e) => { setName(e.target.value); setDirty(true); }} placeholder="Program name (e.g. Preseason Week 1)" className="w-full text-xl font-bold text-white bg-transparent focus:outline-none border-b border-transparent focus:border-line pb-1" />
+          <input value={desc} onChange={(e) => { setDesc(e.target.value); setDirty(true); }} placeholder="Short description (optional)" className="w-full text-sm text-zinc-300 bg-transparent focus:outline-none" />
         </>
       ) : (
-        <><h2 className="text-xl font-bold text-slate-900">{name || "Untitled"}</h2>{desc && <p className="text-sm text-slate-600">{desc}</p>}</>
+        <><h2 className="text-xl font-bold text-white">{name || "Untitled"}</h2>{desc && <p className="text-sm text-zinc-300">{desc}</p>}</>
       )}
 
       {days.length === 0 ? (
-        <p className="text-sm text-slate-400 italic text-center py-6">No days yet.{canEdit ? " Add one below." : ""}</p>
+        <p className="text-sm text-zinc-500 italic text-center py-6">No days yet.{canEdit ? " Add one below." : ""}</p>
       ) : (
         <ul className="space-y-2">
           {days.map((day, i) => {
             const p = practiceById(day.practiceId);
             return (
-              <li key={i} className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2">
+              <li key={i} className="bg-ink-850 rounded-2xl p-3 shadow-sm border border-line space-y-2">
                 <div className="flex items-center gap-2.5">
                   <span className="flex-shrink-0 w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center text-white" style={{ backgroundColor: COLORS.primary }}>{i + 1}</span>
                   {canEdit
-                    ? <input value={day.label || ""} onChange={(e) => setDay(i, "label", e.target.value)} placeholder={`Day ${i + 1}`} aria-label={`Day ${i + 1} name`} className="flex-1 min-w-0 text-sm font-semibold text-slate-900 bg-transparent focus:outline-none border-b border-transparent focus:border-slate-200" />
-                    : <span className="flex-1 min-w-0 text-sm font-semibold text-slate-900 truncate">{day.label || `Day ${i + 1}`}</span>}
+                    ? <input value={day.label || ""} onChange={(e) => setDay(i, "label", e.target.value)} placeholder={`Day ${i + 1}`} aria-label={`Day ${i + 1} name`} className="flex-1 min-w-0 text-sm font-semibold text-white bg-transparent focus:outline-none border-b border-transparent focus:border-line" />
+                    : <span className="flex-1 min-w-0 text-sm font-semibold text-white truncate">{day.label || `Day ${i + 1}`}</span>}
                   {canEdit && (
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <button onClick={() => moveDay(i, -1)} disabled={i === 0} aria-label="Move day up" className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
-                      <button onClick={() => moveDay(i, 1)} disabled={i === days.length - 1} aria-label="Move day down" className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
-                      <button onClick={() => removeDay(i)} aria-label="Remove day" className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                      <button onClick={() => moveDay(i, -1)} disabled={i === 0} aria-label="Move day up" className="w-9 h-11 flex items-center justify-center text-zinc-500 hover:text-zinc-300 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
+                      <button onClick={() => moveDay(i, 1)} disabled={i === days.length - 1} aria-label="Move day down" className="w-9 h-11 flex items-center justify-center text-zinc-500 hover:text-zinc-300 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
+                      <button onClick={() => removeDay(i)} aria-label="Remove day" className="w-9 h-11 flex items-center justify-center text-zinc-500 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   )}
                 </div>
                 <div className="pl-[34px] space-y-1.5">
                   <DaySession p={p} missing={Boolean(day.practiceId)} loading={isLoading(practices)} onOpen={() => setSessionId(p.id)} />
-                  {day.note && !canEdit && <div className="text-[11px] text-slate-500">{day.note}</div>}
+                  {day.note && !canEdit && <div className="text-[11px] text-zinc-400">{day.note}</div>}
                   {canEdit && (
                     <div className="flex items-center gap-2">
-                      <button onClick={() => setPickFor(i)} className="min-h-[44px] text-xs font-semibold px-3 rounded-full border border-slate-200 bg-white text-slate-700 flex-shrink-0">{p ? "Change session" : "Pick session"}</button>
-                      <input value={day.note || ""} onChange={(e) => setDay(i, "note", e.target.value)} placeholder="Note (optional)" aria-label={`Day ${i + 1} note`} className="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-2 text-xs" />
+                      <button onClick={() => setPickFor(i)} className="min-h-[44px] text-xs font-semibold px-3 rounded-full border border-line bg-ink-850 text-zinc-200 flex-shrink-0">{p ? "Change session" : "Pick session"}</button>
+                      <input value={day.note || ""} onChange={(e) => setDay(i, "note", e.target.value)} placeholder="Note (optional)" aria-label={`Day ${i + 1} note`} className="flex-1 min-w-0 border border-line rounded-lg px-2 py-2 text-xs" />
                     </div>
                   )}
                 </div>
@@ -1006,22 +1006,22 @@ export const ProgramDetail = ({ program, practices, drills = [], updatePractice,
 
       {canEdit && (
         <>
-          <button onClick={addDay} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-slate-200 text-slate-700 bg-white"><Plus className="w-3.5 h-3.5" /> Add day</button>
+          <button onClick={addDay} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-line text-zinc-200 bg-ink-850"><Plus className="w-3.5 h-3.5" /> Add day</button>
           <button onClick={() => onAssign({ ...program, name, days })} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 text-white" style={{ backgroundColor: COLORS.accent, color: "#fff" }}><CalendarIcon className="w-3.5 h-3.5" /> Assign to calendar</button>
           {user?.isOrgAdmin && (
-            <label className="flex items-center justify-between bg-white rounded-2xl px-4 py-3 shadow-sm border border-slate-100">
-              <span className="text-sm font-semibold text-slate-700">Shared curriculum <span className="block text-[11px] font-normal text-slate-500">Coaches of every team see it and can copy it to their team</span></span>
-              <button type="button" role="switch" aria-checked={shared} onClick={() => { setShared(!shared); setDirty(true); }} aria-label="Shared curriculum" className="flex-shrink-0 w-11 h-6 rounded-full transition-colors relative bg-slate-200" style={shared ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${shared ? "left-[22px]" : "left-0.5"}`} /></button>
+            <label className="flex items-center justify-between bg-ink-850 rounded-2xl px-4 py-3 shadow-sm border border-line">
+              <span className="text-sm font-semibold text-zinc-200">Shared curriculum <span className="block text-[11px] font-normal text-zinc-400">Coaches of every team see it and can copy it to their team</span></span>
+              <button type="button" role="switch" aria-checked={shared} onClick={() => { setShared(!shared); setDirty(true); }} aria-label="Shared curriculum" className="flex-shrink-0 w-11 h-6 rounded-full transition-colors relative bg-ink-700" style={shared ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-ink-850 shadow transition-all ${shared ? "left-[22px]" : "left-0.5"}`} /></button>
             </label>
           )}
-          <label className="flex items-center justify-between bg-white rounded-2xl px-4 py-3 shadow-sm border border-slate-100">
-            <span className="text-sm font-semibold text-slate-700">Published to players <span className="block text-[11px] font-normal text-slate-500">Turns every practice plan in this program on or off for players</span></span>
-            <button type="button" role="switch" aria-checked={published} onClick={() => { setPublished(!published); setDirty(true); }} aria-label="Published to players" className="flex-shrink-0 w-11 h-6 rounded-full transition-colors relative bg-slate-200" style={published ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${published ? "left-[22px]" : "left-0.5"}`} /></button>
+          <label className="flex items-center justify-between bg-ink-850 rounded-2xl px-4 py-3 shadow-sm border border-line">
+            <span className="text-sm font-semibold text-zinc-200">Published to players <span className="block text-[11px] font-normal text-zinc-400">Turns every practice plan in this program on or off for players</span></span>
+            <button type="button" role="switch" aria-checked={published} onClick={() => { setPublished(!published); setDirty(true); }} aria-label="Published to players" className="flex-shrink-0 w-11 h-6 rounded-full transition-colors relative bg-ink-700" style={published ? { backgroundColor: COLORS.success } : {}}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-ink-850 shadow transition-all ${published ? "left-[22px]" : "left-0.5"}`} /></button>
           </label>
-          <button onClick={confirmDelete} className="w-full py-2 text-[11px] font-semibold text-red-500 hover:text-red-600">Delete program</button>
+          <button onClick={confirmDelete} className="w-full py-2 text-[11px] font-semibold text-red-500 hover:text-red-400">Delete program</button>
         </>
       )}
-      {dirty && canEdit && <p className="text-[10px] text-slate-500 text-center">Saving…</p>}
+      {dirty && canEdit && <p className="text-[10px] text-zinc-400 text-center">Saving…</p>}
       {!dirty && saveErr && <p className="text-[10px] text-red-500 font-semibold text-center">{saveErr}</p>}
       {pickFor !== null && <PracticePicker practices={practices} onPick={(p) => { setDay(pickFor, "practiceId", p.id); setPickFor(null); }} onClose={() => setPickFor(null)} />}
     </div>
@@ -1044,26 +1044,26 @@ const SharedProgramPreview = ({ program, loadPlans, drills = [], onCopy, onBack 
   if (session) return <PracticeDetail key={session.id} practice={session} drills={drills} canEdit={false} onBack={() => setSessionId(null)} />;
   return (
     <div className="px-5 pb-4 space-y-4">
-      <button onClick={onBack} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Back</button>
+      <button onClick={onBack} className="text-xs font-semibold text-zinc-400 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Back</button>
       <div>
-        <h2 className="text-xl font-bold text-slate-900">{program.name || "Untitled program"}</h2>
-        <p className="text-[11px] text-slate-500 mt-0.5">Shared by {program.createdByName || "a coach"} · {program.fromTeam}</p>
-        {program.desc && <p className="text-sm text-slate-600 mt-1">{program.desc}</p>}
+        <h2 className="text-xl font-bold text-white">{program.name || "Untitled program"}</h2>
+        <p className="text-[11px] text-zinc-400 mt-0.5">Shared by {program.createdByName || "a coach"} · {program.fromTeam}</p>
+        {program.desc && <p className="text-sm text-zinc-300 mt-1">{program.desc}</p>}
       </div>
       <button onClick={onCopy} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: COLORS.primary }}><Copy className="w-3.5 h-3.5" /> Copy to my team</button>
-      {days.length === 0 ? <p className="text-sm text-slate-400 italic text-center py-6">No days in this program yet.</p> : (
+      {days.length === 0 ? <p className="text-sm text-zinc-500 italic text-center py-6">No days in this program yet.</p> : (
         <ul className="space-y-2">
           {days.map((day, i) => {
             const p = (plans || []).find((x) => x.id === day.practiceId);
             return (
-              <li key={i} className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100">
+              <li key={i} className="bg-ink-850 rounded-2xl p-3 shadow-sm border border-line">
                 <div className="flex items-center gap-2.5">
                   <span className="flex-shrink-0 w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center text-white" style={{ backgroundColor: COLORS.primary }}>{i + 1}</span>
-                  <span className="flex-1 min-w-0 text-sm font-semibold text-slate-900 truncate">{day.label || `Day ${i + 1}`}</span>
+                  <span className="flex-1 min-w-0 text-sm font-semibold text-white truncate">{day.label || `Day ${i + 1}`}</span>
                 </div>
                 <div className="mt-2 pl-[34px] space-y-1.5">
                   <DaySession p={p} missing={Boolean(day.practiceId) && plans !== null} loading={plans === null && Boolean(day.practiceId)} onOpen={() => setSessionId(p.id)} />
-                  {day.note && <div className="text-[11px] text-slate-500">{day.note}</div>}
+                  {day.note && <div className="text-[11px] text-zinc-400">{day.note}</div>}
                 </div>
               </li>
             );
@@ -1097,10 +1097,10 @@ export const ProgramsView = ({ programs, otherTeams = [], loadPlans, practices, 
     <div className="px-5 space-y-3">
       {canEdit ? (
         creating ? (
-          <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2">
-            <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder="Program name (e.g. Preseason Week 1)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
+          <div className="bg-ink-850 rounded-2xl p-3 shadow-sm border border-line space-y-2">
+            <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder="Program name (e.g. Preseason Week 1)" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
             <div className="flex gap-2">
-              <button onClick={() => { setCreating(false); setNewName(""); }} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Cancel</button>
+              <button onClick={() => { setCreating(false); setNewName(""); }} className="flex-1 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300">Cancel</button>
               <button onClick={create} className="flex-1 py-2 rounded-full text-xs font-bold text-white" style={{ backgroundColor: COLORS.primary }}>Create</button>
             </div>
           </div>
@@ -1113,20 +1113,20 @@ export const ProgramsView = ({ programs, otherTeams = [], loadPlans, practices, 
         canEdit ? (
           <div className="text-center py-8">
             <div className="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center mb-3" style={{ backgroundColor: COLORS.accentSoft }}><Goal className="w-6 h-6" style={{ color: COLORS.accent }} /></div>
-            <p className="text-sm text-slate-400 italic">Sequence your practices into a program, then assign dates to drop them on the calendar.</p>
+            <p className="text-sm text-zinc-500 italic">Sequence your practices into a program, then assign dates to drop them on the calendar.</p>
           </div>
         ) : null
       ) : (
         <div className="space-y-4">
           {sharedPrograms.length > 0 && (
             <div>
-              <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">Shared curriculum</h4>
+              <h4 className="text-[11px] font-black uppercase tracking-wider text-zinc-500 mb-2">Shared curriculum</h4>
               <ul className="space-y-2">{sharedPrograms.map((p) => <li key={p.id}><ProgramCard program={p} onOpen={() => (p.fromTeam ? setPreviewId(p.id) : setOpenId(p.id))} onCopy={canEdit ? () => onCopy?.(p) : undefined} /></li>)}</ul>
             </div>
           )}
           {myPrograms.length > 0 && (
             <div>
-              <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">My programs</h4>
+              <h4 className="text-[11px] font-black uppercase tracking-wider text-zinc-500 mb-2">My programs</h4>
               <ul className="space-y-2">{myPrograms.map((p) => <li key={p.id}><ProgramCard program={p} onOpen={() => setOpenId(p.id)} onCopy={canEdit ? () => onCopy?.(p) : undefined} /></li>)}</ul>
             </div>
           )}
@@ -1147,14 +1147,14 @@ export const PRACTICE_STARTERS = SESSION_TEMPLATES.map((t) => ({
 
 // One section row on the Practice home: title + a Create / Library split.
 export const SectionBanner = ({ icon: Icon, title, count, onCreate, onLibrary }) => (
-  <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+  <div className="bg-ink-850 rounded-2xl border border-line shadow-sm overflow-hidden">
     <div className="flex items-center gap-3 px-4 py-3">
       <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: COLORS.accentSoft }}><Icon className="w-5 h-5" style={{ color: COLORS.accent }} /></div>
-      <div className="flex-1 min-w-0"><div className="font-bold text-sm text-slate-900">{title}</div><div className="text-[11px] text-slate-500">{count}</div></div>
+      <div className="flex-1 min-w-0"><div className="font-bold text-sm text-white">{title}</div><div className="text-[11px] text-zinc-400">{count}</div></div>
     </div>
-    <div className="grid grid-cols-2 border-t border-slate-100">
+    <div className="grid grid-cols-2 border-t border-line">
       <button onClick={onCreate} className="py-2.5 text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: COLORS.primary }}><Plus className="w-3.5 h-3.5" /> Create</button>
-      <button onClick={onLibrary} className="py-2.5 text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center justify-center gap-1.5"><Layers className="w-3.5 h-3.5" style={{ color: COLORS.accent }} /> Library</button>
+      <button onClick={onLibrary} className="py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-200 flex items-center justify-center gap-1.5"><Layers className="w-3.5 h-3.5" style={{ color: COLORS.accent }} /> Library</button>
     </div>
   </div>
 );
@@ -1163,14 +1163,14 @@ export const SectionBanner = ({ icon: Icon, title, count, onCreate, onLibrary })
 export const NewPracticeChooser = ({ practices, onCreate }) => (
   <div className="px-5 pb-4 space-y-4">
     <div>
-      <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">Start from a template</h4>
+      <h4 className="text-[11px] font-black uppercase tracking-wider text-zinc-500 mb-2">Start from a template</h4>
       <div className="grid grid-cols-2 gap-2">
         {PRACTICE_STARTERS.map((t) => {
           const Icon = t.icon;
           return (
-            <button key={t.name} onClick={() => onCreate({ name: t.name, cat: t.cat, desc: t.desc, blocks: (t.blocks || []).map((b) => ({ ...b, drillId: "", notes: "" })), targetMin: t.targetMin || 90 })} className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex flex-col gap-2 text-left hover:bg-slate-50">
+            <button key={t.name} onClick={() => onCreate({ name: t.name, cat: t.cat, desc: t.desc, blocks: (t.blocks || []).map((b) => ({ ...b, drillId: "", notes: "" })), targetMin: t.targetMin || 90 })} className="bg-ink-850 rounded-2xl p-3 shadow-sm border border-line flex flex-col gap-2 text-left hover:bg-ink-800">
               <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ backgroundColor: `${t.color}1a` }}><Icon className="w-4 h-4" style={{ color: t.color }} /></div>
-              <div className="min-w-0"><div className="font-semibold text-sm text-slate-900 truncate">{t.name}</div><div className="text-[11px] text-slate-500 line-clamp-2 leading-snug">{t.desc}</div></div>
+              <div className="min-w-0"><div className="font-semibold text-sm text-white truncate">{t.name}</div><div className="text-[11px] text-zinc-400 line-clamp-2 leading-snug">{t.desc}</div></div>
             </button>
           );
         })}
@@ -1182,12 +1182,12 @@ export const NewPracticeChooser = ({ practices, onCreate }) => (
     </div>
     {practices.length > 0 && (
       <div>
-        <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">Copy from library</h4>
+        <h4 className="text-[11px] font-black uppercase tracking-wider text-zinc-500 mb-2">Copy from library</h4>
         <div className="space-y-2">
           {practices.map((p) => (
-            <button key={p.id} onClick={() => onCreate({ name: `${p.name} (copy)`, cat: p.cat || "", desc: p.desc || "", blocks: p.blocks || [] })} className="w-full bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex items-center justify-between gap-2 text-left hover:bg-slate-50">
-              <div className="min-w-0"><div className="text-sm font-semibold text-slate-900 truncate">{p.name}</div><div className="text-[10px] text-slate-500">{p.blocks?.length || 0} drills{p.cat ? ` · ${p.cat}` : ""}</div></div>
-              <Copy className="w-4 h-4 text-slate-400 flex-shrink-0" />
+            <button key={p.id} onClick={() => onCreate({ name: `${p.name} (copy)`, cat: p.cat || "", desc: p.desc || "", blocks: p.blocks || [] })} className="w-full bg-ink-850 rounded-2xl p-3 shadow-sm border border-line flex items-center justify-between gap-2 text-left hover:bg-ink-800">
+              <div className="min-w-0"><div className="text-sm font-semibold text-white truncate">{p.name}</div><div className="text-[10px] text-zinc-400">{p.blocks?.length || 0} drills{p.cat ? ` · ${p.cat}` : ""}</div></div>
+              <Copy className="w-4 h-4 text-zinc-500 flex-shrink-0" />
             </button>
           ))}
         </div>
@@ -1236,28 +1236,28 @@ export const AssignProgramModal = ({ program, practices, importEvents, onClose }
   };
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
-          <h3 className="text-base font-bold text-slate-900">Assign “{program.name}”</h3>
-          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
+      <div className="bg-ink-850 rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 bg-ink-850 border-b border-line px-5 py-3 flex items-center justify-between z-10">
+          <h3 className="text-base font-bold text-white">Assign “{program.name}”</h3>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <div className="p-5 space-y-3">
-          <p className="text-xs text-slate-500">Pick a date and time for each day. Other coaches will see these sessions on the calendar with the practice attached.</p>
+          <p className="text-xs text-zinc-400">Pick a date and time for each day. Other coaches will see these sessions on the calendar with the practice attached.</p>
           {program.days.map((day, i) => {
             const p = practiceById(day.practiceId);
             return (
-              <div key={i} className="bg-slate-50 rounded-2xl p-3 border border-slate-100 space-y-2">
-                <div className="text-sm font-bold text-slate-900">{day.label || `Day ${i + 1}`}{p ? ` — ${p.name}` : " — Rest day (not added to the calendar)"}</div>
+              <div key={i} className="bg-ink-800 rounded-2xl p-3 border border-line space-y-2">
+                <div className="text-sm font-bold text-white">{day.label || `Day ${i + 1}`}{p ? ` — ${p.name}` : " — Rest day (not added to the calendar)"}</div>
                 <div className={p ? "grid grid-cols-3 gap-2" : "hidden"}>
-                  <input type="date" value={days[i]?.date || ""} onChange={(e) => setDay(i, "date", e.target.value)} aria-label="Date" className="border border-slate-200 rounded-lg px-2 py-2 text-xs bg-white" />
-                  <input type="time" value={days[i]?.start || ""} onChange={(e) => setDay(i, "start", e.target.value)} aria-label="Start time" className="border border-slate-200 rounded-lg px-2 py-2 text-xs bg-white" />
-                  <input type="time" value={days[i]?.end || ""} onChange={(e) => setDay(i, "end", e.target.value)} aria-label="End time" className="border border-slate-200 rounded-lg px-2 py-2 text-xs bg-white" />
+                  <input type="date" value={days[i]?.date || ""} onChange={(e) => setDay(i, "date", e.target.value)} aria-label="Date" className="border border-line rounded-lg px-2 py-2 text-xs bg-ink-850" />
+                  <input type="time" value={days[i]?.start || ""} onChange={(e) => setDay(i, "start", e.target.value)} aria-label="Start time" className="border border-line rounded-lg px-2 py-2 text-xs bg-ink-850" />
+                  <input type="time" value={days[i]?.end || ""} onChange={(e) => setDay(i, "end", e.target.value)} aria-label="End time" className="border border-line rounded-lg px-2 py-2 text-xs bg-ink-850" />
                 </div>
               </div>
             );
           })}
           <div className="flex gap-2 pt-1">
-            <button onClick={onClose} className="flex-1 py-2.5 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Cancel</button>
+            <button onClick={onClose} className="flex-1 py-2.5 rounded-full bg-ink-800 text-xs font-bold text-zinc-300">Cancel</button>
             <button onClick={confirmAssign} disabled={busy} className="flex-1 py-2.5 rounded-full text-xs font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Adding…" : `Add ${program.days.filter((d) => d.practiceId).length} session${program.days.filter((d) => d.practiceId).length === 1 ? "" : "s"}`}</button>
           </div>
         </div>
@@ -1302,7 +1302,7 @@ export const PracticePage = ({ user, drills, addDrill, updateDrill, deleteDrill,
     return (
       <div className="pt-4 pb-4 space-y-5">
         <div className="px-5">
-          <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">Today</h3>
+          <h3 className="text-[11px] font-black uppercase tracking-wider text-zinc-500 mb-2">Today</h3>
           {todayPractice ? (
             <button onClick={() => go("practices", "library", todayPractice.id)} className="w-full text-left rounded-2xl p-4 shadow-sm" style={{ backgroundColor: COLORS.primary }}>
               <div className="text-xs font-semibold text-white/80">{todayEvent?.start ? formatHourTime(todayEvent.start) : "Today's session"}</div>
@@ -1310,9 +1310,9 @@ export const PracticePage = ({ user, drills, addDrill, updateDrill, deleteDrill,
               <div className="text-xs text-white/70 mt-0.5">{todayPractice.blocks?.length || 0} drill{(todayPractice.blocks?.length || 0) === 1 ? "" : "s"}{todayPractice.cat ? ` · ${todayPractice.cat}` : ""}</div>
             </button>
           ) : (
-            <div className="rounded-2xl p-5 border border-dashed border-slate-200 bg-white text-center">
-              <p className="text-sm text-slate-500 font-medium">No practice scheduled today.</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Assign a program to drop sessions onto the calendar.</p>
+            <div className="rounded-2xl p-5 border border-dashed border-line bg-ink-850 text-center">
+              <p className="text-sm text-zinc-400 font-medium">No practice scheduled today.</p>
+              <p className="text-[11px] text-zinc-500 mt-0.5">Assign a program to drop sessions onto the calendar.</p>
             </div>
           )}
         </div>
@@ -1331,8 +1331,8 @@ export const PracticePage = ({ user, drills, addDrill, updateDrill, deleteDrill,
   return (
     <div className="pt-3 pb-4">
       <div className="px-5 pb-3 flex items-center justify-between">
-        <button onClick={home} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Practice</button>
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{sectionTitle}{nav.mode === "create" ? " · New" : ""}</span>
+        <button onClick={home} className="text-xs font-semibold text-zinc-400 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Practice</button>
+        <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">{sectionTitle}{nav.mode === "create" ? " · New" : ""}</span>
       </div>
       {nav.section === "drills" && <DrillsPage user={user} drills={drills} addDrill={addDrill} updateDrill={updateDrill} deleteDrill={deleteDrill} startCreating={nav.mode === "create"} />}
       {nav.section === "practices" && nav.mode === "create" && <NewPracticeChooser practices={practices} onCreate={createPracticeFrom} />}

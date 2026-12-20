@@ -109,23 +109,23 @@ export function GamecastCard({ game, events, playerById }) {
     setBusy(false);
   };
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-      <h4 className="font-bold text-sm text-slate-900">Public gamecast</h4>
+    <div className="bg-ink-850 rounded-2xl border border-line shadow-sm p-4">
+      <h4 className="font-bold text-sm text-white">Public gamecast</h4>
       {!game.shareId ? (
         <>
-          <p className="text-[12px] text-slate-500 mt-0.5 mb-2">Let parents and fans follow this game live — score, clock, play-by-play and the ball moving on the field. Anyone with the link can watch; no login. Shows player names and numbers, no photos.</p>
-          <button onClick={start} disabled={busy} className="w-full h-12 rounded-2xl bg-white border-2 text-sm font-black disabled:opacity-60" style={{ borderColor: RED, color: RED }}>{busy ? "…" : "Turn on & get the link"}</button>
+          <p className="text-[12px] text-zinc-400 mt-0.5 mb-2">Let parents and fans follow this game live — score, clock, play-by-play and the ball moving on the field. Anyone with the link can watch; no login. Shows player names and numbers, no photos.</p>
+          <button onClick={start} disabled={busy} className="w-full h-12 rounded-2xl bg-ink-850 border-2 text-sm font-black disabled:opacity-60" style={{ borderColor: RED, color: RED }}>{busy ? "…" : "Turn on & get the link"}</button>
         </>
       ) : (
         <>
-          <p className="text-[12px] text-emerald-700 font-semibold mt-0.5">On — anyone with the link can watch.</p>
-          <p className="text-[11px] text-slate-500 break-all bg-slate-50 rounded-lg px-2 py-1.5 my-2 font-mono">{gamecastUrl(game.shareId)}</p>
+          <p className="text-[12px] text-emerald-300 font-semibold mt-0.5">On — anyone with the link can watch.</p>
+          <p className="text-[11px] text-zinc-400 break-all bg-ink-800 rounded-lg px-2 py-1.5 my-2 font-mono">{gamecastUrl(game.shareId)}</p>
           <div className="grid grid-cols-3 gap-2">
             <button onClick={() => shareGamecast(game)} className="h-11 rounded-xl text-white text-xs font-black" style={{ backgroundColor: RED }}>Share link</button>
-            <button onClick={() => copyText(gamecastUrl(game.shareId))} className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">Copy</button>
-            <a href={`${gamecastUrl(game.shareId)}?app=1`} target="_blank" rel="noopener noreferrer" className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center">Open</a>
+            <button onClick={() => copyText(gamecastUrl(game.shareId))} className="h-11 rounded-xl bg-ink-800 text-xs font-bold text-zinc-200">Copy</button>
+            <a href={`${gamecastUrl(game.shareId)}?app=1`} target="_blank" rel="noopener noreferrer" className="h-11 rounded-xl bg-ink-800 text-xs font-bold text-zinc-200 flex items-center justify-center">Open</a>
           </div>
-          <button onClick={stop} disabled={busy} className="w-full h-11 mt-1 text-[13px] font-bold text-slate-600">Stop sharing</button>
+          <button onClick={stop} disabled={busy} className="w-full h-11 mt-1 text-[13px] font-bold text-zinc-300">Stop sharing</button>
         </>
       )}
     </div>
@@ -207,27 +207,27 @@ export function SeasonCastCard({ teamId, games, eventsByGame, playerById, ready 
     copyText(url);
   };
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+    <div className="bg-ink-850 rounded-2xl border border-line shadow-sm p-4">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="w-full min-h-11 flex items-center justify-between text-left">
-        <span><span className="block font-bold text-sm text-slate-900">Season gamecast link</span><span className={`block text-[11px] font-semibold ${seasonId ? "text-emerald-700" : "text-slate-500"}`}>{seasonId ? "On — every game, past and live" : "One link + QR code for parents, all season"}</span></span>
-        <ChevronRight className={`w-4 h-4 text-slate-500 motion-safe:transition-transform ${open ? "rotate-90" : ""}`} />
+        <span><span className="block font-bold text-sm text-white">Season gamecast link</span><span className={`block text-[11px] font-semibold ${seasonId ? "text-emerald-300" : "text-zinc-400"}`}>{seasonId ? "On — every game, past and live" : "One link + QR code for parents, all season"}</span></span>
+        <ChevronRight className={`w-4 h-4 text-zinc-400 motion-safe:transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
       {open && (!seasonId ? (
         <>
-          <p className="text-[12px] text-slate-500 mt-2 mb-2">Post it once. It always shows the game being played — score, clock, play-by-play — and every past result the rest of the time. All games are shared automatically. Names and numbers only, no photos.</p>
+          <p className="text-[12px] text-zinc-400 mt-2 mb-2">Post it once. It always shows the game being played — score, clock, play-by-play — and every past result the rest of the time. All games are shared automatically. Names and numbers only, no photos.</p>
           <button onClick={start} disabled={busy} className="w-full h-12 rounded-2xl text-white text-sm font-black disabled:opacity-60" style={{ backgroundColor: RED }}>{busy ? "…" : "Turn on the season link"}</button>
         </>
       ) : (
         <>
-          <p className="text-[11px] text-slate-500 break-all bg-slate-50 rounded-lg px-2 py-1.5 my-2 font-mono">{seasonUrl(seasonId)}</p>
-          {qr && <img src={qr} alt="QR code for the season gamecast link" className="w-44 h-44 mx-auto rounded-xl border border-slate-200" />}
+          <p className="text-[11px] text-zinc-400 break-all bg-ink-800 rounded-lg px-2 py-1.5 my-2 font-mono">{seasonUrl(seasonId)}</p>
+          {qr && <img src={qr} alt="QR code for the season gamecast link" className="w-44 h-44 mx-auto rounded-xl border border-line" />}
           <div className="grid grid-cols-3 gap-2 mt-2">
             <button onClick={share} className="h-11 rounded-xl text-white text-xs font-black" style={{ backgroundColor: RED }}>Share link</button>
-            <button onClick={() => copyText(seasonUrl(seasonId))} className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">Copy</button>
-            {qr ? <a href={qr} download="brophy-gamecast-qr.png" className="h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center">Save QR</a> : <span />}
+            <button onClick={() => copyText(seasonUrl(seasonId))} className="h-11 rounded-xl bg-ink-800 text-xs font-bold text-zinc-200">Copy</button>
+            {qr ? <a href={qr} download="brophy-gamecast-qr.png" className="h-11 rounded-xl bg-ink-800 text-xs font-bold text-zinc-200 flex items-center justify-center">Save QR</a> : <span />}
           </div>
-          <a href={`${seasonUrl(seasonId)}?app=1`} target="_blank" rel="noopener noreferrer" className="mt-2 h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-center">Open the season page</a>
-          <button onClick={stop} disabled={busy} className="w-full h-11 mt-1 text-[13px] font-bold text-slate-600">Turn off the season link</button>
+          <a href={`${seasonUrl(seasonId)}?app=1`} target="_blank" rel="noopener noreferrer" className="mt-2 h-11 rounded-xl bg-ink-800 text-xs font-bold text-zinc-200 flex items-center justify-center">Open the season page</a>
+          <button onClick={stop} disabled={busy} className="w-full h-11 mt-1 text-[13px] font-bold text-zinc-300">Turn off the season link</button>
         </>
       ))}
     </div>

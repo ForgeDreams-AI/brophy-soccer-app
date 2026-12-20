@@ -110,10 +110,10 @@ export function FormationSheet({ game, events = [], players, playerById, onClose
     <Sheet title="Formation & positions" onClose={onClose}>
       {moments.length > 0 && (
         <>
-          <div className="text-[12px] font-semibold text-slate-500 mb-1">Positions at</div>
+          <div className="text-[12px] font-semibold text-zinc-400 mb-1">Positions at</div>
           <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1">
             {[0, ...moments].map((m) => (
-              <button key={m} onClick={() => openMoment(m)} className={`flex-shrink-0 h-11 px-3.5 rounded-full text-[13px] font-bold border ${moment === m ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={moment === m ? { backgroundColor: "#0f172a" } : undefined}>
+              <button key={m} onClick={() => openMoment(m)} className={`flex-shrink-0 h-11 px-3.5 rounded-full text-[13px] font-bold border ${moment === m ? "text-white border-transparent" : "bg-ink-850 text-zinc-200 border-line"}`} style={moment === m ? { backgroundColor: "#0f172a" } : undefined}>
                 {m === 0 ? "Start" : `${minuteOf(m)}′`}{m && shapeAt(m) ? " ✓" : ""}
               </button>
             ))}
@@ -123,11 +123,11 @@ export function FormationSheet({ game, events = [], players, playerById, onClose
       {!moment && (
         <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1">
           {Object.keys(FORMATIONS).map((f) => (
-            <button key={f} onClick={() => changeFormation(f)} className={`flex-shrink-0 h-11 px-3.5 rounded-full text-[13px] font-bold border ${formation === f ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={formation === f ? { backgroundColor: RED } : undefined}>{f}</button>
+            <button key={f} onClick={() => changeFormation(f)} className={`flex-shrink-0 h-11 px-3.5 rounded-full text-[13px] font-bold border ${formation === f ? "text-white border-transparent" : "bg-ink-850 text-zinc-200 border-line"}`} style={formation === f ? { backgroundColor: RED } : undefined}>{f}</button>
           ))}
         </div>
       )}
-      <p className="text-[12px] text-slate-500 mb-2">{picked ? "Now tap the spot to swap with." : moment ? `Who was on the field right after the ${minuteOf(moment)}′ subs. Tap a player, then another, to put them in the spots they really played.` : "Starting spots. Tap a player, then another, to swap. Then fix each sub minute above in order."}</p>
+      <p className="text-[12px] text-zinc-400 mb-2">{picked ? "Now tap the spot to swap with." : moment ? `Who was on the field right after the ${minuteOf(moment)}′ subs. Tap a player, then another, to put them in the spots they really played.` : "Starting spots. Tap a player, then another, to swap. Then fix each sub minute above in order."}</p>
       <div className="max-w-[340px] mx-auto">
         <FormationPitch slots={shown} picked={picked} onPick={pick} renderSpot={(sl) => (
           <>
@@ -140,7 +140,7 @@ export function FormationSheet({ game, events = [], players, playerById, onClose
       <button onClick={save} disabled={busy} className="w-full h-14 mt-3 rounded-2xl text-white text-base font-black disabled:opacity-50" style={{ backgroundColor: RED }}>
         {busy ? "…" : moment ? `Save ${minuteOf(moment)}′${moments.find((m) => m > moment) != null ? " & next" : ""}` : moments.length ? "Save start & next" : "Save positions"}
       </button>
-      {moment > 0 && shapeAt(moment) && <button onClick={resetMoment} className="w-full h-11 mt-1 text-[13px] font-bold text-slate-600">Undo fixes at {minuteOf(moment)}′</button>}
+      {moment > 0 && shapeAt(moment) && <button onClick={resetMoment} className="w-full h-11 mt-1 text-[13px] font-bold text-zinc-300">Undo fixes at {minuteOf(moment)}′</button>}
     </Sheet>
   );
 }
@@ -153,10 +153,10 @@ export function FormationCard({ game, events, playerById, onEdit, ratings = null
   if (!Array.isArray(game.slots) || !game.slots.length) return null;
   const { bySlot } = slotTimeline(game.slots, events, clockMs(game.clock));
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 sheet-keep">
+    <div className="bg-ink-850 rounded-2xl border border-line shadow-sm p-4 sheet-keep">
       <div className="flex items-center justify-between mb-2">
-        <h4 className="font-bold text-sm text-slate-900">Formation · {game.formation || "Custom"}</h4>
-        {onEdit && <button onClick={onEdit} className="h-11 -my-2 px-3.5 rounded-full bg-slate-100 text-[12px] font-bold text-slate-600">Edit positions</button>}
+        <h4 className="font-bold text-sm text-white">Formation · {game.formation || "Custom"}</h4>
+        {onEdit && <button onClick={onEdit} className="h-11 -my-2 px-3.5 rounded-full bg-ink-800 text-[12px] font-bold text-zinc-300">Edit positions</button>}
       </div>
       <div className="max-w-[360px] mx-auto">
         <FormationPitch slots={game.slots} renderSpot={(sl) => {
@@ -174,7 +174,7 @@ export function FormationCard({ game, events, playerById, onEdit, ratings = null
           );
         }} />
       </div>
-      <p className="text-[10px] text-slate-500 mt-1.5">↳ = came on in that spot · ↔ = moved into that spot. Passes are read as forward / back / sideways from these spots.</p>
+      <p className="text-[10px] text-zinc-400 mt-1.5">↳ = came on in that spot · ↔ = moved into that spot. Passes are read as forward / back / sideways from these spots.</p>
     </div>
   );
 }

@@ -23,6 +23,8 @@ import { MessagesPage } from "./app/chat";
 import { SIGN_CONSENT_VERSION, sha256Hex } from "./app/documents";
 import { HomePage, MaxesContext, MaxesSheet, PlayerTodayPage, PushApprovalSheet, PushPrompt, TrainHub } from "./app/home";
 import { NameGate, SettingsModal } from "./app/settings";
+import Intro from "./components/Intro";
+import { shouldPlayIntro } from "./lib/intro";
 import { Avatar, COLORS, EMAIL_FOR_SIGNIN_KEY, EMPTY_OBJ, Header, LIBRARY_MIME_BY_EXT, LoginScreen, NoAccessScreen, TOUR_SEEN_KEY, TRAIN_VIEWS, TeamSwitcher, Toaster, audienceKeysFor, planPublished, teamPeopleOf, commitInChunks, deleteStorageFile, formatAgo, formatDayKey, isStaffRole, normalizeWellness, readinessFor, signOutUser, uploadFacePhoto, uploadStamp } from "./app/shared";
 
 // Big screens load on demand (F81 code-splitting): the first screen opens
@@ -35,8 +37,8 @@ const LibraryPage = named(() => import("./app/library"), "LibraryPage");
 const VideosPage = named(() => import("./app/library"), "VideosPage");
 const NutritionPage = named(() => import("./app/nutrition"), "NutritionPage");
 const ScreenLoading = () => (
-  <div className="flex items-center justify-center py-16 text-sm text-slate-400 gap-2">
-    <span className="inline-block w-5 h-5 border-2 border-slate-300 border-t-transparent rounded-full animate-spin" /> Loading…
+  <div className="flex items-center justify-center py-16 text-sm text-zinc-500 gap-2">
+    <span className="inline-block w-5 h-5 border-2 border-line-strong border-t-transparent rounded-full animate-spin" /> Loading…
   </div>
 );
 
@@ -1334,6 +1336,8 @@ export default function TeamHubRolesApp() {
   useEffect(() => { if (user) syncAppBadge(chatUnread); }, [user, chatUnread]);
   // Wellness answers in progress. Tied to the day they were picked on, so a
   // half-filled check-in from yesterday isn't sent as today's.
+  // Team intro video: once a day after sign-in (see components/Intro).
+  const [introOn, setIntroOn] = useState(shouldPlayIntro);
   const [checkinRaw, setCheckinRaw] = useState({ energy: 0, soreness: 0, tiredness: 0, day: today });
   const checkin = checkinRaw.day === today ? checkinRaw : { energy: 0, soreness: 0, tiredness: 0, day: today };
   const setCheckin = (c) => setCheckinRaw({ ...c, day: today });
@@ -1342,7 +1346,7 @@ export default function TeamHubRolesApp() {
   // code loads). Keep it up while auth/profile loads, then fade it out.
   useEffect(() => { if (!loading) window.__hideSplash?.(); }, [loading]);
   if (loading) {
-    return <div className="min-h-screen" style={{ backgroundColor: COLORS.primary }} />;
+    return <div className="min-h-screen bg-ink-950" />;
   }
   if (!user) return <LoginScreen externalError={authError} clearExternalError={clearError} emailLinkPending={emailLinkPending} onCompleteEmailLink={completeEmailLink} />;
   // Locked door: drill-library-only accounts (role drillBuilder, or any role
@@ -1398,15 +1402,10 @@ export default function TeamHubRolesApp() {
 
   return (
     <MaxesContext.Provider value={maxesCtx}>
+    {introOn && <Intro onDone={() => setIntroOn(false)} />}
     <div
       className="app-shell min-h-screen min-h-dvh flex justify-center relative"
-      style={{
-        backgroundImage: "url('/brand/login-bg.jpg')",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundAttachment: "fixed",
-        backgroundColor: COLORS.primary,
-      }}
+      style={{ backgroundColor: COLORS.bg }}
     >
       <Toaster />
       {/* The live region stays mounted so screen readers hear each banner;
@@ -1416,16 +1415,16 @@ export default function TeamHubRolesApp() {
         <button
           key={inAppBanner.id}
           onClick={() => { if (inAppBanner.game) openGameStats(inAppBanner.game); else if (inAppBanner.tab) routeToTab(inAppBanner.tab); setInAppBanner(null); }}
-          className="fixed left-3 right-3 z-[9000] flex items-start gap-3 text-left rounded-2xl bg-white/95 backdrop-blur shadow-2xl border border-slate-200 px-3.5 py-3 sm:max-w-sm sm:left-auto motion-reduce:!animate-none"
+          className="fixed left-3 right-3 z-[9000] flex items-start gap-3 text-left rounded-2xl bg-white/95 backdrop-blur shadow-2xl border border-line px-3.5 py-3 sm:max-w-sm sm:left-auto motion-reduce:!animate-none"
           style={{ top: "calc(10px + env(safe-area-inset-top))", animation: "banner-in .35s cubic-bezier(.2,.9,.3,1.2)" }}
         >
           <img src="/brand/favicon.png" alt="" className="w-9 h-9 rounded-xl flex-shrink-0" />
           <span className="flex-1 min-w-0">
             <span className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-bold text-slate-900 truncate">{inAppBanner.title}</span>
-              <span className="text-[10px] text-slate-500 flex-shrink-0">now</span>
+              <span className="text-[13px] font-bold text-white truncate">{inAppBanner.title}</span>
+              <span className="text-[10px] text-zinc-400 flex-shrink-0">now</span>
             </span>
-            {inAppBanner.body && <span className="block text-[13px] text-slate-600 leading-snug line-clamp-2">{inAppBanner.body}</span>}
+            {inAppBanner.body && <span className="block text-[13px] text-zinc-300 leading-snug line-clamp-2">{inAppBanner.body}</span>}
           </span>
         </button>
       )}
@@ -1446,11 +1445,11 @@ export default function TeamHubRolesApp() {
         {/* Desktop sidebar — laptop and wider only. Phone and iPad keep the
             bottom tabs. Carries the brand, the team switcher (multi-team
             users only) and the nav, so the content column can go wide. */}
-        <aside className="hidden lg:flex flex-col w-64 shrink-0 bg-white border-r border-slate-200 z-20">
-          <div className="px-5 pt-6 pb-4 flex items-center gap-3 border-b border-slate-100">
+        <aside className="hidden lg:flex flex-col w-64 shrink-0 bg-ink-850 border-r border-line z-20">
+          <div className="px-5 pt-6 pb-4 flex items-center gap-3 border-b border-line">
             <img src="/brand/logo.png" alt="" className="w-11 h-11 object-contain" />
             <div className="min-w-0">
-              <div className="text-lg font-bold text-slate-900 leading-tight">Brophy Soccer</div>
+              <div className="text-lg font-bold text-white leading-tight">Brophy Soccer</div>
               <div className="text-[11px] font-semibold truncate" style={{ color: COLORS.primary }}>{getTeam(activeTeamId).name}</div>
             </div>
           </div>
@@ -1484,12 +1483,12 @@ export default function TeamHubRolesApp() {
               );
             })}
           </nav>
-          <div className="p-3 border-t border-slate-200">
-            <button onClick={() => setSettingsOpen(true)} className="w-full flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 text-left">
+          <div className="p-3 border-t border-line">
+            <button onClick={() => setSettingsOpen(true)} className="w-full flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-ink-800 text-left">
               <Avatar photoURL={effUser.photoURL} initials={effUser.initials} size={36} />
               <span className="min-w-0">
-                <span className="block text-sm font-bold text-slate-900 truncate">{effUser.name}</span>
-                <span className="block text-[11px] text-slate-500 truncate">{previewAsPlayer ? "Viewing as player" : user.role === "orgAdmin" ? "Program Admin" : effUser.role === "admin" ? "Coach" : effUser.role === "statistician" ? "Team manager" : "Player"} · {getTeamShortName(activeTeamId)}</span>
+                <span className="block text-sm font-bold text-white truncate">{effUser.name}</span>
+                <span className="block text-[11px] text-zinc-400 truncate">{previewAsPlayer ? "Viewing as player" : user.role === "orgAdmin" ? "Program Admin" : effUser.role === "admin" ? "Coach" : effUser.role === "statistician" ? "Team manager" : "Player"} · {getTeamShortName(activeTeamId)}</span>
               </span>
             </button>
           </div>
@@ -1533,7 +1532,7 @@ export default function TeamHubRolesApp() {
           {activeTab === "train" && (
             trainView ? (
               <div>
-                <div className="px-3 pt-2"><button onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); }} className="min-h-[44px] px-2 text-sm font-semibold text-slate-600 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Train</button></div>
+                <div className="px-3 pt-2"><button onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); }} className="min-h-[44px] px-2 text-sm font-semibold text-zinc-300 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Train</button></div>
                 {trainView === "gym" && <GymPage user={effUser} players={allUsers.filter((u) => u.role === "player").map((u) => ({ id: u.id || u.uid, name: u.name || u.email || "Player" }))} myWorkouts={myWorkouts} addMyWorkout={addMyWorkout} updateMyWorkout={updateMyWorkout} deleteMyWorkout={deleteMyWorkout} teamWorkouts={teamWorkouts} addTeamWorkout={addTeamWorkout} updateTeamWorkout={updateTeamWorkout} deleteTeamWorkout={deleteTeamWorkout} customExercises={customExercises} addCustomExercise={addCustomExercise} updateCustomExercise={updateCustomExercise} deleteCustomExercise={deleteCustomExercise} seedLifts={seedLifts} seedTeamWorkouts={seedTeamWorkouts} />}
                 {trainView === "nutrition" && <NutritionPage user={effUser} recipes={recipes} addRecipe={addRecipe} updateRecipe={updateRecipe} deleteRecipe={deleteRecipe} importRecipes={importRecipes} seedRecipes={seedRecipes} categories={categories} addCategory={addCategory} logged={logged} addLog={addLog} updateLog={updateLog} deleteLog={deleteLog} waterCups={waterCups} setWaterCups={setWaterCups} myNutritionGoal={myNutritionGoal} myNutritionTotals={myNutritionTotals} saveMyNutritionGoal={saveMyNutritionGoal} clearMyNutritionGoal={clearMyNutritionGoal} savedFoods={savedFoods} addSavedFood={addSavedFood} deleteSavedFood={deleteSavedFood} />}
                 {trainView === "library" && <LibraryPage key={libraryFocus?.at || 0} focus={libraryFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} items={libraryItems} activeTeamId={activeTeamId} addItem={addLibraryItem} updateItem={updateLibraryItem} deleteItem={deleteLibraryItem} />}
@@ -1565,7 +1564,7 @@ export default function TeamHubRolesApp() {
           </div>
           </Suspense>
         </main>
-        <nav className="lg:hidden flex-shrink-0 w-full bg-white border-t border-slate-200 z-20" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
+        <nav className="lg:hidden flex-shrink-0 w-full bg-ink-850 border-t border-line z-20" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
           <div className="grid px-1 pt-2" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
             {tabs.map((t) => {
               const Icon = t.icon; const active = activeTab === t.id;

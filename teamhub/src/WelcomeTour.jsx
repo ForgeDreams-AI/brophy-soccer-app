@@ -79,7 +79,7 @@ export default function WelcomeTour({ open, role, onClose, user, onUploadPhoto }
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-4"
       role="dialog" aria-modal="true" aria-labelledby="welcome-tour-title"
       style={{ backgroundColor: "rgba(20,39,92,0.72)" }}>
-      <div className="w-full max-w-sm rounded-3xl bg-white shadow-2xl overflow-hidden">
+      <div className="w-full max-w-sm rounded-3xl bg-ink-850 shadow-2xl overflow-hidden">
         {/* Header band */}
         <div className="px-6 pt-7 pb-5 text-center" style={{ backgroundColor: RED }}>
           <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-white/15 flex items-center justify-center" aria-hidden="true">
@@ -91,7 +91,7 @@ export default function WelcomeTour({ open, role, onClose, user, onUploadPhoto }
 
         {/* Body */}
         <div className="px-6 py-5 text-center">
-          <p className="text-sm text-slate-600 leading-relaxed min-h-[64px]">{step.body}</p>
+          <p className="text-sm text-zinc-300 leading-relaxed min-h-[64px]">{step.body}</p>
 
           {/* Face photo upload (player tour only). Never blocks the tour:
               Next and Skip stay available whether or not a photo is added. */}
@@ -104,7 +104,7 @@ export default function WelcomeTour({ open, role, onClose, user, onUploadPhoto }
                   <button
                     onClick={() => fileInputRef.current?.click()}
                     disabled={photoBusy}
-                    className="mt-1 min-h-[44px] px-3 text-xs font-bold text-slate-600 underline disabled:opacity-50">
+                    className="mt-1 min-h-[44px] px-3 text-xs font-bold text-zinc-300 underline disabled:opacity-50">
                     {photoBusy ? "Adding photo…" : "Change photo"}
                   </button>
                 </div>
@@ -126,11 +126,11 @@ export default function WelcomeTour({ open, role, onClose, user, onUploadPhoto }
                   </button>
                 </div>
               ) : (
-                <p className="text-xs text-slate-500">You can add your photo later from Settings.</p>
+                <p className="text-xs text-zinc-400">You can add your photo later from Settings.</p>
               )}
               <input ref={cameraInputRef} type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; handlePhotoFile(f); }} />
               <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; handlePhotoFile(f); }} />
-              {photoErr && <p className="text-xs text-red-600 leading-snug mt-3">{photoErr}</p>}
+              {photoErr && <p className="text-xs text-red-400 leading-snug mt-3">{photoErr}</p>}
             </div>
           )}
 
@@ -147,7 +147,7 @@ export default function WelcomeTour({ open, role, onClose, user, onUploadPhoto }
             <button
               onClick={() => setI((n) => Math.max(0, n - 1))}
               disabled={i === 0}
-              className="min-h-[44px] px-4 rounded-full text-sm font-bold text-slate-600 disabled:opacity-30">
+              className="min-h-[44px] px-4 rounded-full text-sm font-bold text-zinc-300 disabled:opacity-30">
               Back
             </button>
             <button
@@ -159,7 +159,7 @@ export default function WelcomeTour({ open, role, onClose, user, onUploadPhoto }
           </div>
 
           {!last && (
-            <button onClick={onClose} className="mt-1 min-h-[44px] px-4 text-xs font-semibold text-slate-600">
+            <button onClick={onClose} className="mt-1 min-h-[44px] px-4 text-xs font-semibold text-zinc-300">
               Skip the tour
             </button>
           )}

@@ -322,11 +322,11 @@ export const ROSTER_ROLES = [["player", "Player"], ["admin", "Coach"], ["statist
 export const COLORS = {
   primary: "#980000",     // Brophy Red (site header)
   accent: "#A6192E",      // Brophy red (site --brophy-red variable)
-  accentSoft: "#FBECEC",  // pale red backgrounds (derived)
+  accentSoft: "rgba(152,0,0,0.18)", // red-tinted backgrounds on dark (DESIGN.md)
   success: "#00B27A",
-  bg: "#F4F5F7",          // neutral light grey, so red always means "tap here"
-  border: "#E2E8F0",
-  textSecondary: "#64748B",
+  bg: "#070708",          // page background (ink-950); dark everywhere since 2.0.1
+  border: "rgba(255,255,255,0.08)",
+  textSecondary: "#a1a1aa",
 };
 // Production domain (decided 2026-11-08, §11).
 export const APP_DOMAIN = "BrophySoccer.forgedreams.ai";
@@ -408,9 +408,9 @@ export const parseRecipeCSV = (text) => {
   }).filter((r) => r.name);
 };
 export const EVENT_STYLE = {
-  Practice: "bg-orange-100 text-orange-700", Game: "bg-red-100 text-red-700",
-  Strength: "bg-purple-100 text-purple-700", Recovery: "bg-emerald-100 text-emerald-700",
-  Meeting: "bg-blue-100 text-blue-700",
+  Practice: "bg-orange-500/20 text-orange-300", Game: "bg-brand/25 text-brand-text",
+  Strength: "bg-purple-500/20 text-purple-300", Recovery: "bg-emerald-500/20 text-emerald-300",
+  Meeting: "bg-blue-500/20 text-blue-300",
 };
 export const FEELINGS = ["Sluggish", "OK", "Good", "Energized"];
 export const FEELING_COLOR = { Sluggish: "#EF4444", OK: "#F59E0B", Good: "#10B981", Energized: "#0EA5E9" };
@@ -521,7 +521,7 @@ export const LoginScreen = ({ externalError, clearExternalError, emailLinkPendin
           <p className="text-white/80 text-sm text-center">Confirm the email address the sign-in link was sent to.</p>
           <input value={email} onChange={(e) => { setEmail(e.target.value); setErr(""); clearExternalError?.(); }} onKeyDown={(e) => e.key === "Enter" && confirmEmailLink()}
             type="email" placeholder="Email" autoComplete="email" disabled={busy}
-            className="w-full bg-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:opacity-60" />
+            className="w-full bg-ink-850 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:opacity-60" />
           {shownErr && <p className="text-red-300 text-xs font-medium px-1 leading-snug">{shownErr}</p>}
           <button onClick={confirmEmailLink} disabled={busy} className="w-full py-3 rounded-xl font-bold text-sm text-white hover:opacity-90 disabled:opacity-60" style={{ backgroundColor: COLORS.primary }}>
             {busy ? "Signing in…" : "Continue"}
@@ -547,10 +547,10 @@ export const LoginScreen = ({ externalError, clearExternalError, emailLinkPendin
 
         <div className="space-y-3">
           <div className="relative">
-            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
             <input value={email} onChange={(e) => { setEmail(e.target.value); setErr(""); clearExternalError?.(); }} onKeyDown={(e) => e.key === "Enter" && sendLink()}
               type="email" placeholder="Email" autoComplete="email" disabled={busy}
-              className="w-full bg-white rounded-xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:opacity-60" />
+              className="w-full bg-ink-850 rounded-xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:opacity-60" />
           </div>
           {shownErr && <p className="text-red-300 text-xs font-medium px-1 leading-snug">{shownErr}</p>}
           <button onClick={sendLink} disabled={busy} className="w-full py-3 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-60" style={{ backgroundColor: COLORS.primary }}>
@@ -561,7 +561,7 @@ export const LoginScreen = ({ externalError, clearExternalError, emailLinkPendin
             <span className="text-[10px] uppercase tracking-wider text-white/40 font-semibold">or</span>
             <div className="flex-1 h-px bg-white/15" />
           </div>
-          <button onClick={google} disabled={busy} className="w-full py-3 rounded-xl font-bold text-sm bg-white text-slate-700 flex items-center justify-center gap-2 hover:bg-slate-50 disabled:opacity-60">
+          <button onClick={google} disabled={busy} className="w-full py-3 rounded-xl font-bold text-sm bg-ink-850 text-zinc-200 flex items-center justify-center gap-2 hover:bg-ink-800 disabled:opacity-60">
             <span className="text-base font-black" style={{ color: "#4285F4" }}>G</span> Continue with Google
           </button>
           {/iPad|iPhone|iPod/.test(navigator.userAgent) && (
@@ -624,7 +624,7 @@ export const NoAccessScreen = ({ user }) => (
       </a>
       <button
         onClick={() => signOut(auth)}
-        className="mt-3 w-full py-3 rounded-xl font-bold text-sm bg-white text-slate-700 hover:bg-slate-50"
+        className="mt-3 w-full py-3 rounded-xl font-bold text-sm bg-ink-850 text-zinc-200 hover:bg-ink-800"
       >
         Sign out
       </button>
@@ -679,22 +679,22 @@ export const Avatar = ({ photoURL, initials = "", size = 36, bg = COLORS.primary
   );
 
 export const Header = ({ title, user, onAvatarClick, refreshing = false, stale = false }) => (
-  <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-5 py-3 flex items-center justify-between">
+  <header className="sticky top-0 z-30 bg-ink-850 border-b border-line px-5 py-3 flex items-center justify-between">
     <div className="flex items-center gap-2">
       <img src="/brand/logo.png" alt="" className="w-9 h-9 object-contain lg:hidden" />
       <div>
-        <div className="text-[10px] font-bold tracking-[0.18em] text-slate-500 leading-none">BROPHY</div>
-        <h1 className="text-base font-bold text-slate-900 leading-tight">{title}</h1>
+        <div className="text-[10px] font-bold tracking-[0.18em] text-zinc-400 leading-none">BROPHY</div>
+        <h1 className="text-base font-bold text-white leading-tight">{title}</h1>
       </div>
     </div>
     <div className="flex items-center gap-2">
       {stale && (
-        <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-1 flex items-center gap-1">
+        <span className="text-[10px] font-bold text-amber-300 bg-amber-500/15 border border-amber-500/40 rounded-full px-2 py-1 flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" /> Reconnecting...
         </span>
       )}
       {/* Refresh and "View as player" live in the profile menu (tap the photo). */}
-      {refreshing && <RefreshCw className="w-4 h-4 animate-spin text-slate-400" aria-label="Refreshing" />}
+      {refreshing && <RefreshCw className="w-4 h-4 animate-spin text-zinc-500" aria-label="Refreshing" />}
       <button onClick={onAvatarClick} aria-label="Open settings" className="w-11 h-11 -m-1 rounded-full flex items-center justify-center">
         <Avatar photoURL={user.photoURL} initials={user.initials} size={36} />
       </button>
@@ -706,7 +706,7 @@ export const Header = ({ title, user, onAvatarClick, refreshing = false, stale =
 // one team (a coach of several teams, or the org admin). Players see only
 // their own team, so they never get a switcher.
 export const TeamSwitcher = ({ teams, activeTeamId, onSelect }) => (
-  <div className="flex gap-1.5 px-5 py-1 bg-white border-b border-slate-200 overflow-x-auto lg:hidden">
+  <div className="flex gap-1.5 px-5 py-1 bg-ink-850 border-b border-line overflow-x-auto lg:hidden">
     {teams.map((t) => {
       const active = t.id === activeTeamId;
       return (
@@ -719,7 +719,7 @@ export const TeamSwitcher = ({ teams, activeTeamId, onSelect }) => (
 );
 
 export const ReadOnlyHint = ({ label }) => (
-  <span className="text-[10px] text-slate-500 font-medium flex items-center gap-1"><Lock className="w-3 h-3" /> {label}</span>
+  <span className="text-[10px] text-zinc-400 font-medium flex items-center gap-1"><Lock className="w-3 h-3" /> {label}</span>
 );
 
 /* ─── Wellness readiness verdict ───
@@ -767,7 +767,7 @@ export const Scale = ({ value, onChange, lowLabel, highLabel }) => (
         </button>
       ))}
     </div>
-    <div className="flex justify-between mt-1"><span className="text-[10px] text-slate-500 font-medium">{lowLabel}</span><span className="text-[10px] text-slate-500 font-medium">{highLabel}</span></div>
+    <div className="flex justify-between mt-1"><span className="text-[10px] text-zinc-400 font-medium">{lowLabel}</span><span className="text-[10px] text-zinc-400 font-medium">{highLabel}</span></div>
   </div>
 );
 export const LIBRARY_MIME_BY_EXT = {
@@ -871,7 +871,7 @@ export const PhotoCarousel = ({ photos = [], className = "" }) => {
       {photos.length > 1 && (
         <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-1.5">
           {photos.map((_, i) => (
-            <span key={i} className={`w-1.5 h-1.5 rounded-full transition-colors ${i === idx ? "bg-white" : "bg-white/40"}`} />
+            <span key={i} className={`w-1.5 h-1.5 rounded-full transition-colors ${i === idx ? "bg-ink-850" : "bg-white/40"}`} />
           ))}
         </div>
       )}

@@ -713,7 +713,7 @@ function PlaybackBar({ pb, totalMs, vx, onExport }) {
         </button>
         <button onClick={onExport} disabled={!vx.canExport || vx.exporting || !canPlay}
           title={vx.canExport ? "Download the animation as a video file" : "Video export isn't supported in this browser — playback still works in the app"}
-          className="h-11 px-4 rounded-full bg-white text-slate-900 text-sm font-bold flex items-center gap-1.5 flex-shrink-0 disabled:opacity-40">
+          className="h-11 px-4 rounded-full bg-ink-850 text-white text-sm font-bold flex items-center gap-1.5 flex-shrink-0 disabled:opacity-40">
           <Video className="w-4 h-4" />
           {vx.exporting ? `Saving ${Math.round(vx.progress * 100)}%…` : "Export video"}
         </button>
@@ -747,7 +747,7 @@ export function BoardPlayer({ state, title = "Drill", onClose }) {
     return (
       <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center gap-4 p-6 text-white">
         <p className="text-sm font-bold text-white/70">No animation saved for this drill yet.</p>
-        <button onClick={onClose} className="px-5 py-3 rounded-full bg-white text-slate-900 text-sm font-bold min-h-11">Close</button>
+        <button onClick={onClose} className="px-5 py-3 rounded-full bg-ink-850 text-white text-sm font-bold min-h-11">Close</button>
       </div>
     );
   }
@@ -803,7 +803,7 @@ const ARROW_TOOLS = [
 function PaletteGlyph({ kind }) {
   const c = TEAM_COLORS[kind];
   if (c) return <span className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black" style={{ background: c, color: TOKEN_TEXT[kind] || "#fff" }}>{kind === "gk" ? "GK" : kind === "neutral" ? "N" : ""}</span>;
-  if (kind === "ball") return <span className="w-5 h-5 rounded-full bg-white border-2 border-slate-900" />;
+  if (kind === "ball") return <span className="w-5 h-5 rounded-full bg-ink-850 border-2 border-slate-900" />;
   if (kind === "cone") return <span className="w-0 h-0" style={{ borderLeft: "9px solid transparent", borderRight: "9px solid transparent", borderBottom: "16px solid #F97316" }} />;
   if (kind === "goal") return <span className="w-7 h-4 border-[3px] border-white rounded-sm bg-white/15" />;
   if (kind === "mannequin") return <span className="w-3.5 h-6 rounded-full bg-slate-400" />;
@@ -1862,7 +1862,7 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
       <div className="flex items-center gap-2 px-3 py-2 bg-slate-900 border-b border-white/10 overflow-x-auto flex-nowrap shrink-0">
         <span className="text-sm font-bold whitespace-nowrap max-w-32 truncate" title={title}>{title}</span>
         <select value={field} onChange={(e) => changeField(e.target.value)} aria-label="Pitch size" className="text-[11px] font-semibold bg-white/10 text-white rounded-lg px-2 py-2 outline-none cursor-pointer shrink-0">
-          {BOARD_PRESETS.map((p) => <option key={p.id} value={p.id} className="text-slate-900">{p.label}</option>)}
+          {BOARD_PRESETS.map((p) => <option key={p.id} value={p.id} className="text-white">{p.label}</option>)}
         </select>
         <span className="text-[11px] font-semibold text-white/50 whitespace-nowrap shrink-0">{lengthYd} × {widthYd} yd</span>
         <div className="flex items-center gap-1 shrink-0">
@@ -1897,11 +1897,11 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
           </label>
           <span className="text-[11px] font-bold text-white/60 ml-3 whitespace-nowrap">Sections</span>
           <select value={gridCols} onChange={(e) => { snapshot(); setGridCols(Number(e.target.value)); }} aria-label="Columns" className="text-[11px] font-semibold bg-white/10 text-white rounded-lg px-2 py-2 outline-none cursor-pointer">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n} className="text-slate-900">{n} col{n === 1 ? "" : "s"}</option>)}
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n} className="text-white">{n} col{n === 1 ? "" : "s"}</option>)}
           </select>
           <span className="text-white/40 text-xs">×</span>
           <select value={gridRows} onChange={(e) => { snapshot(); setGridRows(Number(e.target.value)); }} aria-label="Rows" className="text-[11px] font-semibold bg-white/10 text-white rounded-lg px-2 py-2 outline-none cursor-pointer">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n} className="text-slate-900">{n} row{n === 1 ? "" : "s"}</option>)}
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n} className="text-white">{n} row{n === 1 ? "" : "s"}</option>)}
           </select>
         </div>
       )}
