@@ -34,9 +34,9 @@ export default {
       },
       animation: {
         // Spring-like ease-out (fast start, soft settle), per DESIGN.md motion.
-        "sheet-up": "sheet-up 380ms cubic-bezier(0.32, 0.72, 0, 1) both",
+        "sheet-up": "sheet-up 380ms cubic-bezier(0.32, 0.72, 0, 1) backwards",
         "fade-in": "fade-in 200ms ease-out both",
-        "rise-in": "rise-in 260ms cubic-bezier(0.32, 0.72, 0, 1) both",
+        "rise-in": "rise-in 260ms cubic-bezier(0.32, 0.72, 0, 1) backwards",
         shimmer: "shimmer 1.6s linear infinite",
       },
     },

@@ -772,7 +772,7 @@ export function LiveTracker({ game, events, players, playerById, gkIds = [], use
       )}
       {shootOpen && (
         <Sheet title="Penalty shootout" onClose={() => setShootOpen(false)}>
-          <div className="text-center font-display text-[44px] tabular-nums text-white mb-1">Brophy {pens?.us ?? 0}<span className="text-zinc-500 mx-2">–</span>{pens?.them ?? 0} {abbr(game.opponent)}</div>
+          <div className="text-center font-display text-[44px] tabular-nums text-white mb-1">Brophy {pens?.us ?? 0}<span className="text-zinc-500 mx-1"> – </span>{pens?.them ?? 0} {abbr(game.opponent)}</div>
           <p className="text-[13px] text-zinc-400 text-center mb-3">{kicks.length ? `${kicks.length} kick${kicks.length === 1 ? "" : "s"} taken` : "Tap each kick as it's taken."} The match score stays {sc.us}–{sc.them}.</p>
           <div className="grid grid-cols-2 gap-2">
             <button onClick={() => kick("us", true)} className={`press h-16 rounded-xl text-[15px] font-bold ${TONE.goal}`}>Brophy scored</button>
@@ -2172,7 +2172,7 @@ function NewGameSheet({ players, lineups, onCreate, onClose }) {
       <div className="space-y-3">
         <label className="block">
           <span className="block text-[13px] font-semibold text-zinc-400 mb-1.5 px-1">Opponent</span>
-          <input value={opponent} onChange={(e) => setOpponent(e.target.value)} placeholder="e.g. Jesuit" className="w-full h-12 bg-ink-800 border border-line-strong rounded-xl px-3 text-base text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-brand-bright" autoFocus />
+          <input value={opponent} onChange={(e) => setOpponent(e.target.value)} placeholder="Opponent (e.g. Jesuit)" className="w-full h-12 bg-ink-800 border border-line-strong rounded-xl px-3 text-base text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-brand-bright" autoFocus />
         </label>
         <div className="flex gap-2">
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" className="flex-1 min-w-0 h-12 bg-ink-800 border border-line-strong rounded-xl px-3 text-base text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-brand-bright" />
