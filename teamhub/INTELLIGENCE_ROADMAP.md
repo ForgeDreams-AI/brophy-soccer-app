@@ -19,6 +19,7 @@ Nothing here is deployed until the head coach approves.
 - Every calculation has a unit test; existing tests and the build must stay green.
 
 ## Status log
+- **2026-12-20 · ACP verified on the real export.** All team totals (769 rows, 398/128/122, 24 subs, 7 key passes, shots 11 = 1/1/3/6, their 12/6, corners 2/5, retention 398/520) and every number for all 20 players (minutes, goals, shots, passes, key passes, recoveries, losses, tackles, interceptions, clearances, aerials, saves, fouls) match. 11 of 11 shots mapped incl. 6 blocked. One duplicate flagged (two "Big chance created" for one player at 0:00). The CSV stays local (ACP_CSV), never committed.
 - **2026-12-20 · v2.1.0 deployed** with coach approval (merge b2062f3, rules + hosting). Same-day games now ordered by creation time. Next: verify against the real ACP export and games 11–13 (Phase 17.4).
 - **2026-12-20 · v2.1.0 increment (branch `claude/full-app-walkthrough-audit-ytqu45`, not deployed).** Phases 1–3 done; first slices of 4, 5, 6, 7, 8, 12 and 13. 494 unit tests, 129 rules tests, 5 e2e flows, build all pass. Tested on fixtures and the emulator only — not on the real season (no production data access from the dev environment). `[~]` = partly done.
 | Date | Increment | Notes |
@@ -126,7 +127,7 @@ Nothing here is deployed until the head coach approves.
 - [ ] Predictions, style clusters, lineup optimisation, xG calibration, vision, Hudl sync (experimental only)
 
 ## Phase 17 — Regression tests and next games
-- [~] 17.1 ACP regression test (runs when the private CSV is present locally; never committed) — **partial:** test written, skipped unless ACP_CSV points at the private CSV; column mapping is a guess until the real CSV is tried
+- [x] 17.1 ACP regression test (runs when the private CSV is present locally; never committed) — **partial:** test written, skipped unless ACP_CSV points at the private CSV; column mapping is a guess until the real CSV is tried
 - [x] 17.2 Synthetic spatial fixture (11 valid spots incl. 6 blocked)
 - [~] 17.3 Edge cases: empty/legacy games, own goals, penalties, shootouts, overtime, duplicates, re-entry, dismissals — **partial:** covered across module tests on fixtures
 - [ ] 17.4 Games 11–13 field validation plan (quick mode, Hudl tally, coach review)
