@@ -431,13 +431,14 @@ service cloud.firestore {
     // other content (or a huge doc) on a public page. Stat keepers (players)
     // also can't change the opponent, date or home/away shown to the public.
     function okPublicGame(d) {
-      return d.keys().hasOnly(['v', 'teamId', 'opponent', 'date', 'homeAway', 'status', 'clock', 'ms', 'score', 'stats', 'formation', 'ball', 'shots', 'feed', 'box', 'updatedAt', 'pens'])
+      return d.keys().hasOnly(['v', 'teamId', 'opponent', 'date', 'homeAway', 'status', 'clock', 'ms', 'score', 'stats', 'formation', 'ball', 'shots', 'feed', 'box', 'updatedAt', 'pens', 'slots'])
         && d.get('opponent', '') is string && d.get('opponent', '').size() <= 80
         && d.get('date', '') is string && d.get('date', '').size() <= 10
         && d.get('status', 'live') in ['live', 'final']
         && d.get('feed', []) is list && d.get('feed', []).size() <= 250
         && d.get('box', []) is list && d.get('box', []).size() <= 80
-        && d.get('shots', []) is list && d.get('shots', []).size() <= 300;
+        && d.get('shots', []) is list && d.get('shots', []).size() <= 300
+        && d.get('slots', []) is list && d.get('slots', []).size() <= 30;
     }
     match /publicGames/{shareId} {
       allow get:    if true;
