@@ -4,6 +4,7 @@
 // review applied, excluded events left out); minutes come from lineups.js
 // in exact ms. Pure, no Firebase. Escaping (quotes, commas, newlines and
 // spreadsheet formulas) is gameExport's toCsv.
+import { compareGamesAsc } from "./definitions";
 import { toCsv, STAT_COLUMNS } from "../gameExport";
 import { playerLines, teamTotals, plusMinus, score, gameResult, pensText, fmtClock, periodName, ACTION_LABEL, HOW_LABEL } from "../gameStats";
 import { passNetwork } from "../gameAnalytics";
@@ -16,7 +17,7 @@ const EXT = new Set(EXTENDED_TYPES);
 const M = 60000;
 
 const finished = (games) => games.filter((g) => g.status === "final");
-const byDate = (games) => [...games].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || String(a.id).localeCompare(String(b.id)));
+const byDate = (games) => [...games].sort(compareGamesAsc);
 const prep = (games, eventsByGame, reviews = {}) => byDate(finished(games)).map((g) => {
   const norm = normalizeGame(g, eventsByGame[g.id] || [], reviews?.[g.id] || null);
   return { game: g, norm, lineup: reconstructLineup(norm) };

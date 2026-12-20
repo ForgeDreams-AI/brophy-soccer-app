@@ -4,6 +4,7 @@
 // Nothing is deleted or rewritten: review corrections are applied on a copy,
 // excluded events are set aside (and listed), and the raw docs stay as they
 // were. Pure, no Firebase.
+import { compareGamesDesc } from "./definitions";
 import { LINEUP_TYPES, POSSESSION_TYPES, EXTENDED_TYPES, EXTENDED_SINCE, validSpot, HALF_MS } from "./definitions";
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -103,6 +104,6 @@ export function normalizeGame(game, rawEvents = [], review = null) {
 // Several games at once, newest first. `reviews` = { [gameId]: review }.
 export function normalizeSeason(games = [], eventsByGame = {}, reviews = {}) {
   return [...games]
-    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.id).localeCompare(String(a.id)))
+    .sort(compareGamesDesc)
     .map((g) => normalizeGame(g, eventsByGame[g.id] || [], reviews[g.id] || null));
 }

@@ -99,3 +99,13 @@ describe("line-up reconstruction", () => {
     expect(r.onAt("a", 20 * M)).toBe(true); expect(r.onAt("z", 20 * M)).toBe(false); expect(r.onAt("z", 21 * M)).toBe(true);
   });
 });
+
+describe("game order", () => {
+  it("orders a same-day doubleheader by creation time, not by id", async () => {
+    const { compareGamesDesc } = await import("./definitions");
+    const early = { id: "zzz", date: "2026-12-19", createdAt: { seconds: 100 } };
+    const late = { id: "aaa", date: "2026-12-19", createdAt: { seconds: 200 } };
+    const older = { id: "mmm", date: "2026-12-18", createdAt: { seconds: 999 } };
+    expect([early, older, late].sort(compareGamesDesc).map((g) => g.id)).toEqual(["aaa", "zzz", "mmm"]);
+  });
+});

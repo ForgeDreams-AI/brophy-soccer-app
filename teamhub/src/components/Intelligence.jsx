@@ -24,6 +24,7 @@ import { seasonAnalysis } from "../lib/intelligence/seasonAnalysis";
 import { matchDiagnosis } from "../lib/intelligence/matchDiagnosis";
 import { validateGame, VALIDATION_CODES } from "../lib/intelligence/dataValidation";
 import { seasonExportFile } from "../lib/intelligence/seasonExport";
+import { compareGamesDesc } from "../lib/intelligence/definitions";
 import { pilotRatings } from "../lib/intelligence/playerRatings";
 import { CATEGORY_LABEL, ROLE_LABEL } from "../lib/intelligence/ratingConfig";
 import { ACTION_LABEL as EVENT_LABEL, applyAliases } from "../lib/gameStats";
@@ -73,7 +74,7 @@ export default function IntelligencePage({ activeTeamId, allUsers = [], position
     for (const e of eventsA) (byGame[e.gameId] ||= []).push(e);
     const reviews = Object.fromEntries(reviewsRaw.map((r) => [r.gameId || r.id, r]));
     const prepared = [...gamesA]
-      .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.id).localeCompare(String(a.id)))
+      .sort(compareGamesDesc)
       .map((g) => ({ ...prepareGame(g, byGame[g.id] || [], reviews[g.id] || null), raw: byGame[g.id] || [], review: reviews[g.id] || null }));
     const finals = prepared.filter((p) => p.norm.meta.final);
     return { prepared, finals, byGame, reviews, groupOf: roster.groupOf };
@@ -196,7 +197,8 @@ function ExplainSheet({ m, game, nameOf, onClose }) {
 function MatchView({ data, current, nameOf, setExplain, setGameId }) {
   const { norm, lineup } = current;
   const t = useMemo(() => teamMetrics(norm, lineup), [norm, lineup]);
-  const prior = useMemo(() => data.finals.filter((p) => String(p.norm.game.date || "") < String(norm.game.date || "") || (p.norm.game.date === norm.game.date && p !== current && data.finals.indexOf(p) > data.finals.indexOf(current))).map((p) => p.norm), [data, current, norm]);
+  // Earlier finished games only (newest-first list, so everything after this one).
+  const prior = useMemo(() => data.finals.slice(data.finals.indexOf(current) + 1).map((p) => p.norm), [data, current]);
   const d = useMemo(() => matchDiagnosis(norm, lineup, prior), [norm, lineup, prior]);
   const M = t.metrics;
   const S = (k, sub) => <Stat m={M[k]} setExplain={setExplain} game={norm} sub={sub} />;

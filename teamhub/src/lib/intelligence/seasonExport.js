@@ -11,6 +11,7 @@
 //
 // Missing values stay missing: nothing is defaulted, so an old game without
 // `half`, `x/y` or `how` comes back exactly as it went out.
+import { compareGamesAsc } from "./definitions";
 import { ENGINE_VERSION, SCHEMA_VERSION } from "./definitions";
 import { normalizeGame, compareEvents, periodOf } from "./eventNormalization";
 import { reconstructLineup } from "./lineups";
@@ -145,7 +146,7 @@ function checkCounts(source, exported) {
 // The whole season. games: game docs; eventsByGame: { [gameId]: raw events };
 // reviews: { [gameId]: review overlay } (coach-only, optional).
 export function buildSeasonExport({ team = {}, season = null, games = [], eventsByGame = {}, reviews = {}, playerById = {}, exportedAt, validate } = {}) {
-  const sorted = [...games].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || String(a.id).localeCompare(String(b.id)));
+  const sorted = [...games].sort(compareGamesAsc);
   const out = sorted.map((g) => buildGameEntry(g, eventsByGame[g.id] || [], reviews?.[g.id] || null, { validate }));
   const source = summaryOf(sorted.map((g) => ({ id: g.id, events: ownEvents(g, eventsByGame[g.id] || []) })));
   const summary = summaryOf(out);

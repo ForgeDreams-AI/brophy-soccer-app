@@ -2,6 +2,7 @@
 // Small helpers every view uses to say how much data sits behind a number,
 // plus prepareGame/prepareSeason, the one way the engine turns raw Firestore
 // docs into { norm, lineup } pairs. Pure, no Firebase.
+import { compareGamesDesc } from "./definitions";
 import { normalizeGame } from "./eventNormalization";
 import { reconstructLineup } from "./lineups";
 import { STANDARD_MINUTES } from "./definitions";
@@ -17,12 +18,12 @@ export function prepareGame(game, events = [], review = null) {
 // Several games, newest first (same order as normalizeSeason).
 export function prepareSeason(games = [], eventsByGame = {}, reviews = {}) {
   return [...games]
-    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.id).localeCompare(String(a.id)))
+    .sort(compareGamesDesc)
     .map((g) => prepareGame(g, eventsByGame[g.id] || [], reviews[g.id] || null));
 }
 
 // Newest first, ties broken by id so the order is stable.
-export const byDateDesc = (a, b) => String(b.game?.date || "").localeCompare(String(a.game?.date || "")) || String(b.game?.id || "").localeCompare(String(a.game?.id || ""));
+export const byDateDesc = (a, b) => compareGamesDesc(a.game, b.game);
 
 // Sample label for a player or team figure. `minutes` in minutes (not ms).
 // Levels: none (no data) · very_small (< 1 full game or 1 game) · small

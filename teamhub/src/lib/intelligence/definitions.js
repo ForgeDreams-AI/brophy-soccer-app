@@ -57,6 +57,12 @@ export const FORMULAS = {
   pilotRating: { v: 1, label: "Position rating (pilot)", unit: "score", def: "Category scores weighted by position. Experimental, coach-only, not validated." },
 };
 
+// Game order. Date first; two games on one day (a doubleheader) by when the
+// game doc was created, then id so the order is stable. Newest first.
+const createdMs = (g) => { const c = g?.createdAt; if (!c) return 0; if (typeof c === "number") return c; if (typeof c.toMillis === "function") return c.toMillis(); return (c.seconds || 0) * 1000; };
+export const compareGamesDesc = (a, b) => String(b?.date || "").localeCompare(String(a?.date || "")) || createdMs(b) - createdMs(a) || String(b?.id || "").localeCompare(String(a?.id || ""));
+export const compareGamesAsc = (a, b) => -compareGamesDesc(a, b);
+
 // Safe ratio: null (unavailable) when the denominator is zero.
 export const ratio = (num, den) => (den > 0 ? num / den : null);
 export const pctOf = (num, den) => (den > 0 ? (num / den) * 100 : null);
