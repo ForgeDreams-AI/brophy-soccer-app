@@ -1,3 +1,5 @@
+import AthleteOS from "./app/AthleteOS";
+import AthleteArea from "./app/AthleteArea";
 import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ClipboardList, Dumbbell, Eye, Home, MessageCircle } from "lucide-react";
 import { isSignInWithEmailLink, signInWithEmailLink } from "firebase/auth";
@@ -753,6 +755,7 @@ export default function TeamHubRolesApp() {
 
   // Coach-only compliance view — players' read rule would deny these.
 
+
   // Player "Today" completion signals — scoped to the current user so the
   // queries satisfy the per-owner read rules.
   const myWellnessDocs = useCollection(
@@ -767,6 +770,7 @@ export default function TeamHubRolesApp() {
     ? normalizeWellness(myWellnessDocs[0])
     : (wellness.find((w) => w.uid === user?.uid) || null);
   const wellnessLoggedToday = !!myWellnessToday;
+  const athleteLifts = useCollection(!noData && user?.role === "player" && tab === "train" ? "users/"+user.uid+"/liftLogs" : null, orderBy("createdAt","desc"), limit(60));
   const loggedToday = useMemo(
     () => logged.some((l) => formatDayKey(l.createdAt) === today),
     [logged, today],
@@ -971,6 +975,39 @@ export default function TeamHubRolesApp() {
   const [maxesOpen, setMaxesOpen] = useState(false); // false | true | entry (focus that lift)
   const maxesCtx = useMemo(() => ({ maxes: myMaxes, openMaxes: (entry) => setMaxesOpen(entry || true) }), [myMaxes, setMaxesOpen]);
   const teamWorkouts = useCollection(noData ? null : ("teamWorkouts"), where("teamId", "==", activeTeamId), orderBy("updatedAt", "desc"));
+  // Numbers for the Athlete OS-style header on each Train area. Display
+  // only, from data already loaded above; "—" while something is loading.
+  const trainAreaHero = useMemo(() => {
+    const n = (list) => (isLoading(list) ? null : list.length);
+    const isPlayer = user?.role === "player";
+    if (trainView === "gym") {
+      const base = new Date(`${today}T12:00:00Z`).getTime();
+      const week = new Set(Array.from({ length: 7 }, (_, i) => new Date(base - i * 86400000).toISOString().slice(0, 10)));
+      const lifts = isPlayer && !isLoading(athleteLifts) ? athleteLifts.filter((l) => week.has(l.date)).length : null;
+      return isPlayer
+        ? { line: "Log every lift so your coach can see progress.", tiles: [{ label: "Lifts", value: lifts, sub: "Last 7 days" }, { label: "Team", value: n(teamWorkouts), sub: "Workouts" }, { label: "Maxes", value: Object.keys(myMaxes).length, sub: "Saved" }] }
+        : { line: "Build team workouts and check players' lift logs.", tiles: [{ label: "Team", value: n(teamWorkouts), sub: "Workouts" }, { label: "Mine", value: n(myWorkouts), sub: "Workouts" }] };
+    }
+    if (trainView === "nutrition") {
+      // This week, from the food log: which days have entries and the
+      // average protein on those days. Today's totals are in the card below.
+      if (isLoading(logged)) return { line: "", tiles: [{ label: "This week", value: null, sub: "Days logged" }, { label: "Avg protein", value: null, sub: "Per logged day" }] };
+      const base = new Date(`${today}T12:00:00Z`).getTime();
+      const week = new Set(Array.from({ length: 7 }, (_, i) => new Date(base - i * 86400000).toISOString().slice(0, 10)));
+      const byDay = {};
+      for (const l of logged) { const d = formatDayKey(l.createdAt); if (week.has(d)) byDay[d] = (byDay[d] || 0) + (Number(l.p) || 0); }
+      const days = Object.keys(byDay).length;
+      const goal = myNutritionGoal && !myNutritionGoal.loading ? myNutritionGoal.protein : null;
+      const avg = days ? Math.round(Object.values(byDay).reduce((a, b) => a + b, 0) / days) : null;
+      return { line: loggedToday ? "Food logged today. Keep it going." : "Nothing logged yet today.", tiles: [
+        { label: "This week", value: days, unit: "/ 7", sub: "Days logged", pct: (100 * days) / 7 },
+        { label: "Avg protein", value: avg, unit: avg != null ? "g" : "", sub: goal ? `Goal ${goal} g` : "Per logged day", pct: goal && avg != null ? (100 * avg) / goal : null },
+      ] };
+    }
+    if (trainView === "videos") { const c = n(videos); return { line: c == null ? "Film, drills and guides from your coaches." : `${c} ${c === 1 ? "video" : "videos"} · film, drills and guides from your coaches.`, tiles: [] }; }
+    if (trainView === "library") { const c = n(libraryItems); return { line: c == null ? "Playbooks, scouting, forms and plans." : `${c} ${c === 1 ? "file" : "files"} · playbooks, scouting, forms and plans.`, tiles: [] }; }
+    return {};
+  }, [trainView, today, user, athleteLifts, teamWorkouts, myWorkouts, myMaxes, myNutritionGoal, logged, loggedToday, videos, libraryItems]);
   const addTeamWorkout = (input) => {
     const base = typeof input === "string" ? { name: input } : (input || {});
     return addDoc(collection(db, "teamWorkouts"), {
@@ -1532,6 +1569,7 @@ export default function TeamHubRolesApp() {
             trainView ? (
               <div>
                 <div className="px-2 pt-2"><button onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); }} className="min-h-[44px] px-2 text-[15px] font-semibold text-zinc-300 hover:text-white flex items-center gap-1"><ChevronLeft className="w-5 h-5" /> Train</button></div>
+                <AthleteArea area={trainView} {...trainAreaHero} />
                 {trainView === "gym" && <GymPage user={effUser} players={allUsers.filter((u) => u.role === "player").map((u) => ({ id: u.id || u.uid, name: u.name || u.email || "Player" }))} myWorkouts={myWorkouts} addMyWorkout={addMyWorkout} updateMyWorkout={updateMyWorkout} deleteMyWorkout={deleteMyWorkout} teamWorkouts={teamWorkouts} addTeamWorkout={addTeamWorkout} updateTeamWorkout={updateTeamWorkout} deleteTeamWorkout={deleteTeamWorkout} customExercises={customExercises} addCustomExercise={addCustomExercise} updateCustomExercise={updateCustomExercise} deleteCustomExercise={deleteCustomExercise} seedLifts={seedLifts} seedTeamWorkouts={seedTeamWorkouts} />}
                 {trainView === "nutrition" && <NutritionPage user={effUser} recipes={recipes} addRecipe={addRecipe} updateRecipe={updateRecipe} deleteRecipe={deleteRecipe} importRecipes={importRecipes} seedRecipes={seedRecipes} categories={categories} addCategory={addCategory} logged={logged} addLog={addLog} updateLog={updateLog} deleteLog={deleteLog} waterCups={waterCups} setWaterCups={setWaterCups} myNutritionGoal={myNutritionGoal} myNutritionTotals={myNutritionTotals} saveMyNutritionGoal={saveMyNutritionGoal} clearMyNutritionGoal={clearMyNutritionGoal} savedFoods={savedFoods} addSavedFood={addSavedFood} deleteSavedFood={deleteSavedFood} />}
                 {trainView === "library" && <LibraryPage key={libraryFocus?.at || 0} focus={libraryFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} items={libraryItems} activeTeamId={activeTeamId} addItem={addLibraryItem} updateItem={updateLibraryItem} deleteItem={deleteLibraryItem} />}
@@ -1542,7 +1580,12 @@ export default function TeamHubRolesApp() {
               nutrition: `Water today: ${waterCups} cup${waterCups === 1 ? "" : "s"}${recipes.length ? ` · ${recipes.length} recipes` : ""}`,
               videos: videos.length ? `${videos.length} video${videos.length === 1 ? "" : "s"}` : "",
               library: libraryItems.length ? `${libraryItems.length} file${libraryItems.length === 1 ? "" : "s"}` : "",
-            }} />
+            }}>
+              {effUser.role === "player" && user?.uid && !noData && (
+                <AthleteOS key={user.uid + today} uid={user.uid} today={today}
+                  lifts={athleteLifts} proteinTarget={myNutritionGoal?.protein} foods={logged.map(l=>({date:formatDayKey(l.createdAt),p:l.p}))} wellness={wellnessLoggedToday} food={loggedToday} water={waterCups} onPick={setTrainView} />
+              )}
+            </TrainHub>
           )}
           {activeTab === "practice" && effUser.role === "admin" && (
             <CoachCenterPage

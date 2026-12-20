@@ -533,7 +533,7 @@ export const EventHero = ({ ev, chip = null, date = "", plan = null, onClick = n
   );
 };
 
-export const TrainHub = ({ onPick, info = {} }) => {
+export const TrainHub = ({ onPick, info = {}, children }) => {
   const cards = [
     ["gym", "Workouts", Dumbbell, "Your lifts & exercises"],
     ["nutrition", "Nutrition", Apple, "Meals, recipes & water"],
@@ -542,6 +542,7 @@ export const TrainHub = ({ onPick, info = {} }) => {
   ];
   return (
     <div className="px-4 pt-5 pb-6 space-y-3">
+      {children}
       {cards.map(([id, label, Icon, sub]) => (
         <button key={id} onClick={() => onPick(id)} className="press w-full bg-ink-850 rounded-2xl p-4 border border-line hover:bg-ink-800 flex items-center gap-4 text-left">
           <div className="w-12 h-12 rounded-xl bg-brand/20 flex items-center justify-center flex-shrink-0"><Icon className="w-[22px] h-[22px] text-brand-text" /></div>

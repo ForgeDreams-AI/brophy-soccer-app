@@ -312,6 +312,18 @@ const AREAS = {
     const p = await phone()
     await signIn(p, 'player')
     await step(A, 'player-train-hub', async () => { await openTrain(p); await shot(p, 'player-train-hub') })
+    await step(A, 'athlete-os', async () => {
+      await openTrain(p); await shot(p, 'athlete-os-empty', { fullPage: true })
+      await btn(p, 'Add entry').click()
+      await p.getByRole('button', { name: '4', exact: true }).first().click()
+      await p.getByRole('button', { name: '2', exact: true }).nth(1).click()
+      await p.getByLabel(/^Sleep/).fill('7.5')
+      await p.getByLabel(/^Session length/).fill('75')
+      await p.getByLabel(/^Session effort/).fill('7')
+      await shot(p, 'athlete-os-entry', { fullPage: true })
+      await btn(p, 'Save entry').click(); await settle(p)
+      await shot(p, 'athlete-os-saved', { fullPage: true })
+    })
     await step(A, 'player-lift-log', async () => {
       await openTrain(p, 'Workouts'); await shot(p, 'player-workouts')
       await btn(p, /My lift log/).click(); await shot(p, 'my-lift-log')
