@@ -3,21 +3,22 @@
 // records, and can move a new best into "My maxes" with one tap.
 import { useMemo, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, limit, orderBy, serverTimestamp, setDoc } from "firebase/firestore";
-import { Plus, Trash2, Trophy, X } from "lucide-react";
+import { ChevronRight, Plus, Trash2, Trophy, X } from "lucide-react";
 import { auth, db } from "../firebase";
 import { isLoading, useCollection } from "../hooks/useCollection";
 import { toast } from "../lib/toast";
 import { teamDateKey } from "../lib/dates";
 import { bestE1RM, detectPRs, seedLogSets } from "../lib/lifting";
 import { useMaxes } from "./home";
-import { COLORS } from "./shared";
+import { SkelLine, SkelList } from "../components/Skeleton";
 
 const Shell = ({ title, onClose, children }) => (
-  <div className="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose} role="dialog" aria-label={title}>
-    <div className="w-full max-w-md bg-ink-850 rounded-t-3xl sm:rounded-3xl p-4 pb-[calc(16px+env(safe-area-inset-bottom))] max-h-[88vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="font-bold text-base text-white">{title}</h3>
-        <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-1 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></button>
+  <div className="fixed inset-0 z-[70] bg-black/70 animate-fade-in flex items-end sm:items-center justify-center" onClick={onClose} role="dialog" aria-label={title}>
+    <div className="w-full max-w-md bg-ink-900 border border-line rounded-t-3xl sm:rounded-3xl animate-sheet-up p-4 pb-[calc(16px+env(safe-area-inset-bottom))] max-h-[88vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-ink-600 sm:hidden" aria-hidden="true" />
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <h3 className="font-display text-[22px] text-white truncate">{title}</h3>
+        <button onClick={onClose} aria-label="Close" className="press w-11 h-11 -mr-1 rounded-full bg-ink-800 text-zinc-300 flex items-center justify-center flex-shrink-0"><X className="w-4 h-4" /></button>
       </div>
       {children}
     </div>
@@ -74,16 +75,24 @@ export function LogWorkoutSheet({ workout, onClose }) {
       <Shell title="Workout logged" onClose={onClose}>
         {done.length ? (
           <>
-            <p className="text-sm text-zinc-200 mb-2 flex items-center gap-1.5"><Trophy className="w-4 h-4 text-yellow-500" /> New personal record{done.length === 1 ? "" : "s"}</p>
-            <ul className="space-y-1.5 mb-3">{done.map((p) => <li key={p.exerciseId} className="text-sm bg-yellow-500/15 border border-yellow-500/40 rounded-xl px-3 py-2"><b>{p.name}</b> — {p.weight} × {p.reps} <span className="text-zinc-400">(about a {p.e1rm} {p.unit} max)</span></li>)}</ul>
-            <button onClick={updateMaxes} className="w-full h-12 rounded-2xl text-white font-black" style={{ backgroundColor: COLORS.primary }}>Update my maxes</button>
-            <button onClick={onClose} className="w-full h-11 mt-2 rounded-2xl bg-ink-800 text-sm font-bold text-zinc-300">Not now</button>
-            <p className="text-[11px] text-zinc-400 mt-2">The estimated max comes from your heaviest set. Only update it if the set was clean — ask your coach if unsure.</p>
+            <p className="text-sm font-semibold text-white mb-2 flex items-center gap-1.5"><Trophy className="w-4 h-4 text-amber-300" /> New personal record{done.length === 1 ? "" : "s"}</p>
+            <ul className="space-y-2 mb-4">{done.map((p) => (
+              <li key={p.exerciseId} className="rounded-2xl bg-ink-850 border border-line border-l-2 border-l-brand-bright px-3 py-2.5 animate-rise-in">
+                <div className="text-sm font-semibold text-white">{p.name}</div>
+                <div className="flex items-baseline gap-2 mt-0.5">
+                  <span className="font-display text-[32px] text-white tabular-nums">{p.weight} × {p.reps}</span>
+                  <span className="text-[13px] text-zinc-400">about a {p.e1rm} {p.unit} max</span>
+                </div>
+              </li>
+            ))}</ul>
+            <button onClick={updateMaxes} className="press w-full h-12 rounded-xl text-white text-[15px] font-semibold bg-brand hover:bg-brand-deep">Update my maxes</button>
+            <button onClick={onClose} className="press w-full h-11 mt-2 rounded-xl bg-ink-800 border border-line text-sm font-semibold text-white">Not now</button>
+            <p className="text-[13px] text-zinc-400 mt-3 leading-snug">The estimated max comes from your heaviest set. Only update it if the set was clean — ask your coach if unsure.</p>
           </>
         ) : (
           <>
-            <p className="text-sm text-zinc-200 mb-3">Saved to your lift log.</p>
-            <button onClick={onClose} className="w-full h-12 rounded-2xl text-white font-black" style={{ backgroundColor: COLORS.primary }}>Done</button>
+            <p className="text-[15px] text-zinc-200 mb-4">Saved to your lift log.</p>
+            <button onClick={onClose} className="press w-full h-12 rounded-xl text-white text-[15px] font-semibold bg-brand hover:bg-brand-deep">Done</button>
           </>
         )}
       </Shell>
@@ -91,27 +100,27 @@ export function LogWorkoutSheet({ workout, onClose }) {
   }
   return (
     <Shell title={`Log: ${workout.name || "Workout"}`} onClose={onClose}>
-      <p className="text-[12px] text-zinc-400 mb-3">Write what you actually did. Leave weight blank for bodyweight or bands.</p>
+      <p className="text-[13px] text-zinc-400 mb-3 leading-snug">Write what you actually did. Leave weight blank for bodyweight or bands.</p>
       <div className="space-y-3">
         {rows.map((r, i) => (
-          <div key={i} className="rounded-2xl border border-line p-3">
-            <div className="font-semibold text-sm text-white mb-2">{r.name}</div>
+          <div key={i} className="rounded-2xl bg-ink-850 border border-line p-3">
+            <div className="font-semibold text-[15px] text-white mb-2">{r.name}</div>
             <div className="space-y-1.5">
               {r.sets.map((s, j) => (
                 <div key={j} className="flex items-center gap-2">
-                  <span className="w-10 text-[11px] font-bold text-zinc-400">Set {j + 1}</span>
-                  <input inputMode="decimal" value={s.weight} onChange={(e) => setSet(i, j, "weight", e.target.value)} placeholder="lb" aria-label={`${r.name} set ${j + 1} weight`} className="w-20 border border-line rounded-lg px-2 py-2 text-sm text-center" />
-                  <span className="text-zinc-500">×</span>
-                  <input inputMode="numeric" value={s.reps} onChange={(e) => setSet(i, j, "reps", e.target.value)} placeholder="reps" aria-label={`${r.name} set ${j + 1} reps`} className="w-16 border border-line rounded-lg px-2 py-2 text-sm text-center" />
-                  <button onClick={() => delSet(i, j)} aria-label={`Remove set ${j + 1}`} className="ml-auto w-11 h-11 rounded-full text-zinc-500 flex items-center justify-center"><Trash2 className="w-4 h-4" /></button>
+                  <span className="w-11 text-[13px] font-semibold text-zinc-400 tabular-nums">Set {j + 1}</span>
+                  <input inputMode="decimal" value={s.weight} onChange={(e) => setSet(i, j, "weight", e.target.value)} placeholder="lb" aria-label={`${r.name} set ${j + 1} weight`} className="w-20 h-11 tabular-nums bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-2 py-2 text-sm text-center" />
+                  <span className="text-zinc-400">×</span>
+                  <input inputMode="numeric" value={s.reps} onChange={(e) => setSet(i, j, "reps", e.target.value)} placeholder="reps" aria-label={`${r.name} set ${j + 1} reps`} className="w-16 h-11 tabular-nums bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-2 py-2 text-sm text-center" />
+                  <button onClick={() => delSet(i, j)} aria-label={`Remove set ${j + 1}`} className="press ml-auto w-11 h-11 rounded-full text-zinc-400 hover:text-red-400 flex items-center justify-center"><Trash2 className="w-4 h-4" /></button>
                 </div>
               ))}
             </div>
-            <button onClick={() => addSet(i)} className="mt-1 min-h-[44px] text-xs font-bold flex items-center gap-1" style={{ color: COLORS.primary }}><Plus className="w-3.5 h-3.5" /> Add a set</button>
+            <button onClick={() => addSet(i)} className="press mt-1 min-h-[44px] text-sm font-semibold flex items-center gap-1 text-brand-text"><Plus className="w-3.5 h-3.5" /> Add a set</button>
           </div>
         ))}
       </div>
-      <button onClick={save} disabled={busy} className="w-full h-12 mt-4 rounded-2xl text-white font-black disabled:opacity-60" style={{ backgroundColor: COLORS.primary }}>{busy ? "Saving…" : "Save to my log"}</button>
+      <button onClick={save} disabled={busy} className="press w-full h-12 mt-4 rounded-xl text-white text-[15px] font-semibold disabled:opacity-60 bg-brand hover:bg-brand-deep">{busy ? "Saving…" : "Save to my log"}</button>
     </Shell>
   );
 }
@@ -124,8 +133,8 @@ export function TeamLiftLogsSheet({ players = [], onClose }) {
   return (
     <Shell title="Players' lift logs" onClose={onClose}>
       {list.length === 0 ? <p className="text-sm text-zinc-400 py-6 text-center">No players have joined this team yet.</p> : (
-        <ul className="divide-y divide-line">
-          {list.map((p) => <li key={p.id}><button onClick={() => setWho(p)} className="w-full text-left min-h-[44px] py-3 text-sm font-semibold text-white">{p.name || p.email || "Player"}</button></li>)}
+        <ul className="rounded-2xl bg-ink-850 border border-line divide-y divide-line overflow-hidden">
+          {list.map((p) => <li key={p.id}><button onClick={() => setWho(p)} className="press w-full text-left min-h-[48px] px-4 py-3 text-[15px] font-semibold text-white hover:bg-ink-800 flex items-center justify-between gap-2"><span className="truncate">{p.name || p.email || "Player"}</span><ChevronRight className="w-4 h-4 text-zinc-400 flex-shrink-0" /></button></li>)}
         </ul>
       )}
     </Shell>
@@ -143,23 +152,28 @@ export function LiftHistorySheet({ onClose, uid: forUid = "", name = "" }) {
   return (
     <Shell title={own ? "My lift log" : `${name} · lift log`} onClose={onClose}>
       {isLoading(logs) ? (
-        <p className="text-sm text-zinc-400 py-6 text-center">Loading…</p>
+        <div role="status" aria-label="Loading lift log" className="space-y-3"><SkelLine w="40%" h={14} /><SkelList rows={3} avatar={false} value /></div>
       ) : logs.length === 0 ? (
         <p className="text-sm text-zinc-400 py-6 text-center">{own ? "Nothing logged yet. Open a workout and tap “Log this workout”." : "Nothing logged yet."}</p>
       ) : (
         <>
           {prs.length > 0 && (
-            <div className="mb-4">
-              <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1.5 flex items-center gap-1"><Trophy className="w-3 h-3 text-yellow-500" /> Personal records</div>
-              <ul className="space-y-1">{prs.map((p) => <li key={p.key} className="flex items-center gap-2 text-sm"><span className="flex-1 min-w-0 truncate text-zinc-100">{p.name}</span><span className="font-bold tabular-nums">{p.weight} × {p.reps}</span><span className="text-[11px] text-zinc-500 w-20 text-right">{p.date}</span></li>)}</ul>
+            <div className="mb-5">
+              <div className="text-[13px] font-semibold text-zinc-400 mb-2 flex items-center gap-1.5"><Trophy className="w-4 h-4 text-amber-300" /> Personal records</div>
+              <ul className="rounded-2xl bg-ink-850 border border-line divide-y divide-line overflow-hidden">{prs.map((p) => (
+                <li key={p.key} className="flex items-center gap-3 px-3 py-2.5">
+                  <span className="flex-1 min-w-0"><span className="block truncate text-sm font-semibold text-white">{p.name}</span><span className="block text-xs text-zinc-400 tabular-nums">{p.date}</span></span>
+                  <span className="font-display text-[28px] text-white tabular-nums">{p.weight} × {p.reps}</span>
+                </li>
+              ))}</ul>
             </div>
           )}
-          <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1.5">History</div>
+          <div className="text-[13px] font-semibold text-zinc-400 mb-2">History</div>
           <ul className="space-y-2">
             {logs.map((l) => (
-              <li key={l.id} className="rounded-2xl border border-line p-3">
-                <div className="flex items-center gap-2 mb-1"><span className="flex-1 font-semibold text-sm text-white truncate">{l.workoutName || "Workout"}</span><span className="text-[11px] text-zinc-400">{l.date}</span>{own && <button onClick={() => del(l)} aria-label={`Delete ${l.workoutName || "workout"} log from ${l.date || "this day"}`} className="w-11 h-11 -my-2 -mr-2 flex items-center justify-center text-zinc-500"><Trash2 className="w-4 h-4" /></button>}</div>
-                <ul className="space-y-0.5">{(l.entries || []).map((e, i) => <li key={i} className="text-[12px] text-zinc-300"><b className="text-zinc-100">{e.name}</b> — {(e.sets || []).map((s) => (s.weight ? `${s.weight}×${s.reps}` : `${s.reps}`)).join(", ")}</li>)}</ul>
+              <li key={l.id} className="rounded-2xl bg-ink-850 border border-line p-3">
+                <div className="flex items-center gap-2 mb-1"><span className="flex-1 font-semibold text-sm text-white truncate">{l.workoutName || "Workout"}</span><span className="text-xs text-zinc-400 tabular-nums">{l.date}</span>{own && <button onClick={() => del(l)} aria-label={`Delete ${l.workoutName || "workout"} log from ${l.date || "this day"}`} className="press w-11 h-11 -my-2 -mr-2 flex items-center justify-center text-zinc-400 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>}</div>
+                <ul className="space-y-0.5">{(l.entries || []).map((e, i) => <li key={i} className="text-[13px] text-zinc-300"><b className="text-zinc-100">{e.name}</b> — {(e.sets || []).map((s) => (s.weight ? `${s.weight}×${s.reps}` : `${s.reps}`)).join(", ")}</li>)}</ul>
               </li>
             ))}
           </ul>

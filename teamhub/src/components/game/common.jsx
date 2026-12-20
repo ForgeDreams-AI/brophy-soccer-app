@@ -1,5 +1,5 @@
 // Small pieces shared by the game stats screens.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "../../lib/toast";
 
@@ -19,7 +19,7 @@ export const Face = ({ p, size = 40 }) => (p?.photoURL ? (
   <img src={p.photoURL} alt="" className="rounded-full object-cover flex-shrink-0" style={{ width: size, height: size }} />
 ) : (
   // Grey = on the roster sheet but not in the app yet (still trackable).
-  <div title={p?.notInApp ? "Not in the app yet" : undefined} className="rounded-full flex items-center justify-center font-bold text-white flex-shrink-0" style={{ width: size, height: size, backgroundColor: p?.notInApp ? "#64748b" : RED, fontSize: Math.round(size * 0.36) }}>
+  <div title={p?.notInApp ? "Not in the app yet" : undefined} className="rounded-full flex items-center justify-center font-bold text-white flex-shrink-0" style={{ width: size, height: size, backgroundColor: p?.notInApp ? "#52525b" : RED, fontSize: Math.round(size * 0.36) }}>
     {p?.initials || "?"}
   </div>
 ));
@@ -38,17 +38,20 @@ export const ByPosition = ({ list, players, gridClass = "grid grid-cols-3 gap-2"
   if (!sections.length) return <p className="text-sm text-zinc-400 text-center py-4">No players here.</p>;
   return sections.map(([label, l]) => (
     <div key={label} className="mb-2.5 last:mb-0">
-      <div className="text-[12px] font-semibold text-zinc-400 mb-1 px-0.5">{label} <span className="text-zinc-400 font-normal tabular-nums">{l.length}</span></div>
+      <div className="text-[12px] font-semibold text-zinc-400 mb-1.5 px-0.5">{label} <span className="text-zinc-500 font-normal tabular-nums">{l.length}</span></div>
       <div className={gridClass}>{l.map(renderItem)}</div>
     </div>
   ));
 };
 
 // Bottom sheet that sits above everything (incl. the live tracker).
-// Escape closes the top-most sheet only (sheets can stack).
+// Escape closes the top-most sheet only (sheets can stack). Dragging the
+// handle down closes it too.
 export const Sheet = ({ title, onClose, children }) => {
   const ref = useRef(null);
   const close = useRef(onClose);
+  const startY = useRef(null);
+  const [drag, setDrag] = useState(0);
   useEffect(() => { close.current = onClose; });
   useEffect(() => {
     const onKey = (e) => {
@@ -59,12 +62,26 @@ export const Sheet = ({ title, onClose, children }) => {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
+  const onTouchStart = (e) => { startY.current = e.touches[0].clientY; };
+  const onTouchMove = (e) => { if (startY.current != null) setDrag(Math.max(0, e.touches[0].clientY - startY.current)); };
+  const onTouchEnd = () => {
+    const d = drag;
+    startY.current = null;
+    setDrag(0);
+    if (d > 90) close.current?.();
+  };
   return (
-    <div ref={ref} data-sheet className="fixed inset-0 z-[70] bg-black/50 flex items-end justify-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md bg-ink-850 rounded-t-3xl p-4 pb-[calc(16px+env(safe-area-inset-bottom))] max-h-[88vh] overflow-y-auto overscroll-contain" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <h3 className="font-bold text-base text-white min-w-0">{title}</h3>
-          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-1.5 -my-1 shrink-0 rounded-full bg-ink-800 active:bg-ink-700 flex items-center justify-center"><X className="w-4 h-4" /></button>
+    <div ref={ref} data-sheet className="fixed inset-0 z-[70] bg-black/70 flex items-end justify-center animate-fade-in" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title}
+        className="w-full max-w-md bg-ink-900 border-t border-x border-line-strong rounded-t-2xl px-4 pb-[calc(16px+env(safe-area-inset-bottom))] max-h-[88vh] overflow-y-auto overscroll-contain animate-sheet-up"
+        style={drag ? { transform: `translateY(${drag}px)`, transition: "none" } : undefined}
+        onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 z-10 -mx-4 px-4 pt-2 pb-3 bg-ink-900" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
+          <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-ink-600" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-display text-[22px] text-white min-w-0 leading-tight">{title}</h3>
+            <button onClick={onClose} aria-label="Close" className="press w-11 h-11 -mr-1.5 shrink-0 rounded-full bg-ink-800 border border-line text-zinc-300 active:bg-ink-700 flex items-center justify-center"><X className="w-5 h-5" /></button>
+          </div>
         </div>
         {children}
       </div>

@@ -1,12 +1,12 @@
 // Split out of TeamHubRoles.jsx (F81). Area: calendar.
 // Every top-level declaration here is exported for the other app modules.
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Clock, Dumbbell, Lock, MapPin, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Dumbbell, Lock, MapPin, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "../lib/toast";
 import { teamDateKey, zonedDate } from "../lib/dates";
 import { PrescriptionLine } from "./home";
 import { CoachAttendance, RsvpButtons } from "./attendance";
-import { AutoGrowTextarea, COLORS, EVENT_STYLE, formatHourTime, planPublished, reportError, splitCSVLine } from "./shared";
+import { AutoGrowTextarea, BTN_PRIMARY, BTN_SECONDARY, EVENT_STYLE, INPUT, Sheet, formatHourTime, planPublished, reportError, splitCSVLine } from "./shared";
 
 
 /* ─── CALENDAR ─── */
@@ -76,6 +76,23 @@ export const parseScheduleCSV = (text) => {
   return kept;
 };
 
+// Event type colors tuned for black: the same hues as EVENT_STYLE (shared),
+// as a solid bar/dot that reads at a glance plus a soft tint for chips.
+export const EVENT_TONE = {
+  Practice: { bar: "bg-orange-400", chip: "bg-orange-400/15 text-orange-300" },
+  Game: { bar: "bg-brand-bright", chip: "bg-brand/40 text-brand-text" },
+  Strength: { bar: "bg-violet-400", chip: "bg-violet-400/15 text-violet-300" },
+  Recovery: { bar: "bg-emerald-400", chip: "bg-emerald-400/15 text-emerald-300" },
+  Meeting: { bar: "bg-sky-400", chip: "bg-sky-400/15 text-sky-300" },
+};
+export const toneOf = (type) => EVENT_TONE[type] || { bar: "bg-zinc-500", chip: "bg-ink-700 text-zinc-200" };
+// "19:30" → { t: "7:30", p: "PM" } so the time can be set large and the
+// period small.
+export const timeParts = (hhmm) => { const [t, p = ""] = formatHourTime(hhmm).split(" "); return { t, p }; };
+
+export const SECTION_LABEL = "text-[13px] font-semibold text-zinc-400";
+const segBtn = (on) => `press flex-1 min-h-10 rounded-lg text-[13px] font-semibold ${on ? "bg-brand text-white" : "text-zinc-400 hover:text-white"}`;
+
 // Full card for Day/List views.
 export const EventCard = ({ ev, isAdmin, onEdit, onDelete, onOpen, nameByUid = {}, practices = [], teamWorkouts = [] }) => {
   const canEdit = isAdmin || ev.isPrivate;
@@ -83,30 +100,45 @@ export const EventCard = ({ ev, isAdmin, onEdit, onDelete, onOpen, nameByUid = {
   const practice = ev.practiceId ? practices.find((p) => p.id === ev.practiceId) : null;
   const workout = ev.workoutId ? teamWorkouts.find((w) => w.id === ev.workoutId) : null;
   const openable = !!(practice || workout || (isAdmin && ev.coachNotes));  // notes are coach-only
+  const tone = toneOf(ev.type);
+  const st = ev.start ? timeParts(ev.start) : null;
   return (
-    <li className="bg-ink-850 rounded-2xl p-4 shadow-sm border border-line">
-      <div className="flex items-start justify-between gap-3">
-        <button onClick={() => onOpen?.(ev)} className="flex-1 min-w-0 text-left">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${EVENT_STYLE[ev.type]}`}>{ev.type}</span>
-            {ev.start && <span className="text-xs font-semibold text-zinc-200 flex items-center gap-1"><Clock className="w-3 h-3" />{formatHourTime(ev.start)}{ev.end ? `–${formatHourTime(ev.end)}` : ""}</span>}
-            {ev.isPrivate && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-ink-800 text-zinc-300 flex items-center gap-1"><Lock className="w-2.5 h-2.5" /> Private</span>}
-            {runByName && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400">Run by {runByName}</span>}
+    <li className="relative bg-ink-850 rounded-2xl border border-line overflow-hidden">
+      <span className={`absolute left-0 inset-y-0 w-1 ${tone.bar}`} aria-hidden="true" />
+      <div className="flex items-start gap-1 pl-4 pr-1 py-3">
+        <button onClick={() => onOpen?.(ev)} className="press flex-1 min-w-0 flex items-start gap-3 text-left">
+          <div className="w-[76px] flex-shrink-0 pt-0.5">
+            {st && (
+              <>
+                <div className="flex items-baseline gap-1">
+                  <span className="font-display text-[28px] text-white tabular-nums">{st.t}</span>
+                  <span className="text-[11px] font-semibold text-zinc-400">{st.p}</span>
+                </div>
+                {ev.end && <div className="text-xs text-zinc-400 mt-1 tabular-nums">to {formatHourTime(ev.end)}</div>}
+              </>
+            )}
           </div>
-          <h4 className="font-bold text-white text-sm">{ev.title}</h4>
-          {ev.location && <p className="text-xs text-zinc-400 mt-1 flex items-center gap-1"><MapPin className="w-3 h-3" />{ev.location}</p>}
-          {(practice || workout) && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {practice && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}><ClipboardList className="w-3 h-3" />{practice.name || "Practice"} · {(practice.blocks || []).length} drill{(practice.blocks || []).length === 1 ? "" : "s"}</span>}
-              {workout && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}><Dumbbell className="w-3 h-3" />{workout.name || "Workout"} · {(workout.exercises || []).length} exercise{(workout.exercises || []).length === 1 ? "" : "s"}</span>}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap mb-1">
+              <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${tone.chip}`}>{ev.type}</span>
+              {ev.isPrivate && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-ink-700 text-zinc-300 inline-flex items-center gap-1"><Lock className="w-3 h-3" /> Private</span>}
             </div>
-          )}
-          {openable && <div className="text-[10px] font-bold mt-1.5 flex items-center gap-0.5" style={{ color: COLORS.accent }}>Tap to view details <ChevronRight className="w-3 h-3" /></div>}
+            <h4 className="text-[15px] font-semibold text-white leading-snug">{ev.title}</h4>
+            {ev.location && <p className="text-[13px] text-zinc-400 mt-0.5 flex items-center gap-1 min-w-0"><MapPin className="w-3.5 h-3.5 flex-shrink-0" /><span className="truncate">{ev.location}</span></p>}
+            {runByName && <p className="text-[13px] text-zinc-400 mt-0.5">Run by <span className="font-medium text-zinc-200">{runByName}</span></p>}
+            {(practice || workout) && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {practice && <span className="text-xs font-medium px-2 py-1 rounded-full inline-flex items-center gap-1 bg-ink-800 border border-line text-zinc-200"><ClipboardList className="w-3.5 h-3.5 text-brand-text" />{practice.name || "Practice"} · {(practice.blocks || []).length} drill{(practice.blocks || []).length === 1 ? "" : "s"}</span>}
+                {workout && <span className="text-xs font-medium px-2 py-1 rounded-full inline-flex items-center gap-1 bg-ink-800 border border-line text-zinc-200"><Dumbbell className="w-3.5 h-3.5 text-brand-text" />{workout.name || "Workout"} · {(workout.exercises || []).length} exercise{(workout.exercises || []).length === 1 ? "" : "s"}</span>}
+              </div>
+            )}
+            {openable && <div className="text-xs font-semibold mt-2 flex items-center gap-0.5 text-brand-text">Tap to view details <ChevronRight className="w-3.5 h-3.5" /></div>}
+          </div>
         </button>
         {canEdit && (
-          <div className="flex flex-col -mr-2 -my-2">
-            <button onClick={onEdit} aria-label={`Edit ${ev.title || "event"}`} className="w-11 h-11 flex items-center justify-center text-zinc-500 hover:text-zinc-200"><Pencil className="w-4 h-4" /></button>
-            <button onClick={onDelete} aria-label={`Delete ${ev.title || "event"}`} className="w-11 h-11 flex items-center justify-center text-zinc-500 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
+          <div className="flex flex-col -my-1.5">
+            <button onClick={onEdit} aria-label={`Edit ${ev.title || "event"}`} className="press w-11 h-11 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-ink-800"><Pencil className="w-[18px] h-[18px]" /></button>
+            <button onClick={onDelete} aria-label={`Delete ${ev.title || "event"}`} className="press w-11 h-11 rounded-xl flex items-center justify-center text-zinc-400 hover:text-red-400 hover:bg-ink-800"><Trash2 className="w-[18px] h-[18px]" /></button>
           </div>
         )}
       </div>
@@ -124,71 +156,71 @@ export const EventDetailModal = ({ ev, practices = [], teamWorkouts = [], nameBy
   const workout = ev.workoutId ? teamWorkouts.find((w) => w.id === ev.workoutId) : null;
   const runByName = ev.runByUid ? nameByUid[ev.runByUid] : "";
   const dateStr = ev.date ? parseLocalDate(ev.date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) : "";
+  const tone = toneOf(ev.type);
+  const showRsvp = teamEvent && user && !isAdmin && (ev.date || "") >= teamDateKey();
+  const showAttendance = teamEvent && isAdmin;
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={ev.title || "Event"} className="bg-ink-850 rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 bg-ink-850 border-b border-line px-5 py-3 flex items-center justify-between z-10">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${EVENT_STYLE[ev.type] || "bg-ink-800 text-zinc-200"}`}>{ev.type}</span>
-            <h3 className="font-bold text-white text-base truncate">{ev.title}</h3>
-          </div>
-          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full bg-ink-800 flex items-center justify-center flex-shrink-0"><X className="w-4 h-4" /></button>
+    <Sheet title={ev.title || "Event"} onClose={onClose}>
+      <div className="space-y-5">
+        <div className="space-y-1.5">
+          <span className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${tone.chip}`}>{ev.type}</span>
+          {dateStr && <div className="text-[15px] font-semibold text-white">{dateStr}</div>}
+          {ev.start && <div className="font-display text-[30px] text-white tabular-nums">{formatHourTime(ev.start)}{ev.end ? <span className="text-zinc-400"> – {formatHourTime(ev.end)}</span> : ""}</div>}
+          {ev.location && <div className="text-sm text-zinc-300 flex items-center gap-1.5"><MapPin className="w-4 h-4 text-zinc-400 flex-shrink-0" />{ev.location}</div>}
+          {runByName && <div className="text-sm text-zinc-400">Run by <span className="font-medium text-zinc-200">{runByName}</span></div>}
         </div>
-        <div className="p-5 space-y-4">
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-300">
-            {dateStr && <span className="font-semibold text-zinc-200">{dateStr}</span>}
-            {ev.start && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{formatHourTime(ev.start)}{ev.end ? `–${formatHourTime(ev.end)}` : ""}</span>}
-            {ev.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{ev.location}</span>}
-            {runByName && <span className="text-indigo-400 font-semibold">Run by {runByName}</span>}
+
+        {showRsvp && <div className="border-t border-line pt-4"><RsvpButtons ev={ev} user={user} /></div>}
+        {showAttendance && <div className="border-t border-line pt-4"><CoachAttendance ev={ev} players={players} /></div>}
+
+        {ev.coachNotes && isAdmin && (
+          <div className="border-t border-line pt-4">
+            <div className={`${SECTION_LABEL} mb-1.5`}>Coach notes</div>
+            <p className="text-[15px] text-zinc-200 bg-ink-800 border border-line rounded-xl p-3 whitespace-pre-wrap">{ev.coachNotes}</p>
           </div>
+        )}
 
-          {teamEvent && user && !isAdmin && (ev.date || "") >= teamDateKey() && <RsvpButtons ev={ev} user={user} />}
-          {teamEvent && isAdmin && <CoachAttendance ev={ev} players={players} />}
+        {practice && (
+          <div className="border-t border-line pt-4">
+            <div className={`${SECTION_LABEL} mb-2 flex items-center gap-1.5`}><ClipboardList className="w-4 h-4" /> Practice plan · <span className="text-zinc-200">{practice.name || "Practice"}</span></div>
+            <ul className="space-y-2">
+              {(practice.blocks || []).map((b, i) => (
+                <li key={i} className="text-[15px] text-zinc-200 flex items-start gap-2.5">
+                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-brand text-white font-display text-sm flex items-center justify-center tabular-nums">{i + 1}</span>
+                  <span className="flex-1"><span className="font-semibold text-white">{b.name}</span>{b.dur ? <span className="text-zinc-400"> · {b.dur}</span> : ""}{b.notes ? <span className="text-zinc-400"> — {b.notes}</span> : ""}</span>
+                </li>
+              ))}
+              {!(practice.blocks || []).length && <li className="text-sm text-zinc-400">No drills in this plan yet.</li>}
+            </ul>
+          </div>
+        )}
+        {isAdmin && practice && !planPublished(practice) && <p className="text-[13px] font-medium text-amber-300 bg-amber-500/15 border border-amber-400/20 rounded-xl p-3">Players can't see this plan yet. Open the practice and turn on "Published to players".</p>}
+        {isAdmin && ev.practiceId && !practice && <p className="text-sm text-zinc-400">Practice plan unavailable.</p>}
 
-          {ev.coachNotes && isAdmin && (
-            <div>
-              <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">Coach notes</div>
-              <p className="text-sm text-zinc-200 bg-ink-800 rounded-lg p-3 whitespace-pre-wrap">{ev.coachNotes}</p>
-            </div>
-          )}
-
-          {practice && (
-            <div>
-              <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1.5 flex items-center gap-1"><ClipboardList className="w-3 h-3" /> Practice plan · {practice.name || "Practice"}</div>
-              <ul className="space-y-1.5">
-                {(practice.blocks || []).map((b, i) => (
-                  <li key={i} className="text-sm text-zinc-200 flex items-start gap-2">
-                    <span className="flex-shrink-0 w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center text-white mt-0.5" style={{ backgroundColor: COLORS.primary }}>{i + 1}</span>
-                    <span className="flex-1"><span className="font-semibold">{b.name}</span>{b.dur ? ` · ${b.dur}` : ""}{b.notes ? <span className="text-zinc-400"> — {b.notes}</span> : ""}</span>
-                  </li>
-                ))}
-                {!(practice.blocks || []).length && <li className="text-xs text-zinc-500 italic">No drills in this plan yet.</li>}
-              </ul>
-            </div>
-          )}
-          {isAdmin && practice && !planPublished(practice) && <p className="text-xs font-semibold text-amber-300 bg-amber-500/15 rounded-lg p-2.5">Players can't see this plan yet. Open the practice and turn on "Published to players".</p>}
-          {isAdmin && ev.practiceId && !practice && <p className="text-xs text-zinc-500 italic">Practice plan unavailable.</p>}
-
-          {workout && (
-            <div>
-              <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1.5 flex items-center gap-1"><Dumbbell className="w-3 h-3" /> Workout · {workout.name || "Workout"}</div>
-              <ul className="space-y-1.5">
-                {(workout.exercises || []).map((ex, i) => (
-                  <li key={i} className="text-sm">
-                    <div className="font-semibold text-zinc-100 leading-tight">{ex.name}</div>
-                    <PrescriptionLine entry={ex} className="text-[11px] text-zinc-400" />
-                  </li>
-                ))}
-                {!(workout.exercises || []).length && <li className="text-xs text-zinc-500 italic">No exercises in this workout yet.</li>}
-              </ul>
-            </div>
-          )}
-          {ev.workoutId && !workout && <p className="text-xs text-zinc-500 italic">Workout unavailable.</p>}
-        </div>
+        {workout && (
+          <div className="border-t border-line pt-4">
+            <div className={`${SECTION_LABEL} mb-2 flex items-center gap-1.5`}><Dumbbell className="w-4 h-4" /> Workout · <span className="text-zinc-200">{workout.name || "Workout"}</span></div>
+            <ul className="divide-y divide-line">
+              {(workout.exercises || []).map((ex, i) => (
+                <li key={i} className="py-2 first:pt-0">
+                  <div className="text-[15px] font-semibold text-white leading-tight">{ex.name}</div>
+                  <PrescriptionLine entry={ex} className="text-[13px] text-zinc-400 mt-0.5" />
+                </li>
+              ))}
+              {!(workout.exercises || []).length && <li className="text-sm text-zinc-400">No exercises in this workout yet.</li>}
+            </ul>
+          </div>
+        )}
+        {ev.workoutId && !workout && <p className="text-sm text-zinc-400">Workout unavailable.</p>}
       </div>
-    </div>
+    </Sheet>
   );
 };
+
+// In / Out toggle used in the group member lists.
+const InOut = ({ on, label = on ? "In" : "Out" }) => (
+  <span className={`text-xs font-semibold px-2.5 py-1 rounded-full flex-shrink-0 ${on ? "bg-emerald-500/15 text-emerald-300" : "bg-ink-700 text-zinc-400"}`}>{label}</span>
+);
 
 // Modal that lets the coach create groups, name them, and add players by
 // picking from the signed-in user roster (uid) or invited-only emails.
@@ -221,93 +253,87 @@ export const GroupsModal = ({ groups, allUsers, invites, onClose, addGroup, upda
   const invitedOnly = (invites || []).filter((i) => !signedInEmails.has((i.email || "").toLowerCase()));
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-ink-850 rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 bg-ink-850 border-b border-line px-5 py-3 flex items-center justify-between z-10">
-          <h3 className="font-bold text-base text-white">Groups · {groups.length}</h3>
-          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></button>
-        </div>
-        <div className="p-5 space-y-4">
-          <div className="bg-ink-800 rounded-2xl p-3 space-y-2">
-            <div className="flex gap-2">
-              <input value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder="Group name (e.g. Forwards, Captains)" className="flex-1 border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
-              <button onClick={create} className="px-3 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Add</button>
-            </div>
-            <p className="text-[10px] text-zinc-400 leading-relaxed">
-              Create a group, then pick members below. When you add a calendar event with custom visibility, you can address it to whole groups instead of clicking everyone individually.
-            </p>
-            {err && <p className="text-[10px] text-red-500 font-semibold">{err}</p>}
+    <Sheet title={`Groups · ${groups.length}`} onClose={onClose}>
+      <div className="space-y-3">
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <input value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder="Group name (e.g. Forwards, Captains)" aria-label="New group name" className={`${INPUT} flex-1`} />
+            <button onClick={create} className={BTN_PRIMARY}>Add</button>
           </div>
+          <p className="text-[13px] text-zinc-400 leading-relaxed">
+            Create a group, then pick members below. When you add a calendar event with custom visibility, you can address it to whole groups instead of clicking everyone individually.
+          </p>
+          {err && <p className="text-[13px] text-red-400 font-medium">{err}</p>}
+        </div>
 
-          {groups.length === 0 ? (
-            <p className="text-sm text-zinc-500 italic text-center py-3">No groups yet.</p>
-          ) : groups.map((g) => {
-            const open = openId === g.id;
-            const memberSet = new Set(g.memberUids || []);
-            const memberCount = memberSet.size;
-            return (
-              <div key={g.id} className="bg-ink-850 rounded-2xl shadow-sm border border-line overflow-hidden">
-                <button onClick={() => setOpenId(open ? null : g.id)} className="w-full p-3 flex items-center justify-between gap-2">
-                  <div className="flex-1 text-left">
-                    <div className="text-sm font-bold text-white">{g.name}</div>
-                    <div className="text-[10px] text-zinc-400">{memberCount} member{memberCount === 1 ? "" : "s"}</div>
-                  </div>
-                  {open ? <ChevronUp className="w-4 h-4 text-zinc-500" /> : <ChevronDown className="w-4 h-4 text-zinc-500" />}
-                </button>
-                {open && (
-                  <div className="px-3 pb-3 border-t border-line pt-2 space-y-2">
-                    {allUsers.length === 0 ? (
-                      <p className="text-[11px] text-zinc-500 italic">No signed-in players yet. They'll appear here after first login.</p>
-                    ) : (
-                      <ul className="max-h-56 overflow-y-auto divide-y divide-line">
-                        {allUsers.map((p) => {
-                          const email = p.email || "";
-                          const on = memberSet.has(p.id) || (!!email && (memberSet.has(email) || memberSet.has(email.toLowerCase())));
+        {groups.length === 0 ? (
+          <p className="text-sm text-zinc-400 text-center py-6 bg-ink-850 border border-line rounded-2xl">No groups yet. Name one above to start.</p>
+        ) : groups.map((g) => {
+          const open = openId === g.id;
+          const memberSet = new Set(g.memberUids || []);
+          const memberCount = memberSet.size;
+          return (
+            <div key={g.id} className="bg-ink-850 rounded-2xl border border-line overflow-hidden">
+              <button onClick={() => setOpenId(open ? null : g.id)} aria-expanded={open} className="press w-full min-h-14 px-4 py-3 flex items-center justify-between gap-2 hover:bg-ink-800">
+                <div className="flex-1 text-left">
+                  <div className="text-[15px] font-semibold text-white">{g.name}</div>
+                  <div className="text-[13px] text-zinc-400">{memberCount} member{memberCount === 1 ? "" : "s"}</div>
+                </div>
+                {open ? <ChevronUp className="w-5 h-5 text-zinc-400" /> : <ChevronDown className="w-5 h-5 text-zinc-400" />}
+              </button>
+              {open && (
+                <div className="px-4 pb-4 border-t border-line pt-2 space-y-3">
+                  {allUsers.length === 0 ? (
+                    <p className="text-[13px] text-zinc-400 py-2">No signed-in players yet. They'll appear here after first login.</p>
+                  ) : (
+                    <ul className="max-h-64 overflow-y-auto divide-y divide-line">
+                      {allUsers.map((p) => {
+                        const email = p.email || "";
+                        const on = memberSet.has(p.id) || (!!email && (memberSet.has(email) || memberSet.has(email.toLowerCase())));
+                        return (
+                          <li key={p.id}>
+                            <button onClick={() => toggleMember(g, p.id, email)} aria-pressed={on} className="w-full min-h-[52px] flex items-center gap-3 py-1.5 text-left">
+                              <span className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${p.role === "admin" ? "bg-brand text-white" : "bg-ink-600 text-zinc-100"}`}>{p.initials || (p.name || "?")[0]}</span>
+                              <span className="flex-1 min-w-0">
+                                <span className="block text-sm font-semibold text-white truncate">{p.name || p.email}</span>
+                                <span className="block text-xs text-zinc-400 truncate">{p.email}</span>
+                              </span>
+                              <InOut on={on} />
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  {invitedOnly.length > 0 && (
+                    <details open={showInvitedFallback} onToggle={(e) => setShowInvitedFallback(e.currentTarget.open)} className="bg-ink-800 border border-line rounded-xl px-3 py-1">
+                      <summary className="min-h-11 flex items-center text-[13px] font-semibold text-zinc-300 cursor-pointer">Add invited-only players ({invitedOnly.length})</summary>
+                      <p className="text-[13px] text-zinc-400 leading-relaxed">Players who haven't signed in yet are keyed by email. The app matches their uid once they sign in.</p>
+                      <ul className="mt-1 max-h-40 overflow-y-auto divide-y divide-line">
+                        {invitedOnly.map((inv) => {
+                          const on = memberSet.has(inv.email);
                           return (
-                            <li key={p.id}>
-                              <button onClick={() => toggleMember(g, p.id, email)} aria-pressed={on} className="w-full min-h-[44px] flex items-center gap-2 py-1.5 text-left">
-                                <span className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0" style={{ backgroundColor: p.role === "admin" ? COLORS.primary : "#94a3b8" }}>{p.initials || (p.name || "?")[0]}</span>
-                                <span className="flex-1 min-w-0">
-                                  <span className="block text-xs font-semibold text-white truncate">{p.name || p.email}</span>
-                                  <span className="block text-[10px] text-zinc-400 truncate font-mono">{p.email}</span>
-                                </span>
-                                <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md flex-shrink-0 ${on ? "text-white" : "text-zinc-400 bg-ink-800"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "In" : "Out"}</span>
+                            <li key={inv.id}>
+                              <button onClick={() => toggleMember(g, inv.email)} aria-pressed={on} className="w-full min-h-11 flex items-center gap-2 text-left">
+                                <span className="flex-1 min-w-0 text-[13px] text-zinc-200 truncate">{inv.email}</span>
+                                <InOut on={on} />
                               </button>
                             </li>
                           );
                         })}
                       </ul>
-                    )}
+                    </details>
+                  )}
 
-                    {invitedOnly.length > 0 && (
-                      <details open={showInvitedFallback} onToggle={(e) => setShowInvitedFallback(e.currentTarget.open)} className="bg-ink-800 rounded-lg p-2">
-                        <summary className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 cursor-pointer px-1">+ Add invited-only players ({invitedOnly.length})</summary>
-                        <p className="text-[10px] text-zinc-400 leading-relaxed mt-1 px-1">Players who haven't signed in yet are keyed by email. The app matches their uid once they sign in.</p>
-                        <ul className="mt-2 max-h-40 overflow-y-auto divide-y divide-line">
-                          {invitedOnly.map((inv) => {
-                            const on = memberSet.has(inv.email);
-                            return (
-                              <li key={inv.id}>
-                                <button onClick={() => toggleMember(g, inv.email)} aria-pressed={on} className="w-full min-h-[44px] flex items-center gap-2 text-left">
-                                  <span className="flex-1 min-w-0 text-[11px] font-mono text-zinc-200 truncate">{inv.email}</span>
-                                  <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded flex-shrink-0 ${on ? "text-white" : "text-zinc-400 bg-ink-800"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "In" : "Out"}</span>
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </details>
-                    )}
-
-                    <button onClick={() => { if (confirm(`Delete group "${g.name}"?`)) deleteGroup(g.id).catch(reportError("Couldn't delete the group")); }} className="w-full py-2 text-[10px] font-bold uppercase tracking-wider text-red-400 border border-brand/30 rounded-full">Delete group</button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                  <button onClick={() => { if (confirm(`Delete group "${g.name}"?`)) deleteGroup(g.id).catch(reportError("Couldn't delete the group")); }} className="press w-full min-h-11 rounded-xl text-sm font-semibold text-red-400 border border-red-500/30 hover:bg-red-500/10">Delete group</button>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
-    </div>
+    </Sheet>
   );
 };
 
@@ -334,42 +360,44 @@ export const EventRemindersEditor = ({ reminders = [], setReminders }) => {
   const unitOf = (m) => (m % 1440 === 0 ? "day" : m % 60 === 0 ? "hour" : "min");
   const FACTOR = { min: 1, hour: 60, day: 1440 };
   return (
-    <div className="bg-ink-800 rounded-lg p-2 space-y-2">
-      <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400 px-1">
-        Extra reminders <span className="font-medium normal-case tracking-normal text-zinc-500">— the team is already pinged 1 hour before and at 7 AM on the day; add more here if you want</span>
+    <div className="space-y-2">
+      <div>
+        <div className="text-sm font-semibold text-white">Extra reminders</div>
+        <p className="text-[13px] text-zinc-400 leading-snug">The team is already pinged 1 hour before and at 7 AM on the day; add more here if you want.</p>
       </div>
       {reminders.map((r, i) => {
         const isPreset = LEAD_PRESETS.includes(Number(r.offsetMin));
         const unit = unitOf(Number(r.offsetMin) || 0);
         const num = Math.max(1, Math.round((Number(r.offsetMin) || 0) / FACTOR[unit]));
         return (
-          <div key={r.id} className="bg-ink-850 rounded-lg border border-line p-2 space-y-1.5">
+          <div key={r.id} className="bg-ink-850 rounded-xl border border-line p-2 space-y-2">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-zinc-200 px-1">Reminder {i + 1}</span>
+              <span className="text-[13px] font-semibold text-zinc-200 px-1">Reminder {i + 1}</span>
               <div className="flex-1" />
-              <button onClick={() => del(i)} aria-label="Remove reminder" className="w-11 h-11 -my-2 -mr-1 flex items-center justify-center text-zinc-500 hover:text-red-400"><X className="w-4 h-4" /></button>
+              <button onClick={() => del(i)} aria-label="Remove reminder" className="press w-11 h-11 -my-2 -mr-1 rounded-xl flex items-center justify-center text-zinc-400 hover:text-red-400"><X className="w-[18px] h-[18px]" /></button>
             </div>
             <select
               value={isPreset ? String(r.offsetMin) : "custom"}
               onChange={(e) => { const v = e.target.value; upd(i, { offsetMin: v === "custom" ? 90 : Number(v) }); }}
-              className="w-full border border-line rounded-lg px-2 py-1.5 text-xs bg-ink-850"
+              aria-label={`Reminder ${i + 1} timing`}
+              className={`${INPUT}`}
             >
               {LEAD_PRESETS.map((m) => <option key={m} value={String(m)}>{leadText(m)}</option>)}
               <option value="custom">Custom…</option>
             </select>
             {!isPreset && (
-              <div className="flex items-center gap-1.5">
-                <input type="number" min="1" value={num} onChange={(e) => upd(i, { offsetMin: Math.max(1, Number(e.target.value) || 1) * FACTOR[unit] })} className="w-16 border border-line rounded-lg px-2 py-1.5 text-xs" />
-                <select value={unit} onChange={(e) => upd(i, { offsetMin: num * FACTOR[e.target.value] })} className="border border-line rounded-lg px-2 py-1.5 text-xs bg-ink-850">
+              <div className="flex items-center gap-2">
+                <input type="number" min="1" value={num} onChange={(e) => upd(i, { offsetMin: Math.max(1, Number(e.target.value) || 1) * FACTOR[unit] })} aria-label="Amount" className={`${INPUT} !w-20 tabular-nums`} />
+                <select value={unit} onChange={(e) => upd(i, { offsetMin: num * FACTOR[e.target.value] })} aria-label="Unit" className={`${INPUT} !w-auto`}>
                   <option value="min">minutes</option><option value="hour">hours</option><option value="day">days</option>
                 </select>
-                <span className="text-[11px] text-zinc-500">before</span>
+                <span className="text-[13px] text-zinc-400">before</span>
               </div>
             )}
           </div>
         );
       })}
-      <button onClick={add} className="min-h-[44px] px-1 text-xs font-bold flex items-center gap-1" style={{ color: COLORS.primary }}><Plus className="w-3.5 h-3.5" /> Add reminder</button>
+      <button onClick={add} className="press min-h-11 px-1 text-sm font-semibold flex items-center gap-1.5 text-brand-text"><Plus className="w-4 h-4" /> Add reminder</button>
     </div>
   );
 };
@@ -575,6 +603,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
   };
 
   // ── View renderers ────────────────────────────────────────────────────
+  const today0 = parseLocalDate(todayStr);
   const renderMonth = () => {
     const first = startOfMonth(cursor);
     const last = endOfMonth(cursor);
@@ -588,26 +617,24 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
     }
     const dayNames = ["S", "M", "T", "W", "T", "F", "S"];
     return (
-      <div className="bg-ink-850 rounded-2xl shadow-sm border border-line overflow-hidden">
-        <div className="grid grid-cols-7 bg-ink-800 border-b border-line">
-          {dayNames.map((d, i) => <div key={i} className="text-center text-[10px] font-black uppercase tracking-wider text-zinc-400 py-2">{d}</div>)}
+      <div className="bg-ink-850 rounded-2xl border border-line overflow-hidden">
+        <div className="grid grid-cols-7 border-b border-line">
+          {dayNames.map((d, i) => <div key={i} className="text-center text-xs font-semibold text-zinc-400 py-2">{d}</div>)}
         </div>
         <div className="grid grid-cols-7">
           {cells.map((d, i) => {
             const inMonth = d.getMonth() === cursor.getMonth();
-            const isToday = sameDay(d, parseLocalDate(teamDateKey()));
+            const isToday = sameDay(d, today0);
             const dayEvents = eventsByDate[fmtLocalDate(d)] || [];
             return (
-              <button key={i} onClick={() => { setCursor(d); setView("day"); }} className={`min-h-[64px] p-1 border-b border-r border-line text-left ${inMonth ? "bg-ink-850" : "bg-ink-800"} ${i % 7 === 6 ? "border-r-0" : ""} hover:bg-ink-800`}>
-                <div className={`text-[10px] font-bold ${isToday ? "text-white rounded-full w-5 h-5 flex items-center justify-center" : inMonth ? "text-zinc-200" : "text-zinc-400"}`} style={isToday ? { backgroundColor: COLORS.primary } : {}}>{d.getDate()}</div>
-                <div className="space-y-0.5 mt-0.5">
-                  {dayEvents.slice(0, 2).map((ev) => (
-                    <div key={ev.id} className={`rounded px-1 py-0.5 text-[8px] font-semibold leading-tight truncate ${EVENT_STYLE[ev.type] || "bg-ink-800 text-zinc-200"} ${ev.isPrivate ? "ring-1 ring-slate-400 ring-inset" : ""}`}>
-                      {ev.isPrivate && "🔒"}{ev.title}
-                    </div>
-                  ))}
-                  {dayEvents.length > 2 && <div className="text-[8px] text-zinc-500 font-semibold px-1">+{dayEvents.length - 2}</div>}
-                </div>
+              <button key={i} onClick={() => { setCursor(d); setView("day"); }} aria-current={isToday ? "date" : undefined} className={`min-h-[76px] p-1 border-b border-r border-line text-left flex flex-col gap-0.5 hover:bg-ink-800 ${inMonth ? "" : "bg-ink-900"} ${i % 7 === 6 ? "border-r-0" : ""}`}>
+                <span className={`font-display text-[17px] tabular-nums w-7 h-7 rounded-full flex items-center justify-center ${isToday ? "bg-brand-bright text-white" : inMonth ? "text-white" : "text-zinc-500"}`}>{d.getDate()}</span>
+                {dayEvents.slice(0, 2).map((ev) => (
+                  <div key={ev.id} className={`rounded px-1 py-px text-[10px] font-semibold leading-tight truncate ${toneOf(ev.type).chip}`}>
+                    {ev.isPrivate && <Lock className="w-2.5 h-2.5 inline -mt-px mr-0.5" aria-label="Private" />}{ev.title}
+                  </div>
+                ))}
+                {dayEvents.length > 2 && <div className="text-[10px] text-zinc-400 font-semibold px-1">+{dayEvents.length - 2}</div>}
               </button>
             );
           })}
@@ -623,30 +650,30 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
       <div className="space-y-2">
         {days.map((d) => {
           const evs = eventsByDate[fmtLocalDate(d)] || [];
-          const isToday = sameDay(d, parseLocalDate(teamDateKey()));
+          const isToday = sameDay(d, today0);
           return (
-            <div key={fmtLocalDate(d)} className={`bg-ink-850 rounded-2xl p-3 shadow-sm border ${isToday ? "border-line-strong" : "border-line"}`}>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-baseline gap-2">
-                  <span className={`text-base font-black ${isToday ? "" : "text-white"}`} style={isToday ? { color: COLORS.primary } : {}}>{d.toLocaleDateString("en-US", { weekday: "short" })} {d.getDate()}</span>
-                  {isToday && <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded" style={{ backgroundColor: COLORS.primary, color: "white" }}>Today</span>}
-                </div>
-                <span className="text-[10px] text-zinc-400 font-semibold">{evs.length} event{evs.length === 1 ? "" : "s"}</span>
+            <div key={fmtLocalDate(d)} aria-current={isToday ? "date" : undefined} className={`bg-ink-850 rounded-2xl border px-3 py-2 flex items-start gap-3 ${isToday ? "border-brand-bright/70" : "border-line"}`}>
+              <div className="w-11 flex-shrink-0 text-center pt-1">
+                <div className={`text-xs font-semibold ${isToday ? "text-brand-text" : "text-zinc-400"}`}>{isToday ? "Today" : d.toLocaleDateString("en-US", { weekday: "short" })}</div>
+                <div className={`font-display text-[30px] tabular-nums mt-0.5 ${isToday ? "text-brand-text" : "text-white"}`}>{d.getDate()}</div>
               </div>
-              {evs.length === 0 ? (
-                <p className="text-[11px] text-zinc-500 italic">Nothing scheduled.</p>
-              ) : (
-                <div className="space-y-1">
-                  {evs.map((ev) => (
-                    <button key={ev.id} onClick={() => setDetailEvent(ev)} className="w-full flex items-center gap-2 text-[11px] text-left hover:bg-ink-800 rounded px-1 -mx-1 py-0.5">
-                      <span className="font-semibold text-zinc-200 w-12 flex-shrink-0">{formatHourTime(ev.start)}</span>
-                      <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${EVENT_STYLE[ev.type] || "bg-ink-800 text-zinc-200"} flex-shrink-0`}>{(ev.type || "E")[0]}</span>
-                      <span className="font-semibold text-white truncate flex-1">{ev.isPrivate && "🔒 "}{ev.title}</span>
-                      {(ev.practiceId || ev.workoutId) && <ChevronRight className="w-3 h-3 text-zinc-500 flex-shrink-0" />}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="flex-1 min-w-0 py-1">
+                {evs.length === 0 ? (
+                  <p className="text-[13px] text-zinc-500 min-h-11 flex items-center">Nothing scheduled.</p>
+                ) : (
+                  <div>
+                    {evs.map((ev) => (
+                      <button key={ev.id} onClick={() => setDetailEvent(ev)} className="press w-full min-h-11 flex items-center gap-2.5 text-left hover:bg-ink-800 rounded-lg px-2 -mx-1">
+                        <span className={`w-1 h-7 rounded-full flex-shrink-0 ${toneOf(ev.type).bar}`} aria-hidden="true" />
+                        <span className="text-[13px] font-semibold text-zinc-300 w-[60px] flex-shrink-0 tabular-nums">{formatHourTime(ev.start)}</span>
+                        <span className="sr-only">{ev.type}</span>
+                        <span className="text-sm font-semibold text-white truncate flex-1 flex items-center gap-1">{ev.isPrivate && <Lock className="w-3.5 h-3.5 text-zinc-400 flex-shrink-0" aria-label="Private" />}<span className="truncate">{ev.title}</span></span>
+                        {(ev.practiceId || ev.workoutId) && <ChevronRight className="w-4 h-4 text-zinc-500 flex-shrink-0" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           );
         })}
@@ -657,7 +684,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
   const renderDay = () => {
     const evs = eventsByDate[fmtLocalDate(cursor)] || [];
     return evs.length === 0 ? (
-      <p className="text-sm text-zinc-500 italic text-center py-12 bg-ink-850 rounded-2xl shadow-sm border border-line">Nothing scheduled for this day.</p>
+      <p className="text-sm text-zinc-400 text-center py-12 bg-ink-850 rounded-2xl border border-line">Nothing scheduled for this day.</p>
     ) : (
       <ul className="space-y-2">
         {evs.map((ev) => <EventCard key={ev.id} ev={ev} isAdmin={isAdmin} nameByUid={nameByUid} practices={practices} teamWorkouts={teamWorkouts} onOpen={setDetailEvent} onEdit={() => startEditEvent(ev)} onDelete={() => del(ev)} />)}
@@ -666,7 +693,6 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
   };
 
   const renderList = () => {
-    const today0 = parseLocalDate(teamDateKey());
     // An event with no (or a broken) date has no place in the list: it used
     // to land under an "Invalid Date" heading.
     const upcoming = allEvents
@@ -674,34 +700,45 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
       .sort((a, b) => (a.date + (a.start || "")).localeCompare(b.date + (b.start || "")));
     const grouped = upcoming.reduce((acc, e) => ((acc[e.date] = acc[e.date] || []).push(e), acc), {});
     if (!upcoming.length) return (
-      <div className="text-center py-10 px-6 bg-ink-850 rounded-2xl shadow-sm border border-line">
-        <p className="text-sm font-bold text-zinc-200">Nothing coming up</p>
-        <p className="text-xs text-zinc-400 mt-0.5">{isAdmin ? "Add a practice or game and the team sees it here." : "Your coach hasn't added anything yet. You can add your own events."}</p>
-        <button onClick={() => { setAdding(true); setAddMode(isAdmin ? "team" : "personal"); }} className="mt-3 text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-full text-white" style={{ backgroundColor: COLORS.primary }}>{isAdmin ? "Add your first event" : "Add an event"}</button>
+      <div className="text-center py-10 px-6 bg-ink-850 rounded-2xl border border-line">
+        <p className="text-[15px] font-semibold text-white">Nothing coming up</p>
+        <p className="text-[13px] text-zinc-400 mt-1">{isAdmin ? "Add a practice or game and the team sees it here." : "Your coach hasn't added anything yet. You can add your own events."}</p>
+        <button onClick={() => { setAdding(true); setAddMode(isAdmin ? "team" : "personal"); }} className={`${BTN_SECONDARY} mx-auto mt-4`}><Plus className="w-4 h-4" /> {isAdmin ? "Add your first event" : "Add an event"}</button>
       </div>
     );
-    return Object.entries(grouped).map(([date, evs]) => (
-      <div key={date}>
-        <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">{parseLocalDate(date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</h4>
-        <ul className="space-y-2">
-          {evs.map((ev) => <EventCard key={ev.id} ev={ev} isAdmin={isAdmin} nameByUid={nameByUid} practices={practices} teamWorkouts={teamWorkouts} onOpen={setDetailEvent} onEdit={() => startEditEvent(ev)} onDelete={() => del(ev)} />)}
-        </ul>
-      </div>
-    ));
+    return Object.entries(grouped).map(([date, evs]) => {
+      const d = parseLocalDate(date);
+      const isToday = date === todayStr;
+      return (
+        <section key={date} aria-current={isToday ? "date" : undefined}>
+          <h4 className="flex items-end gap-2.5 mb-2">
+            <span className={`font-display text-[34px] tabular-nums ${isToday ? "text-brand-text" : "text-white"}`}>{d.getDate()}</span>
+            <span className="pb-0.5 leading-tight">
+              <span className={`block text-[13px] font-semibold ${isToday ? "text-brand-text" : "text-zinc-200"}`}>{isToday ? "Today" : d.toLocaleDateString("en-US", { weekday: "long" })}</span>
+              <span className="block text-xs text-zinc-400">{isToday ? `${d.toLocaleDateString("en-US", { weekday: "long" })}, ` : ""}{d.toLocaleDateString("en-US", { month: "short" })}</span>
+            </span>
+            <span className={`flex-1 h-px mb-2 ${isToday ? "bg-brand-bright" : "bg-line"}`} aria-hidden="true" />
+          </h4>
+          <ul className="space-y-2">
+            {evs.map((ev) => <EventCard key={ev.id} ev={ev} isAdmin={isAdmin} nameByUid={nameByUid} practices={practices} teamWorkouts={teamWorkouts} onOpen={setDetailEvent} onEdit={() => startEditEvent(ev)} onDelete={() => del(ev)} />)}
+          </ul>
+        </section>
+      );
+    });
   };
 
   return (
-    <div className="px-5 pt-5 pb-4 space-y-4">
+    <div className="px-4 pt-4 pb-6 space-y-4">
       {/* Header row */}
       <div className="flex items-center justify-between gap-2">
         <div className="relative">
           {isAdmin && (
-            <button onClick={() => setMoreOpen((o) => !o)} aria-label="More schedule options" aria-expanded={moreOpen} className="min-h-[44px] text-xs font-bold px-4 rounded-full bg-ink-850 border border-line text-zinc-300">More</button>
+            <button onClick={() => setMoreOpen((o) => !o)} aria-label="More schedule options" aria-expanded={moreOpen} className={BTN_SECONDARY}>More <ChevronDown className={`w-4 h-4 text-zinc-400 transition-transform ${moreOpen ? "rotate-180" : ""}`} /></button>
           )}
           {moreOpen && (
-            <div className="absolute left-0 top-full mt-1 z-20 bg-ink-850 rounded-2xl shadow-lg border border-line p-1 w-56">
-              <button onClick={() => { setMoreOpen(false); setGroupsOpen(true); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-ink-800"><span className="block text-sm font-bold text-white">Groups</span><span className="block text-[11px] text-zinc-400">Who sees which events</span></button>
-              <button onClick={() => { setMoreOpen(false); setImporting(!importing); setImportMsg(""); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-ink-800"><span className="block text-sm font-bold text-white">Import a schedule</span><span className="block text-[11px] text-zinc-400">Paste or upload many events at once</span></button>
+            <div className="absolute left-0 top-full mt-1.5 z-20 bg-ink-800 rounded-2xl border border-line-strong p-1 w-64 animate-rise-in">
+              <button onClick={() => { setMoreOpen(false); setGroupsOpen(true); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-ink-700"><span className="block text-sm font-semibold text-white">Groups</span><span className="block text-[13px] text-zinc-400">Who sees which events</span></button>
+              <button onClick={() => { setMoreOpen(false); setImporting(!importing); setImportMsg(""); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-ink-700"><span className="block text-sm font-semibold text-white">Import a schedule</span><span className="block text-[13px] text-zinc-400">Paste or upload many events at once</span></button>
             </div>
           )}
         </div>
@@ -709,8 +746,8 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
           {/* A fresh form every time: visibility and repeat left over from
               editing another event must not carry into a new one (a
               group-only event's audience used to stick). */}
-          <button onClick={() => { setAdding(!adding); setEditingEvent(null); setForm(blank); setAddMode(isAdmin ? "team" : "personal"); setVisibility({ mode: "everyone", groupIds: [], uids: [] }); setRepeat({ on: false, days: [], until: "" }); }} className="min-h-[44px] text-xs font-bold px-4 rounded-full text-white flex items-center gap-1" style={{ backgroundColor: COLORS.primary }}>
-            <Plus className="w-3.5 h-3.5" /> Add
+          <button onClick={() => { setAdding(!adding); setEditingEvent(null); setForm(blank); setAddMode(isAdmin ? "team" : "personal"); setVisibility({ mode: "everyone", groupIds: [], uids: [] }); setRepeat({ on: false, days: [], until: "" }); }} aria-expanded={adding} className={BTN_PRIMARY}>
+            <Plus className="w-4 h-4" /> Add
           </button>
         </div>
       </div>
@@ -718,67 +755,71 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
       {groupsOpen && <GroupsModal groups={groups} allUsers={allUsers} invites={invites} onClose={() => setGroupsOpen(false)} addGroup={addGroup} updateGroupMembers={updateGroupMembers} deleteGroup={deleteGroup} />}
 
       {/* View switcher */}
-      <div className="bg-ink-850 rounded-full p-1 flex border border-line shadow-sm">
+      <div className="bg-ink-850 rounded-xl p-1 flex gap-1 border border-line" role="group" aria-label="Calendar view">
         {[["month", "Month"], ["week", "Week"], ["day", "Day"], ["list", "Upcoming"]].map(([k, lbl]) => (
-          <button key={k} onClick={() => setView(k)} aria-pressed={view === k} className={`flex-1 text-xs font-semibold min-h-[40px] rounded-full ${view === k ? "text-white" : "text-zinc-300"}`} style={view === k ? { backgroundColor: COLORS.primary } : {}}>{lbl}</button>
+          <button key={k} onClick={() => setView(k)} aria-pressed={view === k} className={`${segBtn(view === k)} min-h-11`}>{lbl}</button>
         ))}
       </div>
 
       {/* Nav row (Day/Week/Month) */}
       {view !== "list" && (
         <div className="flex items-center justify-between gap-2">
-          <button onClick={() => nav(-1)} aria-label="Previous" className="w-11 h-11 rounded-full bg-ink-850 border border-line flex items-center justify-center"><ChevronLeft className="w-4 h-4 text-zinc-300" /></button>
-          <div className="flex-1 text-center text-sm font-bold text-white">{navLabel}</div>
-          <button onClick={() => setCursor(parseLocalDate(teamDateKey()))} className="min-h-[44px] text-xs font-bold px-3 rounded-full text-zinc-300 bg-ink-850 border border-line">Today</button>
-          <button onClick={() => nav(1)} aria-label="Next" className="w-11 h-11 rounded-full bg-ink-850 border border-line flex items-center justify-center"><ChevronRight className="w-4 h-4 text-zinc-300" /></button>
+          <button onClick={() => nav(-1)} aria-label="Previous" className="press w-11 h-11 rounded-full bg-ink-850 border border-line flex items-center justify-center text-zinc-300 hover:text-white"><ChevronLeft className="w-5 h-5" /></button>
+          <div className="flex-1 text-center font-display text-[24px] text-white truncate" aria-live="polite">{navLabel}</div>
+          <button onClick={() => setCursor(parseLocalDate(teamDateKey()))} className="press min-h-11 text-[13px] font-semibold px-3 rounded-full text-brand-text bg-ink-850 border border-line hover:bg-ink-800">Today</button>
+          <button onClick={() => nav(1)} aria-label="Next" className="press w-11 h-11 rounded-full bg-ink-850 border border-line flex items-center justify-center text-zinc-300 hover:text-white"><ChevronRight className="w-5 h-5" /></button>
         </div>
       )}
 
       {/* Import panel (admin) */}
       {isAdmin && importing && (
-        <div className="bg-ink-850 rounded-2xl p-4 shadow-sm border border-line space-y-2">
-          <div className="text-[11px] font-semibold text-zinc-300">Paste a schedule CSV — one event per line.</div>
-          <textarea value={csvText} onChange={(e) => { setCsvText(e.target.value); setImportMsg(""); }} rows={8} placeholder={EVENT_CSV_TEMPLATE} className="w-full border border-line rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-line" />
+        <div className="bg-ink-850 rounded-2xl p-4 border border-line space-y-3 animate-rise-in">
+          <div>
+            <h3 className="font-display text-[22px] text-white">Import a schedule</h3>
+            <p className="text-[13px] text-zinc-400 mt-1">Paste a schedule CSV — one event per line.</p>
+          </div>
+          <textarea value={csvText} onChange={(e) => { setCsvText(e.target.value); setImportMsg(""); }} rows={8} placeholder={EVENT_CSV_TEMPLATE} aria-label="Schedule CSV" className={`${INPUT} py-2 font-mono`} />
           <div className="flex gap-2">
-            <label className="flex-1 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300 text-center cursor-pointer">
+            <label className={`${BTN_SECONDARY} flex-1 cursor-pointer`}>
               Upload CSV
               <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => setCsvText(String(r.result)); r.readAsText(f); }} />
             </label>
-            <button onClick={() => setCsvText(EVENT_CSV_TEMPLATE)} className="flex-1 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300">Fill example</button>
-            <button onClick={doImport} className="flex-1 py-2 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Import</button>
+            <button onClick={() => setCsvText(EVENT_CSV_TEMPLATE)} className={`${BTN_SECONDARY} flex-1`}>Fill example</button>
+            <button onClick={doImport} className={`${BTN_PRIMARY} flex-1`}>Import</button>
           </div>
-          {importMsg && <p className="text-[10px] font-semibold px-1" style={{ color: importMsg.startsWith("Imported") ? COLORS.success : "#dc2626" }}>{importMsg}</p>}
-          <label className="flex items-center gap-2 px-1 cursor-pointer">
-            <input type="checkbox" checked={silentImport} onChange={(e) => setSilentImport(e.target.checked)} className="w-3.5 h-3.5 accent-slate-700" />
-            <span className="text-[11px] font-semibold text-zinc-200">Don't ping players (silent import)</span>
+          {importMsg && <p role="status" className={`text-[13px] font-medium ${importMsg.startsWith("Imported") ? "text-emerald-400" : "text-red-400"}`}>{importMsg}</p>}
+          <label className="flex items-center gap-2.5 min-h-11 cursor-pointer">
+            <input type="checkbox" checked={silentImport} onChange={(e) => setSilentImport(e.target.checked)} className="w-5 h-5 accent-brand-bright" />
+            <span className="text-sm text-zinc-200">Don't ping players (silent import)</span>
           </label>
         </div>
       )}
 
       {/* Add panel */}
       {adding && (
-        <div className="bg-ink-850 rounded-2xl p-4 shadow-sm border border-line space-y-2">
+        <div className="bg-ink-850 rounded-2xl p-4 border border-line space-y-3 animate-rise-in">
+          <h3 className="font-display text-[22px] text-white">{editingEvent ? "Edit event" : "New event"}</h3>
           {isAdmin && (
-            <div className="flex bg-ink-800 rounded-full p-0.5">
-              <button onClick={() => setAddMode("team")} aria-pressed={addMode === "team"} className={`flex-1 text-xs font-bold min-h-[40px] rounded-full ${addMode === "team" ? "bg-ink-850 shadow-sm text-white" : "text-zinc-400"}`}>Team-wide</button>
-              <button onClick={() => setAddMode("personal")} aria-pressed={addMode === "personal"} className={`flex-1 text-xs font-bold min-h-[40px] rounded-full ${addMode === "personal" ? "bg-ink-850 shadow-sm text-white" : "text-zinc-400"}`}>Personal (only me)</button>
+            <div className="flex gap-1 bg-ink-800 border border-line rounded-xl p-1" role="group" aria-label="Who sees it">
+              <button onClick={() => setAddMode("team")} aria-pressed={addMode === "team"} className={segBtn(addMode === "team")}>Team-wide</button>
+              <button onClick={() => setAddMode("personal")} aria-pressed={addMode === "personal"} className={segBtn(addMode === "personal")}>Personal (only me)</button>
             </div>
           )}
           {!isAdmin && (
-            <p className="text-[10px] text-zinc-400 leading-relaxed px-1 flex items-center gap-1"><Lock className="w-3 h-3" /> Personal event — only you can see this.</p>
+            <p className="text-[13px] text-zinc-400 leading-relaxed flex items-center gap-1.5"><Lock className="w-3.5 h-3.5" /> Personal event — only you can see this.</p>
           )}
-          <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Event title" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
+          <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Event title" aria-label="Event title" className={INPUT} />
           <div className="grid grid-cols-2 gap-2">
-            <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="border border-line rounded-lg px-3 py-2 text-sm" />
-            <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="border border-line rounded-lg px-3 py-2 text-sm">{Object.keys(EVENT_STYLE).map((t) => <option key={t}>{t}</option>)}</select>
-            <input type="time" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} className="border border-line rounded-lg px-3 py-2 text-sm" />
-            <input type="time" value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} className="border border-line rounded-lg px-3 py-2 text-sm" />
+            <label className="block"><span className={SECTION_LABEL}>Date</span><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className={`${INPUT} mt-1`} /></label>
+            <label className="block"><span className={SECTION_LABEL}>Type</span><select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={`${INPUT} mt-1`}>{Object.keys(EVENT_STYLE).map((t) => <option key={t}>{t}</option>)}</select></label>
+            <label className="block"><span className={SECTION_LABEL}>Start</span><input type="time" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} className={`${INPUT} mt-1 tabular-nums`} /></label>
+            <label className="block"><span className={SECTION_LABEL}>End</span><input type="time" value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} className={`${INPUT} mt-1 tabular-nums`} /></label>
           </div>
-          <input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Location" className="w-full border border-line rounded-lg px-3 py-2 text-sm" />
+          <input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Location" aria-label="Location" className={INPUT} />
           {isAdmin && addMode === "team" && !editingEvent && (
-            <div className="bg-ink-800 rounded-lg p-2 space-y-2">
-              <label className="flex items-center gap-2 px-1 text-sm font-semibold text-zinc-200">
-                <input type="checkbox" checked={repeat.on} onChange={(e) => setRepeat(e.target.checked ? { on: true, days: [parseLocalDate(form.date).getDay()], until: repeat.until || addDaysKey(form.date, 56) } : { ...repeat, on: false })} />
+            <div className="border-t border-line pt-3 space-y-2">
+              <label className="flex items-center gap-2.5 min-h-11 text-sm font-semibold text-white cursor-pointer">
+                <input type="checkbox" checked={repeat.on} onChange={(e) => setRepeat(e.target.checked ? { on: true, days: [parseLocalDate(form.date).getDay()], until: repeat.until || addDaysKey(form.date, 56) } : { ...repeat, on: false })} className="w-5 h-5 accent-brand-bright" />
                 Repeat every week
               </label>
               {repeat.on && (
@@ -786,35 +827,35 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
                   <div className="flex gap-1">
                     {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
                       <button key={i} type="button" aria-label={["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][i]} aria-pressed={repeat.days.includes(i)} onClick={() => setRepeat({ ...repeat, days: repeat.days.includes(i) ? repeat.days.filter((x) => x !== i) : [...repeat.days, i] })}
-                        className={`flex-1 h-9 rounded-full text-xs font-bold ${repeat.days.includes(i) ? "text-white" : "bg-ink-850 border border-line text-zinc-300"}`} style={repeat.days.includes(i) ? { backgroundColor: COLORS.primary } : undefined}>{d}</button>
+                        className={`press flex-1 h-11 rounded-full text-[13px] font-semibold ${repeat.days.includes(i) ? "bg-brand text-white" : "bg-ink-800 border border-line text-zinc-300"}`}>{d}</button>
                     ))}
                   </div>
-                  <label className="flex items-center gap-2 px-1 text-xs text-zinc-300">Until
-                    <input type="date" value={repeat.until} min={form.date} onChange={(e) => setRepeat({ ...repeat, until: e.target.value })} className="flex-1 border border-line rounded-lg px-3 py-1.5 text-sm bg-ink-850" />
+                  <label className="flex items-center gap-2 text-[13px] text-zinc-400">Until
+                    <input type="date" value={repeat.until} min={form.date} onChange={(e) => setRepeat({ ...repeat, until: e.target.value })} className={`${INPUT} flex-1`} />
                   </label>
-                  <p className="text-[11px] text-zinc-400 px-1">{(() => { const n = repeatDates(form.date, repeat.days, repeat.until).length; return n ? `Adds ${n} event${n === 1 ? "" : "s"}, each with its own reminders.` : "Pick at least one day and an end date."; })()}</p>
+                  <p className="text-[13px] text-zinc-400">{(() => { const n = repeatDates(form.date, repeat.days, repeat.until).length; return n ? `Adds ${n} event${n === 1 ? "" : "s"}, each with its own reminders.` : "Pick at least one day and an end date."; })()}</p>
                 </>
               )}
             </div>
           )}
 
           {isAdmin && addMode === "team" && (
-            <div className="bg-ink-800 rounded-lg p-2 space-y-2">
-              <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400 px-1">Visible to</div>
-              <div className="flex bg-ink-850 rounded-full p-0.5 border border-line">
-                <button onClick={() => setVisibility({ ...visibility, mode: "everyone" })} aria-pressed={visibility.mode === "everyone"} className={`flex-1 text-xs font-bold min-h-[40px] rounded-full ${visibility.mode === "everyone" ? "text-white" : "text-zinc-400"}`} style={visibility.mode === "everyone" ? { backgroundColor: COLORS.primary } : {}}>Everyone</button>
-                <button onClick={() => setVisibility({ ...visibility, mode: "custom" })} aria-pressed={visibility.mode === "custom"} className={`flex-1 text-xs font-bold min-h-[40px] rounded-full ${visibility.mode === "custom" ? "text-white" : "text-zinc-400"}`} style={visibility.mode === "custom" ? { backgroundColor: COLORS.primary } : {}}>Custom</button>
+            <div className="border-t border-line pt-3 space-y-2">
+              <div className="text-sm font-semibold text-white">Visible to</div>
+              <div className="flex gap-1 bg-ink-800 rounded-xl p-1 border border-line" role="group" aria-label="Visible to">
+                <button onClick={() => setVisibility({ ...visibility, mode: "everyone" })} aria-pressed={visibility.mode === "everyone"} className={segBtn(visibility.mode === "everyone")}>Everyone</button>
+                <button onClick={() => setVisibility({ ...visibility, mode: "custom" })} aria-pressed={visibility.mode === "custom"} className={segBtn(visibility.mode === "custom")}>Custom</button>
               </div>
               {visibility.mode === "custom" && (
                 <div className="space-y-2">
                   {groups.length > 0 && (
                     <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1 px-1">Groups</div>
-                      <div className="flex flex-wrap gap-1">
+                      <div className={`${SECTION_LABEL} mb-1.5`}>Groups</div>
+                      <div className="flex flex-wrap gap-1.5">
                         {groups.map((g) => {
                           const on = visibility.groupIds.includes(g.id);
                           return (
-                            <button key={g.id} onClick={() => setVisibility({ ...visibility, groupIds: on ? visibility.groupIds.filter((x) => x !== g.id) : [...visibility.groupIds, g.id] })} aria-pressed={on} className={`text-xs font-semibold min-h-[36px] px-3 rounded-full border ${on ? "text-white" : "bg-ink-850 text-zinc-300 border-line"}`} style={on ? { backgroundColor: COLORS.primary, borderColor: COLORS.primary } : {}}>
+                            <button key={g.id} onClick={() => setVisibility({ ...visibility, groupIds: on ? visibility.groupIds.filter((x) => x !== g.id) : [...visibility.groupIds, g.id] })} aria-pressed={on} className={`press text-[13px] font-semibold min-h-11 px-4 rounded-full border ${on ? "bg-brand border-brand text-white" : "bg-ink-800 text-zinc-300 border-line"}`}>
                               {g.name}
                             </button>
                           );
@@ -823,16 +864,16 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
                     </div>
                   )}
                   {allUsers.length > 0 && (
-                    <details className="bg-ink-850 rounded-md border border-line p-1.5">
-                      <summary className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 cursor-pointer px-1">+ Specific players ({visibility.uids.length})</summary>
-                      <ul className="mt-2 max-h-40 overflow-y-auto divide-y divide-line">
+                    <details className="bg-ink-800 rounded-xl border border-line px-3 py-1">
+                      <summary className="min-h-11 flex items-center text-[13px] font-semibold text-zinc-300 cursor-pointer">Specific players ({visibility.uids.length})</summary>
+                      <ul className="mt-1 max-h-48 overflow-y-auto divide-y divide-line">
                         {allUsers.map((p) => {
                           const on = visibility.uids.includes(p.id);
                           return (
                             <li key={p.id}>
-                              <button onClick={() => setVisibility({ ...visibility, uids: on ? visibility.uids.filter((x) => x !== p.id) : [...visibility.uids, p.id] })} aria-pressed={on} className="w-full min-h-[44px] flex items-center justify-between gap-2 px-1">
-                                <span className="text-[11px] font-semibold text-zinc-200 truncate">{p.name || p.email}</span>
-                                <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${on ? "text-white" : "text-zinc-400 bg-ink-800"}`} style={on ? { backgroundColor: COLORS.success } : {}}>{on ? "Selected" : "—"}</span>
+                              <button onClick={() => setVisibility({ ...visibility, uids: on ? visibility.uids.filter((x) => x !== p.id) : [...visibility.uids, p.id] })} aria-pressed={on} className="w-full min-h-11 flex items-center justify-between gap-2">
+                                <span className="text-sm text-zinc-200 truncate">{p.name || p.email}</span>
+                                <span className={`text-xs font-semibold px-2.5 py-1 rounded-full flex-shrink-0 ${on ? "bg-emerald-500/15 text-emerald-300" : "text-zinc-500"}`}>{on ? "Selected" : "—"}</span>
                               </button>
                             </li>
                           );
@@ -841,7 +882,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
                     </details>
                   )}
                   {groups.length === 0 && allUsers.length === 0 && (
-                    <p className="text-[10px] text-zinc-400 italic px-1">No groups or signed-in players yet. Create a group via the Groups button above, or wait for players to sign in.</p>
+                    <p className="text-[13px] text-zinc-400">No groups or signed-in players yet. Create a group via the Groups button above, or wait for players to sign in.</p>
                   )}
                 </div>
               )}
@@ -849,33 +890,33 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
           )}
 
           {isAdmin && addMode === "team" && (
-            <div className="bg-ink-800 rounded-lg p-2 space-y-2">
-              <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400 px-1">
-                Run by / plan <span className="font-medium normal-case tracking-normal text-zinc-500">— optional</span>
-              </div>
-              <select value={form.runByUid} onChange={(e) => setForm({ ...form, runByUid: e.target.value })} className="w-full border border-line rounded-lg px-3 py-2 text-sm bg-ink-850">
+            <div className="border-t border-line pt-3 space-y-2">
+              <div className="text-sm font-semibold text-white">Run by / plan <span className="font-normal text-zinc-400">· optional</span></div>
+              <select value={form.runByUid} onChange={(e) => setForm({ ...form, runByUid: e.target.value })} aria-label="Run by" className={INPUT}>
                 <option value="">Run by — head coach (default)</option>
                 {coaches.map((c) => <option key={c.id} value={c.id}>{c.name || c.email}</option>)}
               </select>
-              <select value={form.practiceId} onChange={(e) => setForm({ ...form, practiceId: e.target.value })} className="w-full border border-line rounded-lg px-3 py-2 text-sm bg-ink-850">
+              <select value={form.practiceId} onChange={(e) => setForm({ ...form, practiceId: e.target.value })} aria-label="Practice plan" className={INPUT}>
                 <option value="">No practice plan attached</option>
                 {practices.map((pl) => <option key={pl.id} value={pl.id}>{pl.name || "Untitled practice"}{planPublished(pl) ? "" : " (not published — players can't see it)"}</option>)}
               </select>
-              <select value={form.workoutId} onChange={(e) => setForm({ ...form, workoutId: e.target.value })} className="w-full border border-line rounded-lg px-3 py-2 text-sm bg-ink-850">
+              <select value={form.workoutId} onChange={(e) => setForm({ ...form, workoutId: e.target.value })} aria-label="Workout" className={INPUT}>
                 <option value="">No workout attached</option>
                 {teamWorkouts.map((w) => <option key={w.id} value={w.id}>{w.name || "Untitled workout"}</option>)}
               </select>
-              <AutoGrowTextarea value={form.coachNotes} onChange={(e) => setForm({ ...form, coachNotes: e.target.value })} minRows={2} placeholder="Notes for the coach running this — focus, intensity, reminders…" className="w-full border border-line rounded-lg px-3 py-2 text-sm" />
+              <AutoGrowTextarea value={form.coachNotes} onChange={(e) => setForm({ ...form, coachNotes: e.target.value })} minRows={2} placeholder="Notes for the coach running this — focus, intensity, reminders…" aria-label="Coach notes" className={`${INPUT} py-2`} />
             </div>
           )}
 
           {isAdmin && addMode === "team" && (
-            <EventRemindersEditor reminders={form.reminders} setReminders={(r) => setForm({ ...form, reminders: r })} />
+            <div className="border-t border-line pt-3">
+              <EventRemindersEditor reminders={form.reminders} setReminders={(r) => setForm({ ...form, reminders: r })} />
+            </div>
           )}
 
-          <div className="flex gap-2">
-            <button onClick={cancelEditEvent} className="flex-1 min-h-[44px] rounded-full bg-ink-800 text-sm font-bold text-zinc-300">Cancel</button>
-            <button onClick={add} className="flex-1 min-h-[44px] rounded-full text-sm font-bold text-white" style={{ backgroundColor: COLORS.primary }}>{editingEvent ? "Save changes" : (addMode === "personal" ? "Add to My Calendar" : "Add to Calendar")}</button>
+          <div className="flex gap-2 pt-1">
+            <button onClick={cancelEditEvent} className={`${BTN_SECONDARY} flex-1`}>Cancel</button>
+            <button onClick={add} className={`${BTN_PRIMARY} flex-1`}>{editingEvent ? "Save changes" : (addMode === "personal" ? "Add to My Calendar" : "Add to Calendar")}</button>
           </div>
         </div>
       )}
@@ -884,7 +925,7 @@ export const CalendarPage = ({ user, events, personalEvents = [], addEvent, upda
       {view === "month" && renderMonth()}
       {view === "week" && renderWeek()}
       {view === "day" && renderDay()}
-      {view === "list" && <div className="space-y-5">{renderList()}</div>}
+      {view === "list" && <div className="space-y-6">{renderList()}</div>}
 
       {detailEvent && <EventDetailModal ev={detailEvent} practices={practices} teamWorkouts={teamWorkouts} nameByUid={nameByUid} isAdmin={isAdmin} user={user} players={rosterPlayers} onClose={() => setDetailEvent(null)} />}
     </div>

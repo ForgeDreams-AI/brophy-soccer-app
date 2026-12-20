@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { doc, updateDoc, deleteDoc, setDoc, onSnapshot, deleteField, getDocFromServer } from "firebase/firestore";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Radio } from "lucide-react";
 import { db } from "../../firebase";
 import { toast } from "../../lib/toast";
 import { jerseyFor } from "../../data/rosterPositions";
 import { buildPublicGame, newShareId, publicGameSummary } from "../../lib/gamecast";
-import { RED, nowMs, copyText } from "./common";
+import { nowMs, copyText } from "./common";
 
 // ─── Public gamecast (anyone with the link can watch) ──────────────────────
 // A shared game has game.shareId; its public copy lives at
@@ -109,23 +109,27 @@ export function GamecastCard({ game, events, playerById }) {
     setBusy(false);
   };
   return (
-    <div className="bg-ink-850 rounded-2xl border border-line shadow-sm p-4">
-      <h4 className="font-bold text-sm text-white">Public gamecast</h4>
+    <div className="bg-ink-800 rounded-2xl border border-line p-4">
+      <div className="flex items-center gap-2">
+        <Radio className="w-[18px] h-[18px] text-zinc-400" aria-hidden="true" />
+        <h4 className="font-semibold text-[15px] text-white">Public gamecast</h4>
+        {game.shareId && <span className="ml-auto inline-flex items-center gap-1.5 text-[12px] font-semibold text-emerald-300"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />On</span>}
+      </div>
       {!game.shareId ? (
         <>
-          <p className="text-[12px] text-zinc-400 mt-0.5 mb-2">Let parents and fans follow this game live — score, clock, play-by-play and the ball moving on the field. Anyone with the link can watch; no login. Shows player names and numbers, no photos.</p>
-          <button onClick={start} disabled={busy} className="w-full h-12 rounded-2xl bg-ink-850 border-2 text-sm font-black disabled:opacity-60" style={{ borderColor: RED, color: RED }}>{busy ? "…" : "Turn on & get the link"}</button>
+          <p className="text-[13px] text-zinc-400 leading-snug mt-1.5 mb-3">Let parents and fans follow this game live — score, clock, play-by-play and the ball moving on the field. Anyone with the link can watch; no login. Shows player names and numbers, no photos.</p>
+          <button onClick={start} disabled={busy} className="press w-full h-12 rounded-xl bg-ink-850 border border-brand-bright text-brand-text text-sm font-bold disabled:opacity-60">{busy ? "…" : "Turn on & get the link"}</button>
         </>
       ) : (
         <>
-          <p className="text-[12px] text-emerald-300 font-semibold mt-0.5">On — anyone with the link can watch.</p>
-          <p className="text-[11px] text-zinc-400 break-all bg-ink-800 rounded-lg px-2 py-1.5 my-2 font-mono">{gamecastUrl(game.shareId)}</p>
+          <p className="text-[13px] text-zinc-300 mt-1">Anyone with the link can watch.</p>
+          <p className="text-[12px] text-zinc-300 break-all bg-ink-950 border border-line rounded-lg px-2.5 py-2 my-2.5 font-mono">{gamecastUrl(game.shareId)}</p>
           <div className="grid grid-cols-3 gap-2">
-            <button onClick={() => shareGamecast(game)} className="h-11 rounded-xl text-white text-xs font-black" style={{ backgroundColor: RED }}>Share link</button>
-            <button onClick={() => copyText(gamecastUrl(game.shareId))} className="h-11 rounded-xl bg-ink-800 text-xs font-bold text-zinc-200">Copy</button>
-            <a href={`${gamecastUrl(game.shareId)}?app=1`} target="_blank" rel="noopener noreferrer" className="h-11 rounded-xl bg-ink-800 text-xs font-bold text-zinc-200 flex items-center justify-center">Open</a>
+            <button onClick={() => shareGamecast(game)} className="press h-11 rounded-xl bg-brand active:bg-brand-deep text-white text-[13px] font-bold">Share link</button>
+            <button onClick={() => copyText(gamecastUrl(game.shareId))} className="press h-11 rounded-xl bg-ink-850 border border-line text-[13px] font-semibold text-zinc-100">Copy</button>
+            <a href={`${gamecastUrl(game.shareId)}?app=1`} target="_blank" rel="noopener noreferrer" className="press h-11 rounded-xl bg-ink-850 border border-line text-[13px] font-semibold text-zinc-100 flex items-center justify-center">Open</a>
           </div>
-          <button onClick={stop} disabled={busy} className="w-full h-11 mt-1 text-[13px] font-bold text-zinc-300">Stop sharing</button>
+          <button onClick={stop} disabled={busy} className="w-full h-11 mt-1 text-[13px] font-semibold text-zinc-400">Stop sharing</button>
         </>
       )}
     </div>
@@ -207,27 +211,28 @@ export function SeasonCastCard({ teamId, games, eventsByGame, playerById, ready 
     copyText(url);
   };
   return (
-    <div className="bg-ink-850 rounded-2xl border border-line shadow-sm p-4">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="w-full min-h-11 flex items-center justify-between text-left">
-        <span><span className="block font-bold text-sm text-white">Season gamecast link</span><span className={`block text-[11px] font-semibold ${seasonId ? "text-emerald-300" : "text-zinc-400"}`}>{seasonId ? "On — every game, past and live" : "One link + QR code for parents, all season"}</span></span>
+    <div className="bg-ink-850 rounded-2xl border border-line px-4 py-3">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="w-full min-h-11 flex items-center gap-3 text-left">
+        <span className="w-10 h-10 shrink-0 rounded-xl bg-ink-800 border border-line flex items-center justify-center"><Radio className="w-5 h-5 text-zinc-300" aria-hidden="true" /></span>
+        <span className="flex-1 min-w-0"><span className="block font-semibold text-[15px] text-white">Season gamecast link</span><span className={`block text-[13px] ${seasonId ? "text-emerald-300" : "text-zinc-400"}`}>{seasonId ? "On — every game, past and live" : "One link + QR code for parents, all season"}</span></span>
         <ChevronRight className={`w-4 h-4 text-zinc-400 motion-safe:transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
       {open && (!seasonId ? (
         <>
-          <p className="text-[12px] text-zinc-400 mt-2 mb-2">Post it once. It always shows the game being played — score, clock, play-by-play — and every past result the rest of the time. All games are shared automatically. Names and numbers only, no photos.</p>
-          <button onClick={start} disabled={busy} className="w-full h-12 rounded-2xl text-white text-sm font-black disabled:opacity-60" style={{ backgroundColor: RED }}>{busy ? "…" : "Turn on the season link"}</button>
+          <p className="text-[13px] text-zinc-400 leading-snug mt-2 mb-3">Post it once. It always shows the game being played — score, clock, play-by-play — and every past result the rest of the time. All games are shared automatically. Names and numbers only, no photos.</p>
+          <button onClick={start} disabled={busy} className="press w-full h-12 rounded-xl bg-brand active:bg-brand-deep text-white text-sm font-bold disabled:opacity-60">{busy ? "…" : "Turn on the season link"}</button>
         </>
       ) : (
         <>
-          <p className="text-[11px] text-zinc-400 break-all bg-ink-800 rounded-lg px-2 py-1.5 my-2 font-mono">{seasonUrl(seasonId)}</p>
+          <p className="text-[12px] text-zinc-300 break-all bg-ink-950 border border-line rounded-lg px-2.5 py-2 my-2.5 font-mono">{seasonUrl(seasonId)}</p>
           {qr && <img src={qr} alt="QR code for the season gamecast link" className="w-44 h-44 mx-auto rounded-xl border border-line" />}
           <div className="grid grid-cols-3 gap-2 mt-2">
-            <button onClick={share} className="h-11 rounded-xl text-white text-xs font-black" style={{ backgroundColor: RED }}>Share link</button>
-            <button onClick={() => copyText(seasonUrl(seasonId))} className="h-11 rounded-xl bg-ink-800 text-xs font-bold text-zinc-200">Copy</button>
-            {qr ? <a href={qr} download="brophy-gamecast-qr.png" className="h-11 rounded-xl bg-ink-800 text-xs font-bold text-zinc-200 flex items-center justify-center">Save QR</a> : <span />}
+            <button onClick={share} className="press h-11 rounded-xl bg-brand active:bg-brand-deep text-white text-[13px] font-bold">Share link</button>
+            <button onClick={() => copyText(seasonUrl(seasonId))} className="press h-11 rounded-xl bg-ink-800 border border-line text-[13px] font-semibold text-zinc-100">Copy</button>
+            {qr ? <a href={qr} download="brophy-gamecast-qr.png" className="press h-11 rounded-xl bg-ink-800 border border-line text-[13px] font-semibold text-zinc-100 flex items-center justify-center">Save QR</a> : <span />}
           </div>
-          <a href={`${seasonUrl(seasonId)}?app=1`} target="_blank" rel="noopener noreferrer" className="mt-2 h-11 rounded-xl bg-ink-800 text-xs font-bold text-zinc-200 flex items-center justify-center">Open the season page</a>
-          <button onClick={stop} disabled={busy} className="w-full h-11 mt-1 text-[13px] font-bold text-zinc-300">Turn off the season link</button>
+          <a href={`${seasonUrl(seasonId)}?app=1`} target="_blank" rel="noopener noreferrer" className="press mt-2 h-11 rounded-xl bg-ink-800 border border-line text-[13px] font-semibold text-zinc-100 flex items-center justify-center">Open the season page</a>
+          <button onClick={stop} disabled={busy} className="w-full h-11 mt-1 text-[13px] font-semibold text-zinc-400">Turn off the season link</button>
         </>
       ))}
     </div>

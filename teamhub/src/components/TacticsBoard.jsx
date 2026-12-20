@@ -41,7 +41,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import {
   VB_W, LEG_H, clamp, BOARD_PRESETS, TEAM_COLORS, ARROW_LEGEND,
-  CUSTOM_PRESETS, defaultSections, TOKEN_TEXT, LINE_KINDS,
+  CUSTOM_PRESETS, defaultSections, TOKEN_TEXT, TOKEN_STROKE, LINE_KINDS,
   ARROW_COLORS, TOKEN_HALF, wavyPath, arrowGeom, pitchSnapLines,
   normalizeBoardState, normalizeAnimation, boardDims,
 } from "./boardData";
@@ -85,7 +85,7 @@ function arrowBadgeNumber(arrows, i) {
 function ArrowNumber({ x, y, n, dataAid, onPointerDown }) {
   return (
     <g>
-      <circle cx={x} cy={y} r={ARROW_NUM_R} fill="#0F172A" stroke="#FFFFFF" strokeWidth={2}
+      <circle cx={x} cy={y} r={ARROW_NUM_R} fill="#0E0E10" stroke="#FFFFFF" strokeWidth={2}
         data-aid={dataAid} onPointerDown={onPointerDown}
         style={onPointerDown || dataAid ? { cursor: "pointer" } : undefined} />
       <text x={x} y={y + 5.5} textAnchor="middle" fontSize={16} fontWeight="800" fill="#FFFFFF" style={{ pointerEvents: "none" }}>{n}</text>
@@ -94,7 +94,7 @@ function ArrowNumber({ x, y, n, dataAid, onPointerDown }) {
 }
 
 // White line style shared by all field markings.
-const L = { fill: "none", stroke: "rgba(255,255,255,0.85)", strokeWidth: 3 };
+const L = { fill: "none", stroke: "rgba(255,255,255,0.9)", strokeWidth: 3 };
 
 // To-scale pitch markings. (wYd = yards across, dYd = yards deep, goal at the
 // top for portrait presets, goals at both ends for the full pitch.)
@@ -104,9 +104,9 @@ const PitchMarks = memo(function PitchMarks({ preset, wYd, dYd, pitchH, gridCols
   const X = (xYd) => M + (xYd / wYd) * (VB_W - 2 * M);
   const Y = (yYd) => M + (yYd / dYd) * (pitchH - 2 * M);
   const cx = VB_W / 2;
-  const bg = <rect x={0} y={0} width={VB_W} height={pitchH} fill="#2E7D46" />;
+  const bg = <rect x={0} y={0} width={VB_W} height={pitchH} fill="#1D5432" />;
   const stripes = Array.from({ length: 8 }).map((_, i) => (
-    <rect key={i} x={0} y={(pitchH / 8) * i} width={VB_W} height={pitchH / 8} fill={i % 2 ? "#2A7341" : "#2E7D46"} />
+    <rect key={i} x={0} y={(pitchH / 8) * i} width={VB_W} height={pitchH / 8} fill={i % 2 ? "#1A4C2D" : "#1D5432"} />
   ));
   const boundary = <rect x={M} y={M} width={VB_W - 2 * M} height={pitchH - 2 * M} {...L} />;
   const goalBar = (gx, gy, horizontal) => (
@@ -252,8 +252,8 @@ function TokenGlyph({ t, x, y }) {
   );
   return (
     <g transform={rot}>
-      <circle cx={x} cy={y} r={R} fill={TEAM_COLORS[t.kind] || "#64748B"} stroke="rgba(0,0,0,0.4)" strokeWidth={2} />
-      {t.label ? <text x={x} y={y + R * 0.34} textAnchor="middle" fontSize={R * 0.85} fontWeight="700" fill={TOKEN_TEXT[t.kind] || "#fff"} style={{ pointerEvents: "none" }}>{t.label}</text> : null}
+      <circle cx={x} cy={y} r={R} fill={TEAM_COLORS[t.kind] || "#64748B"} stroke={TOKEN_STROKE[t.kind] || "rgba(0,0,0,0.4)"} strokeWidth={2.5} />
+      {t.label ? <text x={x} y={y + R * 0.34} textAnchor="middle" fontSize={R * 0.85} fontWeight="800" fill={TOKEN_TEXT[t.kind] || "#fff"} style={{ pointerEvents: "none" }}>{t.label}</text> : null}
     </g>
   );
 }
@@ -356,7 +356,7 @@ function LegendStrip({ y }) {
   const colW = VB_W / 5;
   return (
     <g>
-      <rect x={0} y={y} width={VB_W} height={LEG_H} fill="#0F172A" />
+      <rect x={0} y={y} width={VB_W} height={LEG_H} fill="#0E0E10" />
       {items.map((it, i) => {
         const cx = colW * i + colW / 2;
         const x1 = cx - 42, x2 = cx + 42, cy = y + 30;
@@ -691,35 +691,35 @@ function PlaybackBar({ pb, totalMs, vx, onExport }) {
   const fmt = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
   const canPlay = totalMs > 0;
   return (
-    <div className="bg-slate-900 border-t border-white/10 shrink-0">
+    <div className="bg-ink-900 border-t border-line shrink-0">
       <div className="px-3 py-2 flex items-center gap-2 flex-wrap">
         <button onClick={pb.toggle} disabled={!canPlay} aria-label={pb.playing ? "Pause" : "Play"}
-          className="w-11 h-11 rounded-full bg-sky-500 text-white flex items-center justify-center flex-shrink-0 disabled:opacity-40">
+          className="w-11 h-11 rounded-full bg-brand text-white flex items-center justify-center flex-shrink-0 disabled:opacity-40 press">
           {pb.playing ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" />}
         </button>
         <button onClick={pb.restart} disabled={!canPlay} aria-label="Restart"
-          className="w-11 h-11 rounded-full bg-white/10 text-white flex items-center justify-center flex-shrink-0 disabled:opacity-40">
+          className="w-11 h-11 rounded-full bg-ink-800 border border-line text-white flex items-center justify-center flex-shrink-0 disabled:opacity-40 press">
           <RotateCcw className="w-5 h-5" />
         </button>
         <input type="range" min={0} max={totalMs} step={50} value={Math.round(pb.t)} aria-label="Seek"
           onChange={(e) => pb.seek(Number(e.target.value))}
           onPointerDown={() => pb.pause()}
           disabled={!canPlay}
-          className="flex-1 min-w-24 h-11 accent-sky-400 disabled:opacity-40" />
-        <span className="text-[11px] font-bold text-white/70 whitespace-nowrap tabular-nums">{fmt(pb.t)} / {fmt(totalMs)}</span>
+          className="flex-1 min-w-24 h-11 accent-brand-bright disabled:opacity-40" />
+        <span className="text-[12px] font-semibold text-zinc-300 whitespace-nowrap tabular-nums">{fmt(pb.t)} / {fmt(totalMs)}</span>
         <button onClick={() => pb.setSpeed(pb.speed === 1 ? 2 : 1)} disabled={!canPlay}
-          className="w-11 h-11 rounded-full bg-white/10 text-white text-sm font-black flex items-center justify-center flex-shrink-0 disabled:opacity-40">
+          className="w-11 h-11 rounded-full bg-ink-800 border border-line text-white text-[14px] font-bold tabular-nums flex items-center justify-center flex-shrink-0 disabled:opacity-40 press">
           {pb.speed}×
         </button>
         <button onClick={onExport} disabled={!vx.canExport || vx.exporting || !canPlay}
           title={vx.canExport ? "Download the animation as a video file" : "Video export isn't supported in this browser — playback still works in the app"}
-          className="h-11 px-4 rounded-full bg-ink-850 text-white text-sm font-bold flex items-center gap-1.5 flex-shrink-0 disabled:opacity-40">
+          className="h-11 px-4 rounded-full bg-ink-800 border border-line-strong text-white text-[14px] font-semibold flex items-center gap-1.5 flex-shrink-0 disabled:opacity-40 press">
           <Video className="w-4 h-4" />
           {vx.exporting ? `Saving ${Math.round(vx.progress * 100)}%…` : "Export video"}
         </button>
-        <span className="text-[10px] text-white/40 w-full sm:w-auto">Saves with the drill · Video exports as a file</span>
+        <span className="text-[12px] text-zinc-400 w-full sm:w-auto">Saves with the drill · Video exports as a file</span>
       </div>
-      {vx.error && <div className="px-3 pb-2 text-[11px] font-semibold text-amber-300">{vx.error}</div>}
+      {vx.error && <div className="px-3 pb-2 text-[13px] font-semibold text-amber-300">{vx.error}</div>}
     </div>
   );
 }
@@ -745,18 +745,18 @@ export function BoardPlayer({ state, title = "Drill", onClose }) {
   }, []);
   if (!steps.length) {
     return (
-      <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center gap-4 p-6 text-white">
-        <p className="text-sm font-bold text-white/70">No animation saved for this drill yet.</p>
-        <button onClick={onClose} className="px-5 py-3 rounded-full bg-ink-850 text-white text-sm font-bold min-h-11">Close</button>
+      <div className="fixed inset-0 z-50 bg-ink-950 flex flex-col items-center justify-center gap-4 p-6 text-white">
+        <p className="text-[15px] text-zinc-300">No animation saved for this drill yet.</p>
+        <button onClick={onClose} className="px-5 h-12 rounded-xl bg-ink-800 border border-line-strong text-white text-[15px] font-semibold press">Close</button>
       </div>
     );
   }
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col text-white">
-      <div className="flex items-center gap-2 px-3 py-2 shrink-0">
-        <Play className="w-4 h-4 text-sky-400 flex-shrink-0" />
-        <span className="text-sm font-bold truncate flex-1">{title}</span>
-        <button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0"><X className="w-5 h-5" /></button>
+    <div className="fixed inset-0 z-50 bg-ink-950 flex flex-col text-white">
+      <div className="flex items-center gap-2 pl-4 pr-2 py-2 bg-ink-900 border-b border-line shrink-0" style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
+        <Play className="w-4 h-4 text-brand-text flex-shrink-0" />
+        <span className="font-display text-[22px] leading-none truncate flex-1">{title}</span>
+        <button onClick={onClose} aria-label="Close" className="w-11 h-11 rounded-full bg-ink-800 border border-line flex items-center justify-center flex-shrink-0 press"><X className="w-5 h-5" /></button>
       </div>
       <div className="flex-1 min-h-0 overflow-auto flex items-center justify-center p-3">
         <div className="relative w-full max-w-3xl">
@@ -765,7 +765,7 @@ export function BoardPlayer({ state, title = "Drill", onClose }) {
             {frame.activePartialPts && frame.activePartialPts.length > 1 && (
               <polyline points={frame.activePartialPts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={frame.activeColor} strokeWidth={6} strokeLinecap="round" opacity={0.85} />
             )}
-            {frame.activeHead && <circle cx={frame.activeHead.x} cy={frame.activeHead.y} r={9} fill={frame.activeColor} stroke="#0F172A" strokeWidth={2} />}
+            {frame.activeHead && <circle cx={frame.activeHead.x} cy={frame.activeHead.y} r={9} fill={frame.activeColor} stroke="#0E0E10" strokeWidth={2} />}
           </svg>
         </div>
       </div>
@@ -802,13 +802,13 @@ const ARROW_TOOLS = [
 
 function PaletteGlyph({ kind }) {
   const c = TEAM_COLORS[kind];
-  if (c) return <span className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black" style={{ background: c, color: TOKEN_TEXT[kind] || "#fff" }}>{kind === "gk" ? "GK" : kind === "neutral" ? "N" : ""}</span>;
-  if (kind === "ball") return <span className="w-5 h-5 rounded-full bg-ink-850 border-2 border-slate-900" />;
+  if (c) return <span className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black" style={{ background: c, color: TOKEN_TEXT[kind] || "#fff", boxShadow: `inset 0 0 0 2px ${TOKEN_STROKE[kind] || "transparent"}` }}>{kind === "gk" ? "GK" : kind === "neutral" ? "N" : ""}</span>;
+  if (kind === "ball") return <span className="w-5 h-5 rounded-full bg-white border-[3px] border-ink-950 ring-1 ring-white/60" />;
   if (kind === "cone") return <span className="w-0 h-0" style={{ borderLeft: "9px solid transparent", borderRight: "9px solid transparent", borderBottom: "16px solid #F97316" }} />;
   if (kind === "goal") return <span className="w-7 h-4 border-[3px] border-white rounded-sm bg-white/15" />;
-  if (kind === "mannequin") return <span className="w-3.5 h-6 rounded-full bg-slate-400" />;
+  if (kind === "mannequin") return <span className="w-3.5 h-6 rounded-full bg-zinc-400" />;
   if (kind === "pole") return <span className="w-1.5 h-6 rounded bg-amber-400" />;
-  if (kind === "ladder") return <span className="w-7 h-3.5 rounded-sm bg-slate-400 border-y-2 border-slate-600" />;
+  if (kind === "ladder") return <span className="w-7 h-3.5 rounded-sm bg-zinc-400 border-y-2 border-zinc-600" />;
   return null;
 }
 
@@ -856,7 +856,7 @@ function YardInput({ value, onCommit, label }) {
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); e.currentTarget.blur(); } }}
-      className="w-16 bg-white/10 text-white text-xs font-bold text-center rounded-lg px-2 py-2 border border-white/15 outline-none" />
+      className="w-16 h-11 bg-ink-800 text-white text-base font-semibold tabular-nums text-center rounded-xl px-2 border border-line-strong outline-none focus:border-zinc-400" />
   );
 }
 
@@ -1853,21 +1853,21 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
     return { ...z, shape: "rect", x: z.x - r, y: z.y - r, w: r * 2, h: r * 2 };
   }));
 
-  const toolBtn = (active) => `flex items-center gap-1.5 text-xs font-bold px-3 py-2.5 rounded-full min-h-11 whitespace-nowrap ${active ? "text-white ring-2 ring-sky-400" : "text-white/70 bg-white/10 hover:bg-white/20"}`;
-  const iconBtn = (active) => `min-w-10 min-h-10 w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${active ? "text-white bg-sky-500" : "text-white bg-white/10 hover:bg-white/20"}`;
+  const toolBtn = (active) => `flex items-center gap-1.5 text-[13px] font-semibold px-3.5 rounded-full min-h-11 whitespace-nowrap border press ${active ? "text-white bg-brand border-brand-bright" : "text-zinc-200 bg-ink-800 border-line hover:bg-ink-700"}`;
+  const iconBtn = (active) => `min-w-11 min-h-11 w-11 h-11 rounded-full flex items-center justify-center shrink-0 border press ${active ? "text-white bg-brand border-brand-bright" : "text-zinc-200 bg-ink-800 border-line hover:bg-ink-700"}`;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col text-white" onContextMenu={(e) => e.preventDefault()}>
+    <div className="fixed inset-0 z-50 bg-ink-950 flex flex-col text-white" onContextMenu={(e) => e.preventDefault()}>
       {/* top bar */}
-      <div className="flex items-center gap-2 px-3 py-2 bg-slate-900 border-b border-white/10 overflow-x-auto flex-nowrap shrink-0">
-        <span className="text-sm font-bold whitespace-nowrap max-w-32 truncate" title={title}>{title}</span>
-        <select value={field} onChange={(e) => changeField(e.target.value)} aria-label="Pitch size" className="text-[11px] font-semibold bg-white/10 text-white rounded-lg px-2 py-2 outline-none cursor-pointer shrink-0">
+      <div className="flex items-center gap-2 px-3 py-2 bg-ink-900 border-b border-line overflow-x-auto no-scrollbar flex-nowrap shrink-0" style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
+        <span className="font-display text-[22px] leading-none whitespace-nowrap max-w-36 truncate pr-1" title={title}>{title}</span>
+        <select value={field} onChange={(e) => changeField(e.target.value)} aria-label="Pitch size" className="text-[13px] font-semibold bg-ink-800 border border-line text-white rounded-xl px-2.5 h-11 outline-none cursor-pointer shrink-0">
           {BOARD_PRESETS.map((p) => <option key={p.id} value={p.id} className="text-white">{p.label}</option>)}
         </select>
-        <span className="text-[11px] font-semibold text-white/50 whitespace-nowrap shrink-0">{lengthYd} × {widthYd} yd</span>
+        <span className="text-[12px] font-semibold tabular-nums text-zinc-400 whitespace-nowrap shrink-0">{lengthYd} × {widthYd} yd</span>
         <div className="flex items-center gap-1 shrink-0">
           <button onClick={() => zoomAround(base.cw / 2, base.ch / 2, 1 / 1.25)} aria-label="Zoom out" className={iconBtn(false)}><ZoomOut className="w-4 h-4" /></button>
-          <button onClick={fitView} title="Fit to screen" className="text-[11px] font-bold text-white/80 w-12 text-center shrink-0">{Math.round(zoom * 100)}%</button>
+          <button onClick={fitView} title="Fit to screen" className="text-[12px] font-semibold tabular-nums text-zinc-200 w-12 h-11 text-center shrink-0">{Math.round(zoom * 100)}%</button>
           <button onClick={() => zoomAround(base.cw / 2, base.ch / 2, 1.25)} aria-label="Zoom in" className={iconBtn(false)}><ZoomIn className="w-4 h-4" /></button>
           <button onClick={fitView} title="Fit to screen" aria-label="Fit to screen" className={iconBtn(false)}><Maximize className="w-4 h-4" /></button>
         </div>
@@ -1879,28 +1879,28 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
         <button onClick={() => setShowGrid((g) => !g)} aria-pressed={showGrid} title="Show 5-yard grid (G)" className={iconBtn(showGrid)}><LayoutGrid className="w-4 h-4" /></button>
         <button onClick={() => { if (animMode) setAnimTokenId(null); setAnimMode(!animMode); }} aria-pressed={animMode} title="Animate — record player & ball movement, then press play" className={iconBtn(animMode)}><Clapperboard className="w-4 h-4" /></button>
         <div className="ml-auto flex items-center gap-2 shrink-0 pl-2">
-          <button onClick={save} disabled={busy} className="flex items-center gap-1.5 text-xs font-bold px-4 py-2.5 rounded-full text-white min-h-11 disabled:opacity-50" style={{ backgroundColor: TEAM_COLORS.focus }}><Save className="w-3.5 h-3.5" /> {busy ? "Saving…" : "Save"}</button>
+          <button onClick={save} disabled={busy} className="flex items-center gap-1.5 text-[14px] font-semibold px-4 rounded-full text-white bg-brand min-h-11 disabled:opacity-50 press"><Save className="w-4 h-4" /> {busy ? "Saving…" : "Save"}</button>
           <button onClick={close} aria-label="Close board" className={iconBtn(false)}><X className="w-4 h-4" /></button>
         </div>
       </div>
 
       {/* size + sections (Grid and Blank field presets) */}
       {CUSTOM_PRESETS.has(field) && (
-        <div className="px-4 py-2 bg-slate-800/60 border-b border-white/10 flex items-center gap-2 shrink-0 overflow-x-auto flex-nowrap">
-          <span className="text-[11px] font-bold text-white/60">Grid size</span>
-          <label className="flex items-center gap-1 text-[11px] font-semibold text-white">
+        <div className="px-4 py-2 bg-ink-850 border-b border-line flex items-center gap-2 shrink-0 overflow-x-auto flex-nowrap">
+          <span className="text-[13px] font-semibold text-zinc-300 whitespace-nowrap">Grid size</span>
+          <label className="flex items-center gap-1.5 text-[13px] text-zinc-300 whitespace-nowrap">
             <YardInput value={lengthYd} onCommit={(v) => changeDims(v, widthYd)} label="Length in yards" /> yd long
           </label>
-          <span className="text-white/40 text-xs">×</span>
-          <label className="flex items-center gap-1 text-[11px] font-semibold text-white">
+          <span className="text-zinc-400 text-[13px]">×</span>
+          <label className="flex items-center gap-1.5 text-[13px] text-zinc-300 whitespace-nowrap">
             <YardInput value={widthYd} onCommit={(v) => changeDims(lengthYd, v)} label="Width in yards" /> yd wide
           </label>
-          <span className="text-[11px] font-bold text-white/60 ml-3 whitespace-nowrap">Sections</span>
-          <select value={gridCols} onChange={(e) => { snapshot(); setGridCols(Number(e.target.value)); }} aria-label="Columns" className="text-[11px] font-semibold bg-white/10 text-white rounded-lg px-2 py-2 outline-none cursor-pointer">
+          <span className="text-[13px] font-semibold text-zinc-300 ml-3 whitespace-nowrap">Sections</span>
+          <select value={gridCols} onChange={(e) => { snapshot(); setGridCols(Number(e.target.value)); }} aria-label="Columns" className="text-[13px] font-semibold bg-ink-800 border border-line text-white rounded-xl px-2.5 h-11 outline-none cursor-pointer">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n} className="text-white">{n} col{n === 1 ? "" : "s"}</option>)}
           </select>
-          <span className="text-white/40 text-xs">×</span>
-          <select value={gridRows} onChange={(e) => { snapshot(); setGridRows(Number(e.target.value)); }} aria-label="Rows" className="text-[11px] font-semibold bg-white/10 text-white rounded-lg px-2 py-2 outline-none cursor-pointer">
+          <span className="text-zinc-400 text-[13px]">×</span>
+          <select value={gridRows} onChange={(e) => { snapshot(); setGridRows(Number(e.target.value)); }} aria-label="Rows" className="text-[13px] font-semibold bg-ink-800 border border-line text-white rounded-xl px-2.5 h-11 outline-none cursor-pointer">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n} className="text-white">{n} row{n === 1 ? "" : "s"}</option>)}
           </select>
         </div>
@@ -1910,7 +1910,7 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
         {/* canvas */}
         <div
           ref={canvasRef}
-          className="relative flex-1 min-h-0 overflow-hidden bg-slate-950 order-1 md:order-2 touch-none select-none"
+          className="relative flex-1 min-h-0 overflow-hidden bg-ink-950 order-1 md:order-2 touch-none select-none"
           onPointerDown={onSvgPointerDown}
           onPointerMove={onSvgPointerMove}
           onPointerUp={onSvgPointerUp}
@@ -1990,7 +1990,7 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
                       <g>
                         <line x1={x} y1={y - half - 4} x2={x} y2={y - half - 26} stroke="#38BDF8" strokeWidth={2} style={{ pointerEvents: "none" }} />
                         <circle cx={x} cy={y - half - 30} r={22} fill="transparent" data-rotate={t.id} style={{ cursor: "grab" }} />
-                        <circle cx={x} cy={y - half - 30} r={11} fill="#0F172A" stroke="#38BDF8" strokeWidth={2.5} data-rotate={t.id} style={{ cursor: "grab" }} />
+                        <circle cx={x} cy={y - half - 30} r={11} fill="#0E0E10" stroke="#38BDF8" strokeWidth={2.5} data-rotate={t.id} style={{ cursor: "grab" }} />
                         <text x={x} y={y - half - 26} textAnchor="middle" fontSize={13} fontWeight="800" fill="#38BDF8" style={{ pointerEvents: "none" }}>↻</text>
                       </g>
                     )}
@@ -2002,7 +2002,7 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
               {playState?.activePartialPts && playState.activePartialPts.length > 1 && (
                 <g style={{ pointerEvents: "none" }}>
                   <polyline points={playState.activePartialPts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={playState.activeColor} strokeWidth={6} strokeLinecap="round" opacity={0.85} />
-                  {playState.activeHead && <circle cx={playState.activeHead.x} cy={playState.activeHead.y} r={9} fill={playState.activeColor} stroke="#0F172A" strokeWidth={2} />}
+                  {playState.activeHead && <circle cx={playState.activeHead.x} cy={playState.activeHead.y} r={9} fill={playState.activeColor} stroke="#0E0E10" strokeWidth={2} />}
                 </g>
               )}
 
@@ -2043,16 +2043,16 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
         </div>
 
         {/* palette — left rail on desktop, bottom sheet on phone */}
-        <aside className="order-2 md:order-1 bg-slate-900 border-t md:border-t-0 md:border-r border-white/10 flex md:flex-col items-center gap-1.5 px-2 py-2 md:py-3 overflow-x-auto md:overflow-y-auto md:w-[76px] shrink-0">
+        <aside className="order-2 md:order-1 bg-ink-900 border-t md:border-t-0 md:border-r border-line flex md:flex-col items-center gap-1.5 px-2 py-2 md:py-3 overflow-x-auto no-scrollbar md:overflow-y-auto md:w-[80px] shrink-0">
           {PALETTE.map((p) => (
             <button key={p.kind}
               onPointerDown={(e) => onPaletteDown(e, p.kind)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setArmed((a) => (a?.tool === "place" && a.kind === p.kind ? null : { tool: "place", kind: p.kind })); } }}
               aria-pressed={armed?.tool === "place" && armed.kind === p.kind}
               title={`${p.label} — drag onto the pitch, or tap then tap the pitch`}
-              className={`touch-pan-x md:touch-pan-y min-w-12 min-h-12 w-12 h-12 md:w-14 md:h-14 rounded-xl flex flex-col items-center justify-center gap-0.5 shrink-0 ${armed?.tool === "place" && armed.kind === p.kind ? "bg-sky-500 text-white ring-2 ring-sky-300" : "bg-white/10 text-white hover:bg-white/20"}`}>
+              className={`touch-pan-x md:touch-pan-y min-w-12 min-h-12 w-14 h-14 rounded-xl flex flex-col items-center justify-center gap-1 shrink-0 border ${armed?.tool === "place" && armed.kind === p.kind ? "bg-brand/30 border-brand-bright text-white" : "bg-ink-800 border-line text-zinc-200 hover:bg-ink-700"}`}>
               <PaletteGlyph kind={p.kind} />
-              <span className="text-[10px] font-bold leading-none">{p.label}</span>
+              <span className="text-[10px] font-semibold leading-none">{p.label}</span>
             </button>
           ))}
         </aside>
@@ -2060,139 +2060,141 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
         {/* selection inspector — right rail on desktop, sheet on phone.
             Always rendered on desktop so selecting never resizes the pitch
             mid-drag (a layout jump at grab time feels broken). */}
-        <aside className={`order-3 w-full md:w-60 md:border-l border-t md:border-t-0 border-white/10 bg-slate-900 overflow-y-auto max-h-48 md:max-h-none p-3 space-y-3 shrink-0 ${selItems.length === 0 && !animMode && animSteps.length === 0 ? "hidden md:block" : ""}`}>
+        <aside className={`order-3 w-full md:w-64 md:border-l border-t md:border-t-0 border-line bg-ink-900 overflow-y-auto max-h-48 md:max-h-none p-3 space-y-3 shrink-0 ${selItems.length === 0 && !animMode && animSteps.length === 0 ? "hidden md:block" : ""}`}>
           {/* animation steps — recorded tracks, in play order */}
           {(animMode || animSteps.length > 0) && (
-            <div className="space-y-2 pb-3 border-b border-white/10">
-              <div className="text-[10px] font-black uppercase tracking-wider text-white/40">Animation · {animSteps.length} step{animSteps.length === 1 ? "" : "s"}</div>
+            <div className="space-y-2 pb-3 border-b border-line">
+              <div className="text-[13px] font-semibold text-zinc-400">Animation · {animSteps.length} step{animSteps.length === 1 ? "" : "s"}</div>
               {animSteps.length === 0 ? (
-                <p className="text-xs text-white/50 leading-relaxed">Tap a player or the ball, then draw its track or tap an arrow — each one becomes a step.</p>
+                <p className="text-[13px] text-zinc-400 leading-relaxed">Tap a player or the ball, then draw its track or tap an arrow — each one becomes a step.</p>
               ) : (
                 <ol className="space-y-1">
                   {animSteps.map((st, i) => {
                     const tok = tokens.find((t) => t.id === st.tokenId);
                     return (
-                      <li key={st.id} className="flex items-center gap-1.5 bg-white/5 rounded-lg px-2 py-1.5">
-                        <span className="w-5 h-5 rounded-full bg-sky-500 text-white text-[11px] font-black flex items-center justify-center flex-shrink-0">{i + 1}</span>
-                        <span className="flex-1 min-w-0 text-xs font-bold text-white truncate">{tok ? (tok.label || tok.kind) : "?"}</span>
-                        <span className="text-[10px] font-semibold text-white/50 whitespace-nowrap">{st.path.kind === "arrow" ? "arrow" : "track"} · {(st.durMs / 1000).toFixed(1)}s</span>
-                        <button onClick={() => moveStep(i, -1)} disabled={i === 0 || pb.playing} aria-label="Move step up" className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center disabled:opacity-30"><ChevronUp className="w-3.5 h-3.5" /></button>
-                        <button onClick={() => moveStep(i, 1)} disabled={i === animSteps.length - 1 || pb.playing} aria-label="Move step down" className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center disabled:opacity-30"><ChevronDown className="w-3.5 h-3.5" /></button>
-                        <button onClick={() => deleteStep(i)} disabled={pb.playing} aria-label="Delete step" className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center disabled:opacity-30"><Trash2 className="w-3.5 h-3.5" /></button>
+                      <li key={st.id} className="flex items-center gap-1 bg-ink-800 border border-line rounded-xl pl-2 pr-0.5 py-0.5">
+                        <span className="w-5 h-5 rounded-full bg-brand text-white text-[11px] font-bold tabular-nums flex items-center justify-center flex-shrink-0">{i + 1}</span>
+                        <span className="flex-1 min-w-0 pl-1">
+                          <span className="block text-[13px] font-semibold text-white truncate">{tok ? (tok.label || tok.kind) : "?"}</span>
+                          <span className="block text-[11px] text-zinc-400 whitespace-nowrap tabular-nums">{st.path.kind === "arrow" ? "arrow" : "track"} · {(st.durMs / 1000).toFixed(1)}s</span>
+                        </span>
+                        <button onClick={() => moveStep(i, -1)} disabled={i === 0 || pb.playing} aria-label="Move step up" className="w-11 h-11 rounded-full flex items-center justify-center text-zinc-300 hover:bg-ink-700 disabled:opacity-30"><ChevronUp className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => moveStep(i, 1)} disabled={i === animSteps.length - 1 || pb.playing} aria-label="Move step down" className="w-11 h-11 rounded-full flex items-center justify-center text-zinc-300 hover:bg-ink-700 disabled:opacity-30"><ChevronDown className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => deleteStep(i)} disabled={pb.playing} aria-label="Delete step" className="w-11 h-11 rounded-full flex items-center justify-center text-zinc-300 hover:bg-ink-700 disabled:opacity-30"><Trash2 className="w-3.5 h-3.5" /></button>
                       </li>
                     );
                   })}
                 </ol>
               )}
-              {animSteps.length > 0 && <button onClick={clearAnimation} disabled={pb.playing} className="text-[11px] font-bold px-3 py-2 rounded-full bg-white/10 text-white min-h-9 disabled:opacity-40">Clear animation</button>}
+              {animSteps.length > 0 && <button onClick={clearAnimation} disabled={pb.playing} className="text-[13px] font-semibold px-3.5 rounded-full bg-ink-800 border border-line text-white min-h-11 disabled:opacity-40 press">Clear animation</button>}
             </div>
           )}
           {selItems.length > 0 ? (
             <>
             {selToken && (
               <div className="space-y-2">
-                <div className="text-[10px] font-black uppercase tracking-wider text-white/40">Selected · {selToken.kind}</div>
+                <div className="text-[13px] font-semibold text-zinc-400">Selected · {selToken.kind}</div>
                 {(selToken.kind === "focus" || selToken.kind === "opp" || selToken.kind === "gk") && (
-                  <label className="block text-xs font-bold text-white/70">Number / label
-                    <input ref={labelInputRef} value={selToken.label || ""} onChange={(e) => setLabel(selToken.id, e.target.value)} maxLength={3} className="mt-1 w-20 bg-white/10 text-white text-sm font-bold text-center rounded-lg px-2 py-2 border border-white/15 outline-none" />
+                  <label className="block text-[13px] font-semibold text-zinc-300">Number / label
+                    <input ref={labelInputRef} value={selToken.label || ""} onChange={(e) => setLabel(selToken.id, e.target.value)} maxLength={3} className="mt-1.5 w-20 h-11 bg-ink-800 text-white text-base font-semibold text-center rounded-xl px-2 border border-line-strong outline-none focus:border-zinc-400" />
                   </label>
                 )}
                 {EQUIPMENT_KINDS.has(selToken.kind) && (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-white/70">Rotate</span>
-                    <button onClick={() => rotateToken(selToken.id, -45)} aria-label="Rotate left 45 degrees" className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center"><RotateCcw className="w-4 h-4" /></button>
-                    <span className="text-xs font-bold text-white/80 w-10 text-center">{selToken.rot || 0}°</span>
-                    <button onClick={() => rotateToken(selToken.id, 45)} aria-label="Rotate right 45 degrees" className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center"><RotateCw className="w-4 h-4" /></button>
+                    <span className="text-[13px] font-semibold text-zinc-300">Rotate</span>
+                    <button onClick={() => rotateToken(selToken.id, -45)} aria-label="Rotate left 45 degrees" className="w-11 h-11 rounded-full bg-ink-800 border border-line flex items-center justify-center press"><RotateCcw className="w-4 h-4" /></button>
+                    <span className="text-[13px] font-semibold tabular-nums text-zinc-200 w-10 text-center">{selToken.rot || 0}°</span>
+                    <button onClick={() => rotateToken(selToken.id, 45)} aria-label="Rotate right 45 degrees" className="w-11 h-11 rounded-full bg-ink-800 border border-line flex items-center justify-center press"><RotateCw className="w-4 h-4" /></button>
                   </div>
                 )}
                 <div className="flex gap-2">
-                  <button onClick={duplicateSelection} className="flex items-center gap-1.5 text-[11px] font-bold px-3 py-2 rounded-full bg-white/10 text-white min-h-10"><Copy className="w-3.5 h-3.5" /> Duplicate</button>
-                  <button onClick={removeSelected} className="flex items-center gap-1.5 text-[11px] font-bold px-3 py-2 rounded-full bg-red-500/80 text-white min-h-10"><Trash2 className="w-3.5 h-3.5" /> Delete</button>
+                  <button onClick={duplicateSelection} className="flex items-center gap-1.5 text-[13px] font-semibold px-3.5 rounded-full bg-ink-800 border border-line text-white min-h-11 press"><Copy className="w-4 h-4" /> Duplicate</button>
+                  <button onClick={removeSelected} className="flex items-center gap-1.5 text-[13px] font-semibold px-3.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-300 min-h-11 press"><Trash2 className="w-4 h-4" /> Delete</button>
                 </div>
               </div>
             )}
             {selArrow && (
               <div className="space-y-2">
-                <div className="text-[10px] font-black uppercase tracking-wider text-white/40">Selected · arrow {arrows.findIndex((a) => a.id === selArrow.id) + 1}</div>
+                <div className="text-[13px] font-semibold text-zinc-400">Selected · arrow {arrows.findIndex((a) => a.id === selArrow.id) + 1}</div>
                 <div className="flex flex-wrap gap-1">
                   {[["pass", "Pass"], ["run", "Run"], ["dribble", "Dribble"], ["shot", "Shot"], ["direction", "Direction"], ["solidline", "Line"], ["dashedline", "Dashed line"]].map(([k, label]) => (
-                    <button key={k} onClick={() => setArrowKindOf(selArrow.id, k)} className={`text-[11px] font-bold px-2.5 py-2 rounded-full min-h-9 ${selArrow.kind === k ? "text-white bg-sky-500" : "text-white/70 bg-white/10"}`}>{label}</button>
+                    <button key={k} onClick={() => setArrowKindOf(selArrow.id, k)} className={`text-[13px] font-semibold px-3 rounded-full min-h-11 border ${selArrow.kind === k ? "text-white bg-brand border-brand-bright" : "text-zinc-200 bg-ink-800 border-line"}`}>{label}</button>
                   ))}
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-white/70">Colour</span>
+                  <span className="text-[13px] font-semibold text-zinc-300">Colour</span>
                   {ARROW_COLORS.map((c) => (
-                    <button key={c} onClick={() => setArrowColorOf(selArrow.id, c)} aria-label={`Arrow colour ${c}`} className={`w-8 h-8 rounded-full border-2 ${selArrow.color === c || (!selArrow.color && c === ARROW_WHITE) ? "border-sky-400" : "border-white/30"}`} style={{ background: c }} />
+                    <button key={c} onClick={() => setArrowColorOf(selArrow.id, c)} aria-label={`Arrow colour ${c}`} aria-pressed={selArrow.color === c || (!selArrow.color && c === ARROW_WHITE)} className="w-11 h-11 rounded-full flex items-center justify-center press"><span className={`w-8 h-8 rounded-full ${selArrow.color === c || (!selArrow.color && c === ARROW_WHITE) ? "ring-2 ring-brand-bright ring-offset-2 ring-offset-ink-900" : "ring-1 ring-white/25"}`} style={{ background: c }} /></button>
                   ))}
                 </div>
                 {selArrow.bend && (
-                  <button onClick={() => straightenArrow(selArrow.id)} className="text-[11px] font-bold px-3 py-2 rounded-full bg-white/10 text-white min-h-9">Straighten arrow</button>
+                  <button onClick={() => straightenArrow(selArrow.id)} className="text-[13px] font-semibold px-3.5 rounded-full bg-ink-800 border border-line text-white min-h-11 press">Straighten arrow</button>
                 )}
                 <div className="flex gap-2">
-                  <button onClick={duplicateSelection} className="flex items-center gap-1.5 text-[11px] font-bold px-3 py-2 rounded-full bg-white/10 text-white min-h-10"><Copy className="w-3.5 h-3.5" /> Duplicate</button>
-                  <button onClick={removeSelected} className="flex items-center gap-1.5 text-[11px] font-bold px-3 py-2 rounded-full bg-red-500/80 text-white min-h-10"><Trash2 className="w-3.5 h-3.5" /> Delete</button>
+                  <button onClick={duplicateSelection} className="flex items-center gap-1.5 text-[13px] font-semibold px-3.5 rounded-full bg-ink-800 border border-line text-white min-h-11 press"><Copy className="w-4 h-4" /> Duplicate</button>
+                  <button onClick={removeSelected} className="flex items-center gap-1.5 text-[13px] font-semibold px-3.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-300 min-h-11 press"><Trash2 className="w-4 h-4" /> Delete</button>
                 </div>
               </div>
             )}
             {selZone && (
               <div className="space-y-2">
-                <div className="text-[10px] font-black uppercase tracking-wider text-white/40">Selected · zone</div>
+                <div className="text-[13px] font-semibold text-zinc-400">Selected · zone</div>
                 <div className="flex gap-1">
-                  <button onClick={() => setZoneShape(selZone.id, "rect")} className={`flex items-center gap-1.5 text-[11px] font-bold px-3 py-2 rounded-full min-h-9 ${selZone.shape === "rect" ? "text-white bg-sky-500" : "text-white/70 bg-white/10"}`}><SquareDashed className="w-3.5 h-3.5" /> Rect</button>
-                  <button onClick={() => setZoneShape(selZone.id, "circle")} className={`flex items-center gap-1.5 text-[11px] font-bold px-3 py-2 rounded-full min-h-9 ${selZone.shape === "circle" ? "text-white bg-sky-500" : "text-white/70 bg-white/10"}`}><CircleDashed className="w-3.5 h-3.5" /> Circle</button>
+                  <button onClick={() => setZoneShape(selZone.id, "rect")} className={`flex items-center gap-1.5 text-[13px] font-semibold px-3.5 rounded-full min-h-11 border ${selZone.shape === "rect" ? "text-white bg-brand border-brand-bright" : "text-zinc-200 bg-ink-800 border-line"}`}><SquareDashed className="w-4 h-4" /> Rect</button>
+                  <button onClick={() => setZoneShape(selZone.id, "circle")} className={`flex items-center gap-1.5 text-[13px] font-semibold px-3.5 rounded-full min-h-11 border ${selZone.shape === "circle" ? "text-white bg-brand border-brand-bright" : "text-zinc-200 bg-ink-800 border-line"}`}><CircleDashed className="w-4 h-4" /> Circle</button>
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={duplicateSelection} className="flex items-center gap-1.5 text-[11px] font-bold px-3 py-2 rounded-full bg-white/10 text-white min-h-10"><Copy className="w-3.5 h-3.5" /> Duplicate</button>
-                  <button onClick={removeSelected} className="flex items-center gap-1.5 text-[11px] font-bold px-3 py-2 rounded-full bg-red-500/80 text-white min-h-10"><Trash2 className="w-3.5 h-3.5" /> Delete</button>
+                  <button onClick={duplicateSelection} className="flex items-center gap-1.5 text-[13px] font-semibold px-3.5 rounded-full bg-ink-800 border border-line text-white min-h-11 press"><Copy className="w-4 h-4" /> Duplicate</button>
+                  <button onClick={removeSelected} className="flex items-center gap-1.5 text-[13px] font-semibold px-3.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-300 min-h-11 press"><Trash2 className="w-4 h-4" /> Delete</button>
                 </div>
               </div>
             )}
             {selItems.length > 1 && (
               <div className="space-y-2">
-                <div className="text-[10px] font-black uppercase tracking-wider text-white/40">{selItems.length} selected</div>
+                <div className="text-[13px] font-semibold text-zinc-400">{selItems.length} selected</div>
                 <div className="grid grid-cols-3 gap-1">
                   {[["left", "Left"], ["center", "Centre"], ["right", "Right"], ["top", "Top"], ["middle", "Middle"], ["bottom", "Bottom"]].map(([m, lbl]) => (
-                    <button key={m} onClick={() => alignSel(m)} className="text-[11px] font-bold px-2 py-2 rounded-lg bg-white/10 text-white min-h-9">{lbl}</button>
+                    <button key={m} onClick={() => alignSel(m)} className="text-[13px] font-semibold px-2 rounded-xl bg-ink-800 border border-line text-white min-h-11 press">{lbl}</button>
                   ))}
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={() => alignSel("dist-h")} className="flex-1 text-[11px] font-bold px-2 py-2 rounded-full bg-white/10 text-white min-h-9">Spread ↔</button>
-                  <button onClick={() => alignSel("dist-v")} className="flex-1 text-[11px] font-bold px-2 py-2 rounded-full bg-white/10 text-white min-h-9">Spread ↕</button>
+                  <button onClick={() => alignSel("dist-h")} className="flex-1 text-[13px] font-semibold px-2 rounded-full bg-ink-800 border border-line text-white min-h-11 press">Spread ↔</button>
+                  <button onClick={() => alignSel("dist-v")} className="flex-1 text-[13px] font-semibold px-2 rounded-full bg-ink-800 border border-line text-white min-h-11 press">Spread ↕</button>
                 </div>
-                <button onClick={removeSelected} className="flex items-center gap-1.5 text-[11px] font-bold px-3 py-2 rounded-full bg-red-500/80 text-white min-h-10"><Trash2 className="w-3.5 h-3.5" /> Delete all</button>
+                <button onClick={removeSelected} className="flex items-center gap-1.5 text-[13px] font-semibold px-3.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-300 min-h-11 press"><Trash2 className="w-4 h-4" /> Delete all</button>
               </div>
             )}
             </>
           ) : (
-            <div className="hidden md:block text-xs text-white/40 leading-relaxed pt-1">
+            <div className="hidden md:block text-[13px] text-zinc-400 leading-relaxed pt-1">
               Tap a player, arrow or zone to edit it here.
               <br />
-              <span className="text-white/25">Drag the pitch to move around · scroll to zoom · V move · A arrow · Del delete</span>
+              <span className="text-zinc-500">Drag the pitch to move around · scroll to zoom · V move · A arrow · Del delete</span>
             </div>
           )}
         </aside>
       </div>
 
       {/* arrow toolbar — one-shot tools: tap, draw one, back to Move */}
-      <div className="bg-slate-900 border-t border-white/10 px-2 py-2 flex items-center gap-1.5 overflow-x-auto shrink-0">
-        <button onClick={() => { setArmed(null); setAim(null); }} aria-pressed={!armed} title="Move / select (V)" className={`${toolBtn(!armed)} shrink-0`} style={!armed ? { backgroundColor: TEAM_COLORS.focus } : {}}><MousePointer2 className="w-4 h-4" /> Move</button>
+      <div className="bg-ink-900 border-t border-line px-2 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+        <button onClick={() => { setArmed(null); setAim(null); }} aria-pressed={!armed} title="Move / select (V)" className={`${toolBtn(!armed)} shrink-0`}><MousePointer2 className="w-4 h-4" /> Move</button>
         {ARROW_TOOLS.map((t) => (
           <button key={t.kind} onClick={() => armArrow(t.kind)} aria-pressed={armed?.tool === "arrow" && armed.kind === t.kind}
             title={t.kind === "curve" ? "Curved run — click start, click end, then drag the dot to bend it" : `${t.label} arrow — click start, then click end`}
-            className={`${toolBtn(armed?.tool === "arrow" && armed.kind === t.kind)} shrink-0`} style={armed?.tool === "arrow" && armed.kind === t.kind ? { backgroundColor: TEAM_COLORS.focus } : {}}>
+            className={`${toolBtn(armed?.tool === "arrow" && armed.kind === t.kind)} shrink-0`}>
             <ArrowPreview kind={t.kind} /> {t.label}
           </button>
         ))}
-        <span className="w-px h-8 bg-white/15 shrink-0 mx-1" />
-        <button onClick={() => setArmed((a) => (a?.tool === "zone" && a.shape === "rect" ? null : { tool: "zone", shape: "rect" }))} aria-pressed={armed?.tool === "zone" && armed.shape === "rect"} title="Draw a rectangular zone" className={`${toolBtn(armed?.tool === "zone" && armed.shape === "rect")} shrink-0`} style={armed?.tool === "zone" && armed.shape === "rect" ? { backgroundColor: TEAM_COLORS.focus } : {}}><SquareDashed className="w-4 h-4" /> Zone</button>
-        <button onClick={() => setArmed((a) => (a?.tool === "zone" && a.shape === "circle" ? null : { tool: "zone", shape: "circle" }))} aria-pressed={armed?.tool === "zone" && armed.shape === "circle"} title="Draw a circular zone" className={`${toolBtn(armed?.tool === "zone" && armed.shape === "circle")} shrink-0`} style={armed?.tool === "zone" && armed.shape === "circle" ? { backgroundColor: TEAM_COLORS.focus } : {}}><CircleDashed className="w-4 h-4" /> Circle</button>
-        <span className="w-px h-8 bg-white/15 shrink-0 mx-1" />
-        <span className="flex items-center gap-1.5 shrink-0" title="Arrow colour — tap an arrow tool twice to cycle">
+        <span className="w-px h-8 bg-line-strong shrink-0 mx-1" />
+        <button onClick={() => setArmed((a) => (a?.tool === "zone" && a.shape === "rect" ? null : { tool: "zone", shape: "rect" }))} aria-pressed={armed?.tool === "zone" && armed.shape === "rect"} title="Draw a rectangular zone" className={`${toolBtn(armed?.tool === "zone" && armed.shape === "rect")} shrink-0`}><SquareDashed className="w-4 h-4" /> Zone</button>
+        <button onClick={() => setArmed((a) => (a?.tool === "zone" && a.shape === "circle" ? null : { tool: "zone", shape: "circle" }))} aria-pressed={armed?.tool === "zone" && armed.shape === "circle"} title="Draw a circular zone" className={`${toolBtn(armed?.tool === "zone" && armed.shape === "circle")} shrink-0`}><CircleDashed className="w-4 h-4" /> Circle</button>
+        <span className="w-px h-8 bg-line-strong shrink-0 mx-1" />
+        <span className="flex items-center shrink-0" title="Arrow colour — tap an arrow tool twice to cycle">
           {ARROW_COLORS.map((c) => (
-            <button key={c} onClick={() => setArrowColor(c)} aria-label={`Arrow colour ${c}`} className={`w-7 h-7 rounded-full border-2 ${arrowColor === c ? "border-sky-400" : "border-white/30"}`} style={{ background: c }} />
+            <button key={c} onClick={() => setArrowColor(c)} aria-label={`Arrow colour ${c}`} aria-pressed={arrowColor === c} className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 press"><span className={`w-7 h-7 rounded-full ${arrowColor === c ? "ring-2 ring-brand-bright ring-offset-2 ring-offset-ink-900" : "ring-1 ring-white/25"}`} style={{ background: c }} /></button>
           ))}
         </span>
-        <button onClick={clearBoard} className="ml-auto flex items-center gap-1.5 text-xs font-bold px-3 py-2.5 rounded-full bg-white/10 text-white min-h-11 shrink-0"><RotateCcw className="w-3.5 h-3.5" /> Clear</button>
+        <button onClick={clearBoard} className="ml-auto flex items-center gap-1.5 text-[13px] font-semibold px-3.5 rounded-full bg-ink-800 border border-line text-zinc-200 min-h-11 shrink-0 press"><RotateCcw className="w-4 h-4" /> Clear</button>
       </div>
 
       {/* playback transport — appears when steps exist or Animate is on */}
@@ -2201,16 +2203,16 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
       )}
 
       {/* hint bar + legend */}
-      <div className="bg-slate-900 border-t border-white/5 px-3 py-1.5 flex items-center gap-3 shrink-0">
-        <span className="text-[11px] text-white/50 font-medium truncate">{hint}</span>
+      <div className="bg-ink-950 border-t border-line px-3 py-1.5 flex items-center gap-3 shrink-0" style={{ paddingBottom: "max(0.375rem, env(safe-area-inset-bottom))" }}>
+        <span className="text-[12px] text-zinc-400 truncate">{hint}</span>
         <span className="hidden md:flex items-center gap-3 ml-auto shrink-0">
           {ARROW_LEGEND.map((a) => (
-            <span key={a.id} className="flex items-center gap-1.5 text-[10px] font-semibold text-white/60">
+            <span key={a.id} className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-400">
               <ArrowPreview kind={a.id} />
               {a.label}
             </span>
           ))}
-          <span className="flex items-center gap-1.5 text-[10px] font-semibold text-white/60">
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-400">
             <Move className="w-3 h-3" /> drag to move
             <Hand className="w-3 h-3 ml-2" /> drag off to delete
           </span>
@@ -2220,7 +2222,7 @@ export default function TacticsBoard({ initial, onSave, onClose, title = "Diagra
       {/* palette drag ghost */}
       {ghost && (
         <div className="fixed z-[60] pointer-events-none" style={{ left: ghost.cx - 24, top: ghost.cy - 24 }}>
-          <div className="w-12 h-12 rounded-xl bg-slate-800/90 border border-sky-400 flex items-center justify-center shadow-xl">
+          <div className="w-12 h-12 rounded-xl bg-ink-800/90 border border-brand-bright flex items-center justify-center">
             <PaletteGlyph kind={ghost.kind} />
           </div>
         </div>

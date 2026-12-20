@@ -10,9 +10,10 @@ import { searchExercises } from "../lib/exerciseSearch";
 import { toast } from "../lib/toast";
 import { SUPERSET_LABELS, WORKOUT_TEMPLATES, buildTemplateWorkout, groupBySuperset, newEntry } from "../lib/lifting";
 import { AREA_ORDER } from "../data/workoutSeed";
-import { LoadingNote, PrescriptionLine, useMaxes } from "./home";
+import { PrescriptionLine, useMaxes } from "./home";
+import { SkelLine, SkelList } from "../components/Skeleton";
 import { LiftHistorySheet, LogWorkoutSheet, TeamLiftLogsSheet } from "./liftlog";
-import { AutoGrowTextarea, COLORS, PhotoCarousel, ReadOnlyHint, downscaleToBlob, reportError } from "./shared";
+import { AutoGrowTextarea, PhotoCarousel, ReadOnlyHint, downscaleToBlob, reportError } from "./shared";
 
 
 /* ─── GYM (Free Exercise DB — Unlicense / public domain) ─── */
@@ -88,47 +89,47 @@ export const CustomExerciseForm = ({ item, uid, equipmentOptions = [], muscleOpt
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div className="bg-ink-850 rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 bg-ink-850 border-b border-line px-5 py-3 flex items-center justify-between z-10">
-          <h3 className="text-base font-bold text-white">{editing ? "Edit exercise" : "New exercise"}</h3>
-          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
+    <div className="fixed inset-0 z-50 bg-black/70 animate-fade-in flex items-end sm:items-center justify-center" onClick={onClose}>
+      <div className="bg-ink-900 border border-line rounded-t-3xl sm:rounded-3xl animate-sheet-up w-full max-w-md max-h-[88vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 bg-ink-900 border-b border-line px-5 py-3 flex items-center justify-between z-10">
+          <h3 className="font-display text-[22px] text-white">{editing ? "Edit exercise" : "New exercise"}</h3>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-ink-800 text-zinc-300 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
         </div>
         <div className="p-5 space-y-2">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Exercise name" aria-label="Exercise name" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Exercise name" aria-label="Exercise name" className="w-full bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-3 py-2.5 text-[15px]" />
           <div className="grid grid-cols-2 gap-2">
-            <input list="ex-equip" value={equipment} onChange={(e) => setEquipment(e.target.value)} placeholder="Equipment" className="border border-line rounded-lg px-3 py-2 text-sm" />
-            <input list="ex-muscle" value={primary} onChange={(e) => setPrimary(e.target.value)} placeholder="Muscles (comma-sep)" className="border border-line rounded-lg px-3 py-2 text-sm" />
+            <input list="ex-equip" value={equipment} onChange={(e) => setEquipment(e.target.value)} placeholder="Equipment" className="bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-3 py-2.5 text-[15px]" />
+            <input list="ex-muscle" value={primary} onChange={(e) => setPrimary(e.target.value)} placeholder="Muscles (comma-sep)" className="bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-3 py-2.5 text-[15px]" />
             <datalist id="ex-equip">{equipmentOptions.map((o) => <option key={o} value={o} />)}</datalist>
             <datalist id="ex-muscle">{muscleOptions.map((o) => <option key={o} value={o} />)}</datalist>
           </div>
-          <input value={aliases} onChange={(e) => setAliases(e.target.value)} placeholder="Also known as… (comma-separated nicknames)" className="w-full border border-line rounded-lg px-3 py-2 text-sm" />
+          <input value={aliases} onChange={(e) => setAliases(e.target.value)} placeholder="Also known as… (comma-separated nicknames)" className="w-full bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-3 py-2.5 text-[15px]" />
           <div className="grid grid-cols-2 gap-2">
-            <select value={level} onChange={(e) => setLevel(e.target.value)} className="border border-line rounded-lg px-2 py-2 text-xs">{["beginner", "intermediate", "expert"].map((l) => <option key={l} value={l}>{titleCase(l)}</option>)}</select>
-            <input list="ex-mech" value={mechanic} onChange={(e) => setMechanic(e.target.value)} placeholder="Mechanic (e.g. compound)" className="border border-line rounded-lg px-3 py-2 text-xs" />
+            <select value={level} onChange={(e) => setLevel(e.target.value)} className="bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-2 py-2.5 text-sm">{["beginner", "intermediate", "expert"].map((l) => <option key={l} value={l}>{titleCase(l)}</option>)}</select>
+            <input list="ex-mech" value={mechanic} onChange={(e) => setMechanic(e.target.value)} placeholder="Mechanic (e.g. compound)" className="bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-3 py-2.5 text-sm" />
             <datalist id="ex-mech"><option value="compound" /><option value="isolation" /></datalist>
           </div>
-          <AutoGrowTextarea value={instructions} onChange={(e) => setInstructions(e.target.value)} minRows={4} placeholder="How to do it — one step per line" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
+          <AutoGrowTextarea value={instructions} onChange={(e) => setInstructions(e.target.value)} minRows={4} placeholder="How to do it — one step per line" className="w-full bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-3 py-2.5 text-[15px]" />
 
           {photos.length > 0 && (
             <div className="flex gap-2 overflow-x-auto py-1">
               {photos.map((src, i) => (
                 <div key={i} className="relative flex-shrink-0">
                   <img src={src} alt="" className="w-16 h-16 rounded-lg object-cover" />
-                  <button onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`} className="absolute -top-1.5 -right-1.5 w-7 h-7 rounded-full bg-ink-850 border border-line flex items-center justify-center shadow"><X className="w-3 h-3 text-zinc-400" /></button>
+                  <button onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`} className="absolute -top-1.5 -right-1.5 w-7 h-7 rounded-full bg-ink-850 border border-line flex items-center justify-center"><X className="w-3 h-3 text-zinc-400" /></button>
                 </div>
               ))}
             </div>
           )}
-          <label className="w-full py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300 text-center cursor-pointer flex items-center justify-center gap-1.5">
-            <ImagePlus className="w-3.5 h-3.5" /> Add photos
+          <label className="w-full min-h-11 press rounded-xl bg-ink-800 border border-line text-sm font-semibold text-white text-center cursor-pointer flex items-center justify-center gap-1.5">
+            <ImagePlus className="w-4 h-4" /> Add photos
             <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
           </label>
-          {uploading && <p className="text-[10px] font-semibold text-zinc-400 px-1">Uploading…</p>}
+          {uploading && <div role="status" aria-label="Uploading photos"><SkelLine w="45%" h={12} /></div>}
 
           <div className="flex gap-2 pt-1">
-            <button onClick={onClose} className="flex-1 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300">Cancel</button>
-            <button onClick={save} disabled={busy || uploading || !name.trim()} className="flex-1 py-2 rounded-full text-xs font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{editing ? "Save changes" : "Add exercise"}</button>
+            <button onClick={onClose} className="flex-1 min-h-11 press rounded-xl bg-ink-800 border border-line text-sm font-semibold text-white">Cancel</button>
+            <button onClick={save} disabled={busy || uploading || !name.trim()} className="flex-1 min-h-11 press rounded-xl text-sm font-semibold text-white disabled:opacity-40 bg-brand hover:bg-brand-deep">{editing ? "Save changes" : "Add exercise"}</button>
           </div>
         </div>
       </div>
@@ -193,8 +194,13 @@ export const ExerciseLibrary = ({ items, loading, err, onPick, picker, myWorkout
   }, [byEquip, equip]);
   const muscleNames = useMemo(() => Object.keys(byMuscleForEquip).sort(), [byMuscleForEquip]);
 
-  if (loading) return <div className={`${picker ? "" : "px-5"} pt-10 text-center text-sm text-zinc-500`}>Loading exercises…</div>;
-  if (err) return <div className={`${picker ? "" : "px-5"} pt-10 text-center text-sm text-red-500`}>Couldn't load: {err}</div>;
+  if (loading) return (
+    <div role="status" aria-label="Loading exercises" className={`${picker ? "" : "px-5"} pt-2 space-y-3`}>
+      <SkelLine w="100%" h={44} />
+      <div className="grid grid-cols-2 gap-3">{[0, 1, 2, 3].map((i) => <div key={i} className="skel h-[104px] rounded-2xl" />)}</div>
+    </div>
+  );
+  if (err) return <div className={`${picker ? "" : "px-5"} pt-10 text-center text-sm text-red-400`}>Couldn't load: {err}</div>;
 
   const q = search.trim().toLowerCase();
   const searchHits = q ? searchExercises(items, search) : [];
@@ -202,13 +208,13 @@ export const ExerciseLibrary = ({ items, loading, err, onPick, picker, myWorkout
   // Shared exercise row + search overlay.
   const renderExerciseRow = (ex) => (
     <li key={ex.id || ex.name}>
-      <button onClick={() => onPick ? onPick(ex) : setSelected(ex)} className="w-full bg-ink-850 rounded-2xl p-3 shadow-sm border border-line flex items-center gap-3 hover:bg-ink-800 text-left">
-        <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: COLORS.accentSoft }}><Dumbbell className="w-5 h-5" style={{ color: COLORS.accent }} /></div>
+      <button onClick={() => onPick ? onPick(ex) : setSelected(ex)} className="w-full bg-ink-850 rounded-2xl p-3 border border-line flex items-center gap-3 hover:bg-ink-800 press text-left">
+        <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 bg-ink-800 border border-line"><Dumbbell className="w-5 h-5 text-zinc-300" /></div>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-semibold text-white leading-tight">{ex.name}</div>
-          <div className="text-[10px] text-zinc-400 mt-0.5 truncate">{titleCase(ex.equipment)}{ex.primaryMuscles?.length ? ` · ${ex.primaryMuscles.map(titleCase).join(", ")}` : ""}</div>
+          <div className="text-[15px] font-semibold text-white leading-tight">{ex.name}</div>
+          <div className="text-xs text-zinc-400 mt-0.5 truncate">{titleCase(ex.equipment)}{ex.primaryMuscles?.length ? ` · ${ex.primaryMuscles.map(titleCase).join(", ")}` : ""}</div>
         </div>
-        {onPick ? <Plus className="w-4 h-4 text-zinc-500" /> : <ChevronRight className="w-4 h-4 text-zinc-500" />}
+        {onPick ? <Plus className="w-4 h-4 text-zinc-400" /> : <ChevronRight className="w-4 h-4 text-zinc-400" />}
       </button>
     </li>
   );
@@ -217,13 +223,13 @@ export const ExerciseLibrary = ({ items, loading, err, onPick, picker, myWorkout
     <div className="px-5 space-y-2">
       {canEdit && !picker && (
         <div className="flex gap-2">
-          <button onClick={() => setFormItem({})} className="flex-1 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: COLORS.primary }}><Plus className="w-3.5 h-3.5" /> New exercise</button>
+          <button onClick={() => setFormItem({})} className="flex-1 min-h-11 press rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-1.5 bg-brand hover:bg-brand-deep"><Plus className="w-3.5 h-3.5" /> New exercise</button>
           {seedLifts && (
-            <button onClick={runSeedLifts} disabled={seeding} title="Add the prehab starter set — bands only, hips / groin / ankles" className="py-2.5 px-3 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border-2 bg-ink-850 disabled:opacity-50" style={{ borderColor: COLORS.primary, color: COLORS.primary }}><Dumbbell className="w-3.5 h-3.5" /> {seeding ? "Adding…" : "Prehab starter"}</button>
+            <button onClick={runSeedLifts} disabled={seeding} title="Add the prehab starter set — bands only, hips / groin / ankles" className="min-h-11 px-3 press rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 bg-ink-800 border border-line text-white disabled:opacity-50"><Dumbbell className="w-3.5 h-3.5" /> {seeding ? "Adding…" : "Prehab starter"}</button>
           )}
         </div>
       )}
-      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, nickname, or muscle…" aria-label="Search exercises" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
+      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, nickname, or muscle…" aria-label="Search exercises" className="w-full bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-3 py-2.5 text-[15px]" />
     </div>
   );
 
@@ -233,10 +239,10 @@ export const ExerciseLibrary = ({ items, loading, err, onPick, picker, myWorkout
       <div className="space-y-3">
         {searchBar}
         <div className="px-5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">{searchHits.length} match{searchHits.length === 1 ? "" : "es"}</h3>
+          <h3 className="text-[13px] font-semibold text-zinc-400 mb-2">{searchHits.length} match{searchHits.length === 1 ? "" : "es"}</h3>
           <ul className="space-y-2">
             {searchHits.map(renderExerciseRow)}
-            {searchHits.length === 0 && <p className="text-sm text-zinc-500 italic text-center py-6">No matches.</p>}
+            {searchHits.length === 0 && <p className="text-sm text-zinc-400 text-center py-6">No matches. Try a muscle like “glutes” or “core”.</p>}
           </ul>
         </div>
         {overlays}
@@ -250,13 +256,13 @@ export const ExerciseLibrary = ({ items, loading, err, onPick, picker, myWorkout
       <div className="space-y-3">
         {searchBar}
         <div className="px-5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Or browse by equipment</h3>
+          <h3 className="text-[13px] font-semibold text-zinc-400 mb-2">Or browse by equipment</h3>
           <div className="grid grid-cols-2 gap-3">
             {equipNames.map((e) => (
-              <button key={e} onClick={() => setEquip(e)} className="bg-ink-850 rounded-2xl p-4 shadow-sm border border-line flex flex-col items-start text-left hover:bg-ink-800">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-2" style={{ backgroundColor: COLORS.accentSoft }}><Dumbbell className="w-5 h-5" style={{ color: COLORS.accent }} /></div>
-                <div className="text-sm font-bold text-white leading-tight">{titleCase(e)}</div>
-                <div className="text-[10px] text-zinc-400 mt-0.5">{byEquip[e].length} exercise{byEquip[e].length === 1 ? "" : "s"}</div>
+              <button key={e} onClick={() => setEquip(e)} className="press relative overflow-hidden bg-ink-850 rounded-2xl p-4 border border-line flex flex-col items-start text-left hover:bg-ink-800 hover:border-line-strong">
+                <span aria-hidden className="absolute top-0 left-4 w-8 h-[3px] bg-brand-bright -skew-x-[20deg]" />
+                <div className="font-display text-[22px] leading-none text-white mt-1">{titleCase(e)}</div>
+                <div className="text-xs text-zinc-400 mt-1.5">{byEquip[e].length} exercise{byEquip[e].length === 1 ? "" : "s"}</div>
               </button>
             ))}
           </div>
@@ -272,18 +278,18 @@ export const ExerciseLibrary = ({ items, loading, err, onPick, picker, myWorkout
       <div className="space-y-3">
         {searchBar}
         <div className="px-5">
-          <button onClick={() => setEquip(null)} className="text-xs font-semibold text-zinc-400 flex items-center gap-1 mb-2"><ChevronLeft className="w-3 h-3" /> Equipment</button>
-          <h3 className="text-lg font-bold text-white">{titleCase(equip)}</h3>
-          <p className="text-[11px] text-zinc-400 mb-3">Pick a muscle group</p>
+          <button onClick={() => setEquip(null)} className="press min-h-11 -ml-1 pr-2 text-sm font-medium text-zinc-400 hover:text-white flex items-center gap-1 mb-1"><ChevronLeft className="w-4 h-4" /> Equipment</button>
+          <h3 className="font-display text-[30px] leading-none text-white">{titleCase(equip)}</h3>
+          <p className="text-sm text-zinc-400 mt-1 mb-3">Pick a muscle group</p>
           <div className="grid grid-cols-2 gap-3">
             {muscleNames.map((m) => (
-              <button key={m} onClick={() => setMuscle(m)} className="bg-ink-850 rounded-2xl p-4 shadow-sm border border-line flex flex-col items-start text-left hover:bg-ink-800">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-2" style={{ backgroundColor: COLORS.accentSoft }}><Dumbbell className="w-5 h-5" style={{ color: COLORS.accent }} /></div>
-                <div className="text-sm font-bold text-white leading-tight">{titleCase(m)}</div>
-                <div className="text-[10px] text-zinc-400 mt-0.5">{byMuscleForEquip[m].length} exercise{byMuscleForEquip[m].length === 1 ? "" : "s"}</div>
+              <button key={m} onClick={() => setMuscle(m)} className="press relative overflow-hidden bg-ink-850 rounded-2xl p-4 border border-line flex flex-col items-start text-left hover:bg-ink-800 hover:border-line-strong">
+                <span aria-hidden className="absolute top-0 left-4 w-8 h-[3px] bg-brand-bright -skew-x-[20deg]" />
+                <div className="font-display text-[22px] leading-none text-white mt-1">{titleCase(m)}</div>
+                <div className="text-xs text-zinc-400 mt-1.5">{byMuscleForEquip[m].length} exercise{byMuscleForEquip[m].length === 1 ? "" : "s"}</div>
               </button>
             ))}
-            {muscleNames.length === 0 && <p className="text-sm text-zinc-500 italic col-span-2 text-center py-6">No exercises in this category.</p>}
+            {muscleNames.length === 0 && <p className="text-sm text-zinc-400 col-span-2 text-center py-6">No exercises in this category.</p>}
           </div>
         </div>
         {overlays}
@@ -297,9 +303,9 @@ export const ExerciseLibrary = ({ items, loading, err, onPick, picker, myWorkout
     <div className="space-y-3">
       {searchBar}
       <div className="px-5">
-        <button onClick={() => setMuscle(null)} className="text-xs font-semibold text-zinc-400 flex items-center gap-1 mb-2"><ChevronLeft className="w-3 h-3" /> {titleCase(equip)}</button>
-        <h3 className="text-lg font-bold text-white">{titleCase(muscle)}</h3>
-        <p className="text-[11px] text-zinc-400">{inMuscle.length} exercise{inMuscle.length === 1 ? "" : "s"}</p>
+        <button onClick={() => setMuscle(null)} className="press min-h-11 -ml-1 pr-2 text-sm font-medium text-zinc-400 hover:text-white flex items-center gap-1 mb-1"><ChevronLeft className="w-4 h-4" /> {titleCase(equip)}</button>
+        <h3 className="font-display text-[30px] leading-none text-white">{titleCase(muscle)}</h3>
+        <p className="text-sm text-zinc-400 mt-1">{inMuscle.length} exercise{inMuscle.length === 1 ? "" : "s"}</p>
       </div>
       <div className="px-5">
         <ul className="space-y-2">
@@ -312,11 +318,11 @@ export const ExerciseLibrary = ({ items, loading, err, onPick, picker, myWorkout
 };
 
 export const ExercisePicker = ({ items, loading, err, onPick, onClose }) => (
-  <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose}>
-    <div className="bg-ink-850 rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-      <div className="sticky top-0 bg-ink-850 border-b border-line px-5 py-3 flex items-center justify-between z-10">
-        <h3 className="text-base font-bold text-white">Add an exercise</h3>
-        <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
+  <div className="fixed inset-0 z-50 bg-black/70 animate-fade-in flex items-end sm:items-center justify-center" onClick={onClose}>
+    <div className="bg-ink-900 border border-line rounded-t-3xl sm:rounded-3xl animate-sheet-up w-full max-w-md max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="sticky top-0 bg-ink-900 border-b border-line px-5 py-3 flex items-center justify-between z-10">
+        <h3 className="font-display text-[22px] text-white">Add an exercise</h3>
+        <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-ink-800 text-zinc-300 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
       </div>
       <div className="py-3">
         <ExerciseLibrary items={items} loading={loading} err={err} onPick={onPick} picker />
@@ -326,17 +332,17 @@ export const ExercisePicker = ({ items, loading, err, onPick, onClose }) => (
 );
 
 export const WorkoutCard = ({ workout, onOpen, byline }) => (
-  <button onClick={onOpen} className="w-full bg-ink-850 rounded-2xl p-4 shadow-sm border border-line flex items-center gap-3 hover:bg-ink-800 text-left">
-    <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: COLORS.accentSoft }}>
-      <Dumbbell className="w-5 h-5" style={{ color: COLORS.accent }} />
+  <button onClick={onOpen} className="w-full bg-ink-850 rounded-2xl p-4 border border-line flex items-center gap-3 hover:bg-ink-800 press text-left">
+    <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 bg-ink-800 border border-line">
+      <Dumbbell className="w-5 h-5 text-brand-text" />
     </div>
     <div className="flex-1 min-w-0">
-      <div className="text-sm font-semibold text-white leading-tight truncate">{workout.name || "Untitled"}</div>
-      <div className="text-[10px] text-zinc-400 mt-0.5">
+      <div className="font-display text-[22px] leading-none text-white truncate">{workout.name || "Untitled"}</div>
+      <div className="text-xs text-zinc-400 mt-1">
         {(workout.exercises?.length || 0)} exercise{(workout.exercises?.length || 0) === 1 ? "" : "s"}{byline ? ` · ${byline}` : ""}
       </div>
     </div>
-    <ChevronRight className="w-4 h-4 text-zinc-500 flex-shrink-0" />
+    <ChevronRight className="w-4 h-4 text-zinc-400 flex-shrink-0" />
   </button>
 );
 
@@ -408,23 +414,23 @@ export const WorkoutsView = ({ workouts, canEdit, add, update, del, readOnlyLabe
     <div className="px-5 space-y-3">
       {canEdit ? (
         creating ? (
-          <div className="bg-ink-850 rounded-2xl p-3 shadow-sm border border-line space-y-2">
-            <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder="Workout name (e.g. Pull Day)" className="w-full border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
+          <div className="bg-ink-850 rounded-2xl p-3 border border-line space-y-2">
+            <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder="Workout name (e.g. Pull Day)" className="w-full bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-3 py-2.5 text-[15px]" />
             <div className="flex flex-wrap gap-1.5">
-              {WORKOUT_STARTERS.map((s) => <button key={s} onClick={() => create(s)} className="min-h-[36px] text-xs font-semibold px-3 rounded-full bg-ink-800 text-zinc-300">{s}</button>)}
+              {WORKOUT_STARTERS.map((s) => <button key={s} onClick={() => create(s)} className="press min-h-11 text-sm font-medium px-3.5 rounded-full bg-ink-800 border border-line text-zinc-200 hover:text-white">{s}</button>)}
             </div>
             <div className="flex gap-2">
-              <button onClick={() => { setCreating(false); setNewName(""); }} className="flex-1 py-2 rounded-full bg-ink-800 text-xs font-bold text-zinc-300">Cancel</button>
-              <button onClick={() => create()} className="flex-1 py-2 rounded-full text-xs font-bold text-white" style={{ backgroundColor: COLORS.primary }}>Create</button>
+              <button onClick={() => { setCreating(false); setNewName(""); }} className="flex-1 min-h-11 press rounded-xl bg-ink-800 border border-line text-sm font-semibold text-white">Cancel</button>
+              <button onClick={() => create()} className="flex-1 min-h-11 press rounded-xl text-sm font-semibold text-white bg-brand hover:bg-brand-deep">Create</button>
             </div>
           </div>
         ) : (
           <div className="flex gap-2">
-            <button onClick={() => setCreating(true)} className="flex-1 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: COLORS.primary }}>
+            <button onClick={() => setCreating(true)} className="flex-1 min-h-11 press rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-1.5 bg-brand hover:bg-brand-deep">
               <Plus className="w-3.5 h-3.5" /> New workout
             </button>
             {seedWorkouts && (
-              <button onClick={runSeedWorkouts} disabled={seeding} title="Add the prehab starter routines — pre-practice + at home" className="py-2.5 px-3 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border-2 bg-ink-850 disabled:opacity-50" style={{ borderColor: COLORS.primary, color: COLORS.primary }}>
+              <button onClick={runSeedWorkouts} disabled={seeding} title="Add the prehab starter routines — pre-practice + at home" className="min-h-11 px-3 press rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 bg-ink-800 border border-line text-white disabled:opacity-50">
                 <ClipboardList className="w-3.5 h-3.5" /> {seeding ? "Adding…" : "Starter set"}
               </button>
             )}
@@ -434,13 +440,16 @@ export const WorkoutsView = ({ workouts, canEdit, add, update, del, readOnlyLabe
         readOnlyLabel && <ReadOnlyHint label={readOnlyLabel} />
       )}
 
-      {isLoading(workouts) ? <LoadingNote /> : workouts.length === 0 ? (
-        <p className="text-sm text-zinc-500 italic text-center py-6">No workouts yet.{canEdit && seedWorkouts ? " Tap “Starter set” for the prehab routines." : ""}</p>
+      {isLoading(workouts) ? <div role="status" aria-label="Loading workouts"><SkelList rows={4} /></div> : workouts.length === 0 ? (
+        <div className="bg-ink-850 border border-line rounded-2xl px-4 py-6 text-center">
+          <p className="text-sm text-zinc-300">No workouts yet.</p>
+          {canEdit && <p className="text-sm text-zinc-400 mt-1">{seedWorkouts ? "Tap “Starter set” for the prehab routines, or New workout to build one." : "Tap New workout to build one."}</p>}
+        </div>
       ) : grouped ? (
         <div className="space-y-4">
           {grouped.map(({ area, items }) => (
             <div key={area}>
-              <div className="text-[10px] font-black uppercase tracking-[0.16em] text-zinc-400 px-1 mb-1.5">{area}</div>
+              <h3 className="flex items-center gap-2 px-1 mb-2"><span aria-hidden className="w-1 h-4 bg-brand-bright -skew-x-[14deg]" /><span className="font-display text-[20px] leading-none text-white">{area}</span></h3>
               <ul className="space-y-2">
                 {items.map((w) => (
                   <li key={w.id}><WorkoutCard workout={w} onOpen={() => setOpenId(w.id)} byline={w.focus || w.createdByName} /></li>
@@ -580,62 +589,62 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
 
   return (
     <div className="px-5 pb-4 space-y-4">
-      <button onClick={handleBack} className="text-xs font-semibold text-zinc-400 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Back</button>
+      <button onClick={handleBack} className="press min-h-11 -ml-1 pr-2 text-sm font-medium text-zinc-400 hover:text-white flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Back</button>
 
       {canEdit ? (
-        <input value={name} onChange={(e) => { setName(e.target.value); setDirty(true); }} placeholder="Workout name" className="w-full text-xl font-bold text-white bg-transparent focus:outline-none border-b border-transparent focus:border-line pb-1" />
+        <input value={name} onChange={(e) => { setName(e.target.value); setDirty(true); }} placeholder="Workout name" aria-label="Workout name" className="w-full font-display text-[32px] leading-tight text-white placeholder:text-zinc-600 bg-transparent focus:outline-none border-b border-transparent focus:border-line pb-1" />
       ) : (
-        <h2 className="text-xl font-bold text-white">{name || "Untitled"}</h2>
+        <h2 className="font-display text-[32px] leading-tight text-white">{name || "Untitled"}</h2>
       )}
 
       {exercises.length > 0 && (
-        <button type="button" onClick={() => setLogging(true)} className="w-full h-12 rounded-2xl text-white text-sm font-black flex items-center justify-center gap-2" style={{ backgroundColor: COLORS.primary }}><Dumbbell className="w-4 h-4" /> Log this workout</button>
+        <button type="button" onClick={() => setLogging(true)} className="press w-full min-h-12 rounded-xl text-white text-[15px] font-semibold flex items-center justify-center gap-2 bg-brand hover:bg-brand-deep"><Dumbbell className="w-4 h-4" /> Log this workout</button>
       )}
       {logging && <LogWorkoutSheet workout={{ id: workout.id, name, exercises }} onClose={() => setLogging(false)} />}
 
       {exercises.length === 0 ? (
-        <p className="text-sm text-zinc-500 italic text-center py-6">No exercises yet.{canEdit ? " Add one below." : ""}</p>
+        <div className="bg-ink-850 border border-line rounded-2xl px-4 py-6 text-center text-sm text-zinc-400">No exercises yet.{canEdit ? " Tap Add exercise below." : ""}</div>
       ) : canEdit ? (
         <ul className="space-y-2">
           {exercises.map((ex, i) => (
-            <li key={i} className="bg-ink-850 rounded-2xl p-3 shadow-sm border border-line">
+            <li key={i} className="bg-ink-850 rounded-2xl p-3 border border-line">
               <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="font-semibold text-sm text-white leading-tight flex items-center gap-1.5">
+                <div className="font-semibold text-[15px] text-white leading-tight flex items-center gap-1.5">
                   {ex.name}
-                  {ex.group && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full text-white" style={{ backgroundColor: COLORS.accent }}>SS {ex.group}</span>}
+                  {ex.group && <span className="text-xs font-semibold px-1.5 py-0.5 rounded-md text-white bg-brand">SS {ex.group}</span>}
                 </div>
                 <div className="flex items-center -my-2 -mr-2 flex-shrink-0">
-                  <button onClick={() => moveEx(i, -1)} disabled={i === 0} aria-label={`Move ${ex.name || "exercise"} up`} className="w-9 h-11 flex items-center justify-center text-zinc-500 hover:text-zinc-300 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
-                  <button onClick={() => moveEx(i, +1)} disabled={i === exercises.length - 1} aria-label={`Move ${ex.name || "exercise"} down`} className="w-9 h-11 flex items-center justify-center text-zinc-500 hover:text-zinc-300 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
-                  <button onClick={() => removeEx(i)} aria-label={`Remove ${ex.name || "exercise"}`} className="w-9 h-11 flex items-center justify-center text-zinc-500 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                  <button onClick={() => moveEx(i, -1)} disabled={i === 0} aria-label={`Move ${ex.name || "exercise"} up`} className="w-9 h-11 flex items-center justify-center text-zinc-400 hover:text-zinc-300 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
+                  <button onClick={() => moveEx(i, +1)} disabled={i === exercises.length - 1} aria-label={`Move ${ex.name || "exercise"} down`} className="w-9 h-11 flex items-center justify-center text-zinc-400 hover:text-zinc-300 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
+                  <button onClick={() => removeEx(i)} aria-label={`Remove ${ex.name || "exercise"}`} className="w-9 h-11 flex items-center justify-center text-zinc-400 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
                 </div>
               </div>
               <div className="space-y-2">
                 <div className="grid grid-cols-3 gap-2">
-                  <input value={ex.sets ?? ""} onChange={(e) => setEx(i, "sets", e.target.value)} placeholder="Sets" aria-label={`${ex.name} sets`} inputMode="numeric" className="border border-line rounded-lg px-2 py-1.5 text-xs text-center" />
-                  <input value={ex.reps ?? ""} onChange={(e) => setEx(i, "reps", e.target.value)} placeholder="Reps" aria-label={`${ex.name} reps`} className="border border-line rounded-lg px-2 py-1.5 text-xs text-center" />
+                  <input value={ex.sets ?? ""} onChange={(e) => setEx(i, "sets", e.target.value)} placeholder="Sets" aria-label={`${ex.name} sets`} inputMode="numeric" className="bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-2 py-2.5 text-sm text-center" />
+                  <input value={ex.reps ?? ""} onChange={(e) => setEx(i, "reps", e.target.value)} placeholder="Reps" aria-label={`${ex.name} reps`} className="bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-2 py-2.5 text-sm text-center" />
                   <div className="flex items-stretch gap-1">
                     <button
                       type="button"
                       onClick={() => setEx(i, "loadMode", ex.loadMode === "percent" ? "weight" : "percent")}
                       aria-label={ex.loadMode === "percent" ? "Load is % of max. Switch to pounds" : "Load is in pounds. Switch to % of max"}
-                      className="px-2 rounded-lg text-[10px] font-bold border border-line text-zinc-300 bg-ink-800 flex-shrink-0"
+                      className="w-10 rounded-xl text-sm font-semibold border border-line text-white bg-ink-700 flex-shrink-0"
                     >{ex.loadMode === "percent" ? "%" : "lb"}</button>
                     {ex.loadMode === "percent" ? (
-                      <input value={ex.pct || ""} onChange={(e) => setEx(i, "pct", e.target.value)} placeholder="% max" aria-label={`${ex.name} percent of max`} inputMode="decimal" className="w-full min-w-0 border border-line rounded-lg px-2 py-1.5 text-xs text-center" />
+                      <input value={ex.pct || ""} onChange={(e) => setEx(i, "pct", e.target.value)} placeholder="% max" aria-label={`${ex.name} percent of max`} inputMode="decimal" className="w-full min-w-0 bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-2 py-2.5 text-sm text-center" />
                     ) : (
-                      <input value={ex.weight || ""} onChange={(e) => setEx(i, "weight", e.target.value)} placeholder="Weight" aria-label={`${ex.name} weight`} className="w-full min-w-0 border border-line rounded-lg px-2 py-1.5 text-xs text-center" />
+                      <input value={ex.weight || ""} onChange={(e) => setEx(i, "weight", e.target.value)} placeholder="Weight" aria-label={`${ex.name} weight`} className="w-full min-w-0 bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-2 py-2.5 text-sm text-center" />
                     )}
                   </div>
                 </div>
                 {advanced && (
                   <div className="grid grid-cols-3 gap-2">
-                    <input value={ex.rpe || ""} onChange={(e) => setEx(i, "rpe", e.target.value)} placeholder="RPE" className="border border-line rounded-lg px-2 py-1.5 text-xs text-center" />
-                    <input value={ex.tempo || ""} onChange={(e) => setEx(i, "tempo", e.target.value)} placeholder="Tempo" className="border border-line rounded-lg px-2 py-1.5 text-xs text-center" />
-                    <button type="button" onClick={() => cycleGroup(i)} title="Superset — adjacent exercises sharing a label run back-to-back" className="border border-line rounded-lg px-2 py-1.5 text-xs text-center font-semibold text-zinc-300 bg-ink-800">{ex.group ? `Superset ${ex.group}` : "Superset"}</button>
+                    <input value={ex.rpe || ""} onChange={(e) => setEx(i, "rpe", e.target.value)} placeholder="RPE" className="bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-2 py-2.5 text-sm text-center" />
+                    <input value={ex.tempo || ""} onChange={(e) => setEx(i, "tempo", e.target.value)} placeholder="Tempo" className="bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-2 py-2.5 text-sm text-center" />
+                    <button type="button" onClick={() => cycleGroup(i)} title="Superset — adjacent exercises sharing a label run back-to-back" className={`border rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-2 py-2.5 text-sm text-center font-semibold ${ex.group ? "bg-brand/20 border-brand text-white" : "bg-ink-800 border-line text-zinc-300"}`}>{ex.group ? `Superset ${ex.group}` : "Superset"}</button>
                   </div>
                 )}
-                <input value={ex.notes || ""} onChange={(e) => setEx(i, "notes", e.target.value)} placeholder="Notes (optional)" aria-label={`${ex.name} notes`} className="w-full border border-line rounded-lg px-2 py-1.5 text-xs" />
+                <input value={ex.notes || ""} onChange={(e) => setEx(i, "notes", e.target.value)} placeholder="Notes (optional)" aria-label={`${ex.name} notes`} className="w-full bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-2 py-2.5 text-sm" />
               </div>
             </li>
           ))}
@@ -645,14 +654,14 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
           {groups.map((g, gi) => {
             const superset = g.group && g.items.length > 1;
             return (
-              <li key={gi} className={`bg-ink-850 rounded-2xl p-3 shadow-sm border border-line ${superset ? "border-l-4" : ""}`} style={superset ? { borderLeftColor: COLORS.accent } : {}}>
-                {superset && <div className="text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: COLORS.accent }}>Superset {g.group}</div>}
+              <li key={gi} className={`bg-ink-850 rounded-2xl p-3 border border-line ${superset ? "border-l-4 border-l-brand-bright" : ""}`}>
+                {superset && <div className="text-[13px] font-semibold mb-1.5 text-brand-text">Superset {g.group}</div>}
                 <div className="space-y-2">
                   {g.items.map(({ entry, index }) => (
                     <div key={index}>
                       {libItemFor(entry)
-                        ? <button type="button" onClick={() => setHowTo(libItemFor(entry))} className="font-semibold text-sm text-white leading-tight text-left underline decoration-slate-300 underline-offset-2">{entry.name}</button>
-                        : <div className="font-semibold text-sm text-white leading-tight">{entry.name}</div>}
+                        ? <button type="button" onClick={() => setHowTo(libItemFor(entry))} className="font-semibold text-[15px] text-white leading-tight text-left underline decoration-zinc-600 underline-offset-4 hover:decoration-brand-bright">{entry.name}</button>
+                        : <div className="font-semibold text-[15px] text-white leading-tight">{entry.name}</div>}
                       <PrescriptionLine entry={entry} />
                     </div>
                   ))}
@@ -666,34 +675,34 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
       {canEdit && (
         <>
           <div className="flex gap-2">
-            <button onClick={() => setPicker(true)} className="flex-1 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-line text-zinc-200 bg-ink-850">
+            <button onClick={() => setPicker(true)} className="flex-1 min-h-11 press rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 bg-ink-800 border border-line text-white">
               <Plus className="w-3.5 h-3.5" /> Add exercise
             </button>
-            <button onClick={() => setTplOpen(true)} title="Start from a ready-made strength template" className="py-2.5 px-3 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border-2 bg-ink-850" style={{ borderColor: COLORS.primary, color: COLORS.primary }}>
+            <button onClick={() => setTplOpen(true)} title="Start from a ready-made strength template" className="min-h-11 px-3 press rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 bg-ink-800 border border-line text-white">
               <ClipboardList className="w-3.5 h-3.5" /> Template
             </button>
           </div>
           {exercises.length > 0 && (
-            <button onClick={() => setAdvanced((v) => !v)} className="w-full py-1.5 text-[11px] font-semibold text-zinc-400 hover:text-zinc-200">
+            <button onClick={() => setAdvanced((v) => !v)} className="w-full min-h-11 text-sm font-medium text-zinc-400 hover:text-white">
               {advanced ? "Hide" : "Show"} % max · RPE · tempo · supersets
             </button>
           )}
           {onDuplicate && (
-            <button onClick={onDuplicate} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-line text-zinc-200 bg-ink-850">
+            <button onClick={onDuplicate} className="w-full min-h-11 press rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 bg-ink-800 border border-line text-white">
               <Copy className="w-3.5 h-3.5" /> Duplicate workout
             </button>
           )}
-          <button onClick={confirmDelete} className="w-full py-2 text-[11px] font-semibold text-red-500 hover:text-red-400">
+          <button onClick={confirmDelete} className="w-full min-h-11 press text-sm font-medium text-red-400 hover:text-red-300">
             Delete workout
           </button>
         </>
       )}
 
-      {dirty && canEdit && <p className="text-[10px] text-zinc-400 text-center">Saving…</p>}
-      {!dirty && saveErr && <p className="text-[10px] text-red-500 font-semibold text-center">{saveErr}</p>}
+      {dirty && canEdit && <p className="text-xs text-zinc-400 text-center">Saving…</p>}
+      {!dirty && saveErr && <p className="text-xs text-red-400 font-semibold text-center">{saveErr}</p>}
 
       {exercises.length > 0 && (
-        <button onClick={() => downloadWorkoutFile({ name, exercises })} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-line text-zinc-200 bg-ink-850">
+        <button onClick={() => downloadWorkoutFile({ name, exercises })} className="w-full min-h-11 press rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 bg-ink-800 border border-line text-white">
           <Download className="w-3.5 h-3.5" /> Download a copy to keep
         </button>
       )}
@@ -703,22 +712,22 @@ export const WorkoutDetail = ({ workout, canEdit, lib, onSave, onDelete, onDupli
       )}
 
       {tplOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={() => setTplOpen(false)}>
-          <div className="bg-ink-850 rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="sticky top-0 bg-ink-850 border-b border-line px-5 py-3 flex items-center justify-between z-10">
-              <h3 className="text-base font-bold text-white">Start from a template</h3>
-              <button onClick={() => setTplOpen(false)} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
+        <div className="fixed inset-0 z-50 bg-black/70 animate-fade-in flex items-end sm:items-center justify-center p-4" onClick={() => setTplOpen(false)}>
+          <div className="bg-ink-900 border border-line rounded-3xl animate-sheet-up w-full max-w-md max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="sticky top-0 bg-ink-900 border-b border-line px-5 py-3 flex items-center justify-between z-10">
+              <h3 className="font-display text-[22px] text-white">Start from a template</h3>
+              <button onClick={() => setTplOpen(false)} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-ink-800 text-zinc-300 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
             </div>
             <div className="p-4 space-y-2">
-              <p className="text-[11px] text-zinc-400 px-1 pb-1">Adds ready-made exercises with %-of-max, RPE and supersets already prescribed. Loads individualize once each athlete has a max on file.</p>
+              <p className="text-sm text-zinc-400 px-1 pb-1 leading-snug">Adds ready-made exercises with %-of-max, RPE and supersets already prescribed. Loads individualize once each athlete has a max on file.</p>
               {WORKOUT_TEMPLATES.map((tpl) => (
-                <button key={tpl.id} onClick={() => applyTemplate(tpl)} className="w-full text-left bg-ink-850 rounded-2xl p-3.5 shadow-sm border border-line hover:bg-ink-800">
+                <button key={tpl.id} onClick={() => applyTemplate(tpl)} className="press w-full text-left bg-ink-850 rounded-2xl p-3.5 border border-line hover:bg-ink-800 hover:border-line-strong">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="text-sm font-bold text-white">{tpl.name}</div>
-                    <div className="text-[10px] font-semibold text-zinc-400">{tpl.entries.length} lifts</div>
+                    <div className="font-display text-[20px] leading-none text-white">{tpl.name}</div>
+                    <div className="text-xs font-semibold text-zinc-400">{tpl.entries.length} lifts</div>
                   </div>
-                  {tpl.supervised && <span className="inline-block mt-1 text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">Coach-supervised</span>}
-                  <div className="text-[11px] text-zinc-400 mt-0.5 leading-snug">{tpl.desc}</div>
+                  {tpl.supervised && <span className="inline-block mt-1.5 text-xs font-semibold px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300">Coach-supervised</span>}
+                  <div className="text-xs text-zinc-400 mt-1 leading-snug">{tpl.desc}</div>
                 </button>
               ))}
             </div>
@@ -756,23 +765,25 @@ export const GymPage = ({ user, myWorkouts, addMyWorkout, updateMyWorkout, delet
   return (
     <div className="pt-3 pb-4 space-y-4">
       <div className="px-5">
-        <div className="bg-ink-850 rounded-full p-1 flex border border-line shadow-sm">
+        <div className="bg-ink-850 rounded-full p-1 flex border border-line">
           {subtabs.map(([k, lbl]) => (
-            <button key={k} onClick={() => setView(k)} aria-pressed={view === k} className={`flex-1 min-h-[40px] text-xs font-semibold rounded-full ${view === k ? "text-white" : "text-zinc-400"}`} style={view === k ? { backgroundColor: COLORS.primary } : {}}>{lbl}</button>
+            <button key={k} onClick={() => setView(k)} aria-pressed={view === k} className={`press flex-1 min-h-11 text-sm font-semibold rounded-full ${view === k ? "bg-brand text-white" : "text-zinc-400 hover:text-white"}`}>{lbl}</button>
           ))}
         </div>
-        <p className="text-[11px] leading-snug text-zinc-400 mt-2 px-1">Pre-Practice Prehab — bands only, ~12 min before every practice and at home. Your school lifting (2×/week) is separate.</p>
-        <button type="button" onClick={() => openMaxes()} className="mt-2 w-full h-11 rounded-2xl bg-ink-850 border border-line text-sm font-bold text-zinc-100 flex items-center justify-center gap-2">
-          <Dumbbell className="w-4 h-4" style={{ color: COLORS.primary }} /> My maxes{Object.keys(maxes).length ? ` (${Object.keys(maxes).length})` : ""}
-        </button>
-        <button type="button" onClick={() => setHistoryOpen(true)} className="mt-2 w-full h-11 rounded-2xl bg-ink-850 border border-line text-sm font-bold text-zinc-100 flex items-center justify-center gap-2">
-          <ClipboardList className="w-4 h-4" style={{ color: COLORS.primary }} /> My lift log & records
-        </button>
-        {user.role === "admin" && (
-          <button type="button" onClick={() => setTeamLogsOpen(true)} className="mt-2 w-full h-11 rounded-2xl bg-ink-850 border border-line text-sm font-bold text-zinc-100 flex items-center justify-center gap-2">
-            <Users className="w-4 h-4" style={{ color: COLORS.primary }} /> Players' lift logs
+        <p className="text-sm leading-snug text-zinc-400 mt-3 px-1">Pre-Practice Prehab — bands only, ~12 min before every practice and at home. Your school lifting (2×/week) is separate.</p>
+        <div className="mt-3 bg-ink-850 border border-line rounded-2xl overflow-hidden divide-y divide-line">
+          <button type="button" onClick={() => openMaxes()} className="press w-full min-h-12 px-4 flex items-center gap-3 text-left text-[15px] font-semibold text-white hover:bg-ink-800">
+            <Dumbbell className="w-4 h-4 text-brand-text flex-shrink-0" /><span className="flex-1">My maxes</span>{Object.keys(maxes).length ? <span className="font-display text-[20px] leading-none text-white">{Object.keys(maxes).length}</span> : null}<ChevronRight className="w-4 h-4 text-zinc-500" />
           </button>
-        )}
+          <button type="button" onClick={() => setHistoryOpen(true)} className="press w-full min-h-12 px-4 flex items-center gap-3 text-left text-[15px] font-semibold text-white hover:bg-ink-800">
+            <ClipboardList className="w-4 h-4 text-brand-text flex-shrink-0" /><span className="flex-1">My lift log & records</span><ChevronRight className="w-4 h-4 text-zinc-500" />
+          </button>
+          {user.role === "admin" && (
+            <button type="button" onClick={() => setTeamLogsOpen(true)} className="press w-full min-h-12 px-4 flex items-center gap-3 text-left text-[15px] font-semibold text-white hover:bg-ink-800">
+              <Users className="w-4 h-4 text-brand-text flex-shrink-0" /><span className="flex-1">Players' lift logs</span><ChevronRight className="w-4 h-4 text-zinc-500" />
+            </button>
+          )}
+        </div>
         {historyOpen && <LiftHistorySheet onClose={() => setHistoryOpen(false)} />}
         {teamLogsOpen && <TeamLiftLogsSheet players={players} onClose={() => setTeamLogsOpen(false)} />}
       </div>
@@ -847,20 +858,20 @@ export const ExerciseModal = ({ item, onClose, myWorkouts = [], addMyWorkout, up
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-ink-850 rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 bg-black/70 animate-fade-in flex items-end sm:items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-ink-900 border border-line rounded-3xl animate-sheet-up w-full max-w-md max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="p-5 flex items-start justify-between border-b border-line">
           <div className="flex-1 pr-2">
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>{titleCase(item.equipment)}</span>
-              {item.custom && <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ backgroundColor: COLORS.bg, color: COLORS.textSecondary }}>Team</span>}
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-brand/20 text-brand-text">{titleCase(item.equipment)}</span>
+              {item.custom && <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-ink-700 text-zinc-300">Team</span>}
             </div>
-            <h3 className="text-lg font-bold text-white mt-2 leading-tight">{item.name}</h3>
+            <h3 className="font-display text-[26px] text-white mt-2 leading-none">{item.name}</h3>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
             {item.custom && canEdit && onEdit && <button onClick={() => onEdit(item)} aria-label={`Edit ${item.name}`} className="w-11 h-11 rounded-full bg-ink-800 flex items-center justify-center text-zinc-400 hover:text-zinc-200"><Pencil className="w-4 h-4" /></button>}
-            {item.custom && canEdit && onDelete && <button onClick={async () => { if (confirm(`Delete "${item.name}"?`)) { try { await onDelete(item.id); onClose(); } catch (e) { toast("Couldn't delete — " + (e.message || "")); } } }} aria-label={`Delete ${item.name}`} className="w-11 h-11 rounded-full bg-ink-800 flex items-center justify-center text-zinc-500 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>}
-            <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-ink-800 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
+            {item.custom && canEdit && onDelete && <button onClick={async () => { if (confirm(`Delete "${item.name}"?`)) { try { await onDelete(item.id); onClose(); } catch (e) { toast("Couldn't delete — " + (e.message || "")); } } }} aria-label={`Delete ${item.name}`} className="w-11 h-11 rounded-full bg-ink-800 flex items-center justify-center text-zinc-400 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>}
+            <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center flex-shrink-0"><span className="w-8 h-8 rounded-full bg-ink-800 text-zinc-300 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
           </div>
         </div>
 
@@ -872,31 +883,31 @@ export const ExerciseModal = ({ item, onClose, myWorkouts = [], addMyWorkout, up
               <img src={img} alt={item.name} className="w-full h-full object-contain" loading="lazy" />
             </div>
           ) : (
-            <div className="aspect-video rounded-2xl bg-ink-800 flex items-center justify-center text-zinc-500 text-xs">No image</div>
+            <div className="aspect-video rounded-2xl bg-ink-850 border border-line flex items-center justify-center text-zinc-500"><Dumbbell className="w-8 h-8" aria-label="No image" /></div>
           )}
 
-          <div className="grid grid-cols-2 gap-3 text-xs">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3 text-[13px] bg-ink-850 border border-line rounded-2xl p-3.5">
             {item.primaryMuscles?.length > 0 && (
-              <div><div className="text-zinc-500 uppercase font-bold tracking-wider">Primary</div><div className="font-semibold text-white mt-1">{item.primaryMuscles.map(titleCase).join(", ")}</div></div>
+              <div><div className="text-zinc-400 font-medium">Primary</div><div className="text-sm font-semibold text-white mt-0.5">{item.primaryMuscles.map(titleCase).join(", ")}</div></div>
             )}
             {item.secondaryMuscles?.length > 0 && (
-              <div><div className="text-zinc-500 uppercase font-bold tracking-wider">Secondary</div><div className="font-semibold text-white mt-1">{item.secondaryMuscles.map(titleCase).join(", ")}</div></div>
+              <div><div className="text-zinc-400 font-medium">Secondary</div><div className="text-sm font-semibold text-white mt-0.5">{item.secondaryMuscles.map(titleCase).join(", ")}</div></div>
             )}
             {item.mechanic && (
-              <div><div className="text-zinc-500 uppercase font-bold tracking-wider">Mechanic</div><div className="font-semibold text-white mt-1">{titleCase(item.mechanic)}</div></div>
+              <div><div className="text-zinc-400 font-medium">Mechanic</div><div className="text-sm font-semibold text-white mt-0.5">{titleCase(item.mechanic)}</div></div>
             )}
             {item.level && (
-              <div><div className="text-zinc-500 uppercase font-bold tracking-wider">Level</div><div className="font-semibold text-white mt-1">{titleCase(item.level)}</div></div>
+              <div><div className="text-zinc-400 font-medium">Level</div><div className="text-sm font-semibold text-white mt-0.5">{titleCase(item.level)}</div></div>
             )}
           </div>
 
           {item.instructions?.length > 0 && (
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">How to do it</h4>
+              <h4 className="text-[13px] font-semibold text-zinc-400 mb-2">How to do it</h4>
               <ol className="space-y-2">
                 {item.instructions.map((step, i) => (
-                  <li key={i} className="flex gap-2 text-sm text-zinc-200 leading-snug">
-                    <span className="flex-shrink-0 w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center text-white mt-0.5" style={{ backgroundColor: COLORS.primary }}>{i + 1}</span>
+                  <li key={i} className="flex gap-2 text-[15px] text-zinc-200 leading-snug">
+                    <span className="flex-shrink-0 w-6 font-display text-[18px] leading-5 text-brand-text tabular-nums">{i + 1}</span>
                     <span>{step}</span>
                   </li>
                 ))}
@@ -908,14 +919,14 @@ export const ExerciseModal = ({ item, onClose, myWorkouts = [], addMyWorkout, up
           {updateMyWorkout && (
             <div className="pt-2 border-t border-line">
               {!picking ? (
-                <button onClick={() => setPicking(true)} className="w-full py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: COLORS.primary }}>
+                <button onClick={() => setPicking(true)} className="w-full min-h-11 press rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-1.5 bg-brand hover:bg-brand-deep">
                   <Plus className="w-3.5 h-3.5" /> Add to workout
                 </button>
               ) : (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Add to…</span>
-                    <button onClick={() => { setPicking(false); setCreating(false); setMsg(""); }} className="min-h-[44px] px-2 -mr-2 text-xs font-semibold text-zinc-400 hover:text-zinc-200">Cancel</button>
+                    <span className="text-[13px] font-semibold text-zinc-400">Add to…</span>
+                    <button onClick={() => { setPicking(false); setCreating(false); setMsg(""); }} className="min-h-11 px-2 -mr-2 text-sm font-medium text-zinc-400 hover:text-white">Cancel</button>
                   </div>
                   {!creating ? (
                     <>
@@ -923,33 +934,33 @@ export const ExerciseModal = ({ item, onClose, myWorkouts = [], addMyWorkout, up
                         <ul className="space-y-1">
                           {myWorkouts.map((w) => (
                             <li key={w.id}>
-                              <button onClick={() => addToExisting(w)} className="w-full min-h-[44px] bg-ink-800 hover:bg-ink-800 rounded-lg px-3 py-2 flex items-center justify-between text-left">
-                                <span className="text-xs font-semibold text-white truncate">{w.name}</span>
-                                <span className="text-[11px] text-zinc-400 flex-shrink-0 ml-2">{w.exercises?.length || 0} exercise{(w.exercises?.length || 0) === 1 ? "" : "s"}</span>
+                              <button onClick={() => addToExisting(w)} className="press w-full min-h-11 bg-ink-800 hover:bg-ink-700 border border-line rounded-xl px-3 py-2 flex items-center justify-between text-left">
+                                <span className="text-sm font-semibold text-white truncate">{w.name}</span>
+                                <span className="text-xs text-zinc-400 flex-shrink-0 ml-2">{w.exercises?.length || 0} exercise{(w.exercises?.length || 0) === 1 ? "" : "s"}</span>
                               </button>
                             </li>
                           ))}
                         </ul>
                       )}
-                      <button onClick={() => setCreating(true)} className="w-full bg-ink-850 border-2 border-dashed border-line hover:border-line-strong rounded-lg px-3 py-2 flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-300">
+                      <button onClick={() => setCreating(true)} className="press w-full min-h-11 bg-ink-850 border border-dashed border-line-strong hover:bg-ink-800 rounded-xl px-3 flex items-center justify-center gap-1.5 text-sm font-semibold text-zinc-200">
                         <Plus className="w-3.5 h-3.5" /> New workout
                       </button>
                     </>
                   ) : (
                     <div className="flex gap-2">
-                      <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addToNew()} placeholder="Workout name (e.g. Pull Day)" className="flex-1 border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-line" />
-                      <button onClick={addToNew} className="px-3 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>Create</button>
+                      <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addToNew()} placeholder="Workout name (e.g. Pull Day)" className="flex-1 bg-ink-800 text-white placeholder:text-zinc-500 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-bright px-3 py-2.5 text-[15px]" />
+                      <button onClick={addToNew} className="press min-h-11 px-4 rounded-xl text-sm font-semibold text-white bg-brand hover:bg-brand-deep">Create</button>
                     </div>
                   )}
-                  {msg && <p className="text-[10px] font-semibold px-1" style={{ color: msg.startsWith("Added") || msg.startsWith("Created") ? COLORS.success : "#dc2626" }}>{msg}</p>}
+                  {msg && <p className={`text-sm font-medium px-1 ${msg.startsWith("Added") || msg.startsWith("Created") ? "text-emerald-400" : "text-red-400"}`}>{msg}</p>}
                 </div>
               )}
             </div>
           )}
 
           {!item.custom && (
-            <p className="text-[10px] text-zinc-400 leading-relaxed pt-2 border-t border-line">
-              Data from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer" className="underline">Free Exercise DB</a> (public domain).
+            <p className="text-xs text-zinc-400 leading-relaxed pt-2 border-t border-line">
+              Data from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">Free Exercise DB</a> (public domain).
             </p>
           )}
         </div>

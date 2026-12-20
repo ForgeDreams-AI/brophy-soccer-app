@@ -7,7 +7,6 @@ import { db } from "../firebase";
 import { useCollection } from "../hooks/useCollection";
 import { toast } from "../lib/toast";
 import { teamDateKey } from "../lib/dates";
-import { COLORS } from "./shared";
 
 const fail = (what) => (e) => toast(`Couldn't ${what} — ` + (e?.message || ""));
 
@@ -19,22 +18,22 @@ export function RsvpButtons({ ev, user }) {
   const save = (status, text = "") => setDoc(doc(db, "eventRsvps", `${ev.id}_${user.uid}`), {
     teamId: ev.teamId, eventId: ev.id, uid: user.uid, name: user.name || "", status, note: String(text || "").slice(0, 300), date: ev.date || "", updatedAt: serverTimestamp(),
   }).then(() => toast(status === "in" ? "Got it — you're in." : "Got it — your coach will see you can't make it.", "success"), fail("save"));
-  const btn = (on) => `flex-1 h-11 rounded-full text-sm font-bold flex items-center justify-center gap-1.5 ${on ? "text-white" : "bg-ink-800 text-zinc-200"}`;
+  const btn = (on, tone) => `press flex-1 min-h-12 rounded-xl text-[15px] font-semibold flex items-center justify-center gap-1.5 border ${on ? tone : "bg-ink-800 border-line text-zinc-200 hover:bg-ink-700"}`;
   return (
     <div>
-      <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1.5">Are you coming?</div>
+      <div className="font-display text-[20px] text-white mb-2">Are you coming?</div>
       <div className="flex gap-2">
-        <button onClick={() => { setNote(null); save("in"); }} className={btn(cur?.status === "in")} style={cur?.status === "in" ? { backgroundColor: COLORS.success } : undefined}><Check className="w-4 h-4" /> I'm in</button>
-        <button onClick={() => setNote(cur?.status === "out" ? cur.note || "" : "")} className={btn(cur?.status === "out")} style={cur?.status === "out" ? { backgroundColor: "#475569" } : undefined}><X className="w-4 h-4" /> Can't make it</button>
+        <button onClick={() => { setNote(null); save("in"); }} aria-pressed={cur?.status === "in"} className={btn(cur?.status === "in", "bg-emerald-500/15 border-emerald-400/50 text-emerald-300")}><Check className="w-4 h-4" /> I'm in</button>
+        <button onClick={() => setNote(cur?.status === "out" ? cur.note || "" : "")} aria-pressed={cur?.status === "out"} className={btn(cur?.status === "out", "bg-ink-600 border-line-strong text-white")}><X className="w-4 h-4" /> Can't make it</button>
       </div>
       {note != null && (
         <div className="mt-2 space-y-2">
-          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Reason (only your coach sees this) — optional" className="w-full border border-line rounded-lg px-3 py-2 text-sm" />
-          <button onClick={() => { save("out", note); setNote(null); }} className="w-full h-10 rounded-full text-sm font-bold text-white" style={{ backgroundColor: COLORS.primary }}>Tell my coach</button>
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Reason (only your coach sees this) — optional" aria-label="Reason" className="w-full min-h-11 bg-ink-800 border border-line rounded-xl px-3 text-base sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-brand-bright" />
+          <button onClick={() => { save("out", note); setNote(null); }} className="press w-full min-h-11 rounded-xl bg-brand text-sm font-semibold text-white">Tell my coach</button>
         </div>
       )}
-      {cur?.status === "out" && note == null && cur.note && <p className="text-[11px] text-zinc-400 mt-1.5">Your reason: {cur.note}</p>}
-      <p className="text-[10px] text-zinc-500 mt-1.5">Only your coach sees your answer.</p>
+      {cur?.status === "out" && note == null && cur.note && <p className="text-[13px] text-zinc-400 mt-2">Your reason: {cur.note}</p>}
+      <p className="text-xs text-zinc-500 mt-2">Only your coach sees your answer.</p>
     </div>
   );
 }
@@ -64,43 +63,43 @@ export function CoachAttendance({ ev, players = [] }) {
   const names = (arr) => arr.map((p) => p.name).join(", ");
   return (
     <div>
-      <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1.5">Who's coming</div>
+      <div className="font-display text-[20px] text-white mb-2">Who's coming</div>
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl bg-emerald-500/15 py-2"><div className="text-lg font-black text-emerald-300">{ins.length}</div><div className="text-[10px] font-bold text-emerald-300 uppercase">In</div></div>
-        <div className="rounded-xl bg-ink-800 py-2"><div className="text-lg font-black text-zinc-200">{outs.length}</div><div className="text-[10px] font-bold text-zinc-300 uppercase">Can't</div></div>
-        <div className="rounded-xl bg-amber-500/15 py-2"><div className="text-lg font-black text-amber-300">{none.length}</div><div className="text-[10px] font-bold text-amber-300 uppercase">No answer</div></div>
+        <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/20 py-2"><div className="font-display text-[32px] tabular-nums text-emerald-300">{ins.length}</div><div className="text-xs font-semibold text-emerald-300 mt-1">In</div></div>
+        <div className="rounded-xl bg-ink-800 border border-line py-2"><div className="font-display text-[32px] tabular-nums text-white">{outs.length}</div><div className="text-xs font-semibold text-zinc-400 mt-1">Can't</div></div>
+        <div className="rounded-xl bg-amber-500/10 border border-amber-400/20 py-2"><div className="font-display text-[32px] tabular-nums text-amber-300">{none.length}</div><div className="text-xs font-semibold text-amber-300 mt-1">No answer</div></div>
       </div>
       {outs.length > 0 && (
-        <ul className="mt-2 space-y-1">{outs.map((p) => <li key={p.id} className="text-[12px] text-zinc-200"><b>{p.name}</b> can't make it{byUid[p.id].note ? <span className="text-zinc-400"> — {byUid[p.id].note}</span> : null}</li>)}</ul>
+        <ul className="mt-3 space-y-1">{outs.map((p) => <li key={p.id} className="text-[13px] text-zinc-200"><b>{p.name}</b> can't make it{byUid[p.id].note ? <span className="text-zinc-400"> — {byUid[p.id].note}</span> : null}</li>)}</ul>
       )}
-      {none.length > 0 && <p className="text-[11px] text-zinc-400 mt-2"><b>No answer yet:</b> {names(none)}</p>}
+      {none.length > 0 && <p className="text-[13px] text-zinc-400 mt-2"><b className="text-zinc-200 font-semibold">No answer yet:</b> {names(none)}</p>}
 
       {started && (
-        <div className="mt-4">
-          <div className="flex items-center justify-between mb-1.5">
-            <div className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Attendance{sheet ? ` · ${present.size} here, ${absent.size} missing` : ""}</div>
-            <button onClick={() => setTaking(!taking)} className="text-[11px] font-bold" style={{ color: COLORS.primary }}>{taking ? "Done" : sheet ? "Edit" : "Take attendance"}</button>
+        <div className="mt-4 border-t border-line pt-3">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <div className="text-sm font-semibold text-white">Attendance{sheet ? <span className="font-normal text-zinc-400 tabular-nums"> · {present.size} here, {absent.size} missing</span> : ""}</div>
+            <button onClick={() => setTaking(!taking)} className="press min-h-11 px-2 -mr-2 text-[13px] font-semibold text-brand-text">{taking ? "Done" : sheet ? "Edit" : "Take attendance"}</button>
           </div>
           {taking && (
             <>
-              <button onClick={allHere} className="w-full h-9 mb-2 rounded-full bg-ink-800 text-[12px] font-bold text-zinc-200">Mark everyone here (then tap who's missing)</button>
-              <ul className="space-y-1">
+              <button onClick={allHere} className="press w-full min-h-11 mb-2 rounded-xl bg-ink-800 border border-line text-[13px] font-semibold text-zinc-200 hover:bg-ink-700">Mark everyone here (then tap who's missing)</button>
+              <ul className="divide-y divide-line">
                 {list.map((p) => (
-                  <li key={p.id} className="flex items-center gap-2">
-                    <span className="flex-1 min-w-0 text-sm text-zinc-100 truncate">{p.name}{byUid[p.id]?.status === "out" ? <span className="text-[10px] text-zinc-500"> · said can't</span> : null}</span>
-                    <button onClick={() => mark(p.id, present.has(p.id) ? null : true)} aria-pressed={present.has(p.id)} className={`h-9 px-3 rounded-full text-[12px] font-bold ${present.has(p.id) ? "text-white" : "bg-ink-800 text-zinc-300"}`} style={present.has(p.id) ? { backgroundColor: COLORS.success } : undefined}>Here</button>
-                    <button onClick={() => mark(p.id, absent.has(p.id) ? null : false)} aria-pressed={absent.has(p.id)} className={`h-9 px-3 rounded-full text-[12px] font-bold ${absent.has(p.id) ? "bg-red-600 text-white" : "bg-ink-800 text-zinc-300"}`}>Missing</button>
+                  <li key={p.id} className="flex items-center gap-2 py-1.5">
+                    <span className="flex-1 min-w-0 text-[15px] text-zinc-100 truncate">{p.name}{byUid[p.id]?.status === "out" ? <span className="text-xs text-zinc-500"> · said can't</span> : null}</span>
+                    <button onClick={() => mark(p.id, present.has(p.id) ? null : true)} aria-pressed={present.has(p.id)} className={`press min-h-11 px-3.5 rounded-xl text-[13px] font-semibold border ${present.has(p.id) ? "bg-emerald-500/15 border-emerald-400/50 text-emerald-300" : "bg-ink-800 border-line text-zinc-300"}`}>Here</button>
+                    <button onClick={() => mark(p.id, absent.has(p.id) ? null : false)} aria-pressed={absent.has(p.id)} className={`press min-h-11 px-3.5 rounded-xl text-[13px] font-semibold border ${absent.has(p.id) ? "bg-red-500/15 border-red-400/50 text-red-300" : "bg-ink-800 border-line text-zinc-300"}`}>Missing</button>
                   </li>
                 ))}
               </ul>
             </>
           )}
-          {!taking && sheet && absent.size > 0 && <p className="text-[11px] text-zinc-300"><b>Missing:</b> {names(list.filter((p) => absent.has(p.id)))}</p>}
+          {!taking && sheet && absent.size > 0 && <p className="text-[13px] text-zinc-300"><b className="font-semibold text-red-300">Missing:</b> {names(list.filter((p) => absent.has(p.id)))}</p>}
         </div>
       )}
-      <button onClick={() => setHistory(!history)} className="mt-3 text-[11px] font-bold" style={{ color: COLORS.primary }}>{history ? "Hide season attendance" : "Season attendance"}</button>
+      <button onClick={() => setHistory(!history)} className="press mt-2 min-h-11 text-[13px] font-semibold text-brand-text">{history ? "Hide season attendance" : "Season attendance"}</button>
       {history && <SeasonAttendance teamId={ev.teamId} players={list} />}
-      {rsvps.length > 0 && <button onClick={() => { if (confirm("Clear everyone's answers for this event?")) rsvps.forEach((r) => deleteDoc(doc(db, "eventRsvps", r.id)).catch(() => {})); }} className="block mt-2 text-[10px] text-zinc-500 underline">Clear answers</button>}
+      {rsvps.length > 0 && <button onClick={() => { if (confirm("Clear everyone's answers for this event?")) rsvps.forEach((r) => deleteDoc(doc(db, "eventRsvps", r.id)).catch(() => {})); }} className="block min-h-11 text-xs text-zinc-400 underline underline-offset-2 hover:text-zinc-200">Clear answers</button>}
     </div>
   );
 }
@@ -113,12 +112,12 @@ function SeasonAttendance({ teamId, players }) {
     const missed = sheets.filter((s) => (s.absent || []).includes(p.id)).length;
     return { p, here, missed, total: here + missed };
   }).filter((r) => r.total > 0).sort((a, b) => (a.here / a.total) - (b.here / b.total) || b.missed - a.missed);
-  if (!sheets.length) return <p className="text-[11px] text-zinc-500 mt-1">No attendance taken yet.</p>;
+  if (!sheets.length) return <p className="text-[13px] text-zinc-400 mt-1">No attendance taken yet.</p>;
   return (
-    <ul className="mt-1.5 space-y-1">
-      <li className="text-[10px] text-zinc-500">{sheets.length} session{sheets.length === 1 ? "" : "s"} recorded · lowest first</li>
+    <ul className="mt-1 divide-y divide-line bg-ink-800 border border-line rounded-xl px-3">
+      <li className="text-xs text-zinc-400 py-2">{sheets.length} session{sheets.length === 1 ? "" : "s"} recorded · lowest first</li>
       {rows.map((r) => (
-        <li key={r.p.id} className="flex items-center gap-2 text-[12px]">
+        <li key={r.p.id} className="flex items-center gap-2 text-[13px] py-2">
           <span className="flex-1 min-w-0 truncate text-zinc-100">{r.p.name}</span>
           <span className="tabular-nums font-bold text-zinc-200">{r.here}/{r.total}</span>
           <span className={`w-10 text-right tabular-nums font-bold ${r.here / r.total < 0.75 ? "text-red-400" : "text-zinc-400"}`}>{Math.round((r.here / r.total) * 100)}%</span>

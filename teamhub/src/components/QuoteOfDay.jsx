@@ -7,7 +7,7 @@ import { toast } from "../lib/toast";
 // doc, which a Cloud Function fans out as a push notification to the team.
 // `colors` supplies the brand palette (primary/accent/accentSoft/bg).
 export default function QuoteOfDay({ quote, isAdmin, addQuote, colors }) {
-  const C = colors || { primary: "#980000", accent: "#A6192E", accentSoft: "#FBECEC" };
+  const C = colors || { primary: "#980000", accent: "#A6192E", accentSoft: "rgba(152,0,0,0.18)" };
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [author, setAuthor] = useState("");
@@ -29,42 +29,38 @@ export default function QuoteOfDay({ quote, isAdmin, addQuote, colors }) {
   if (!quote && !isAdmin) return null;
 
   return (
-    <div className="px-5 pt-4">
-      <div className="rounded-2xl p-4 shadow-sm border" style={{ backgroundColor: C.accentSoft, borderColor: "rgba(0,0,0,0.06)" }}>
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: C.primary }}>
-            <Quote className="w-4 h-4 text-white" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-xs font-bold" style={{ color: C.primary }}>Quote of the day</div>
-            {quote ? (
-              <>
-                <p className="text-sm font-semibold text-zinc-100 mt-1 leading-snug">“{quote.text}”</p>
-                {quote.author && <p className="text-[11px] font-medium text-zinc-400 mt-1">— {quote.author}</p>}
-              </>
-            ) : (
-              <p className="text-sm text-zinc-400 mt-1 italic">No quote yet. Post one for the team.</p>
-            )}
-          </div>
-          {isAdmin && !open && (
-            <button onClick={() => setOpen(true)} aria-label="Post a new quote" className="flex-shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-white" style={{ backgroundColor: C.primary }}>
-              <Pencil className="w-4 h-4" />
-            </button>
+    <section className="relative rounded-2xl bg-ink-850 border border-line p-4 pl-5 overflow-hidden" aria-label="Quote of the day">
+      <span className="absolute left-0 top-0 bottom-0 w-1 bg-brand-bright" aria-hidden="true" />
+      <div className="flex items-start gap-3">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5 text-[13px] font-semibold text-zinc-400"><Quote className="w-4 h-4 text-brand-text" aria-hidden="true" />Quote of the day</div>
+          {quote ? (
+            <>
+              <p className="text-[17px] font-medium text-white mt-2 leading-snug">“{quote.text}”</p>
+              {quote.author && <p className="text-[13px] text-zinc-400 mt-1.5">— {quote.author}</p>}
+            </>
+          ) : (
+            <p className="text-[15px] text-zinc-400 mt-2">No quote yet. Post one for the team.</p>
           )}
         </div>
-
-        {isAdmin && open && (
-          <div className="mt-3 space-y-2">
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="Today's quote…" aria-label="Quote" className="w-full border border-line rounded-lg px-3 py-2 text-sm bg-ink-850 focus:outline-none focus:ring-2 focus:ring-line" />
-            <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Author (optional)" aria-label="Author" className="w-full border border-line rounded-lg px-3 py-2 text-sm bg-ink-850 focus:outline-none focus:ring-2 focus:ring-line" />
-            <div className="flex gap-2">
-              <button onClick={() => { setOpen(false); setText(""); setAuthor(""); }} className="flex-1 py-2 rounded-full bg-ink-850 border border-line text-xs font-bold text-zinc-300 flex items-center justify-center gap-1.5"><X className="w-3.5 h-3.5" /> Cancel</button>
-              <button onClick={post} disabled={busy || !text.trim()} className="flex-1 py-2 rounded-full text-xs font-bold text-white disabled:opacity-50 flex items-center justify-center gap-1.5" style={{ backgroundColor: C.primary }}><Send className="w-3.5 h-3.5" /> {busy ? "Posting…" : "Post & notify"}</button>
-            </div>
-            <p className="text-[10px] text-zinc-400 px-1">Posting sends a push notification to the team.</p>
-          </div>
+        {isAdmin && !open && (
+          <button onClick={() => setOpen(true)} aria-label="Post a new quote" className="press flex-shrink-0 w-11 h-11 -mr-1 -mt-1 rounded-full bg-ink-800 border border-line-strong text-zinc-200 hover:text-white flex items-center justify-center">
+            <Pencil className="w-4 h-4" />
+          </button>
         )}
       </div>
-    </div>
+
+      {isAdmin && open && (
+        <div className="mt-4 space-y-2">
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="Today's quote…" aria-label="Quote" className="w-full bg-ink-800 border border-line-strong rounded-xl px-4 py-3 text-base text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-brand-bright" />
+          <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Author (optional)" aria-label="Author" className="w-full min-h-[48px] bg-ink-800 border border-line-strong rounded-xl px-4 text-base text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-brand-bright" />
+          <div className="flex gap-2">
+            <button onClick={() => { setOpen(false); setText(""); setAuthor(""); }} className="press flex-1 min-h-[44px] rounded-xl bg-ink-800 border border-line-strong text-[14px] font-semibold text-zinc-200 flex items-center justify-center gap-1.5"><X className="w-4 h-4" /> Cancel</button>
+            <button onClick={post} disabled={busy || !text.trim()} className="press flex-1 min-h-[44px] rounded-xl text-[14px] font-semibold text-white disabled:opacity-50 flex items-center justify-center gap-1.5" style={{ backgroundColor: C.primary }}><Send className="w-4 h-4" /> {busy ? "Posting…" : "Post & notify"}</button>
+          </div>
+          <p className="text-[12px] text-zinc-400 px-1">Posting sends a push notification to the team.</p>
+        </div>
+      )}
+    </section>
   );
 }
