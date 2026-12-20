@@ -33,7 +33,8 @@
 // Arrow legend (fixed everywhere — printed on every diagram export):
 //   pass = solid line, OPEN arrowhead · run = dashed · dribble = wavy
 //   shot = double line · direction = plain solid
-// Team colours: focus = blue, opponents = red, goalkeeper = yellow.
+// Team colours: focus = Brophy red, opponents = white, goalkeeper = yellow,
+// neutral = black bib.
 
 export const VB_W = 680;      // board width in viewBox units
 export const LEG_H = 76;      // legend strip height (drawn in the SVG, exports with it)
@@ -156,10 +157,14 @@ export function boardDims(state) {
   return { preset, wYd, dYd, pitchH: ph, vbH: ph + LEG_H };
 }
 
-// neutral = a light grey bib (plays for whichever team has the ball).
-export const TEAM_COLORS = { focus: "#2563EB", opp: "#DC2626", gk: "#EAB308", neutral: "#E5E7EB" };
-// Token label colour: dark text on the light neutral bib, white elsewhere.
-export const TOKEN_TEXT = { neutral: "#0F172A" };
+// Players read as red / white discs on the dark pitch (school colours).
+// neutral = a black bib (plays for whichever team has the ball).
+export const TEAM_COLORS = { focus: "#D0202E", opp: "#F4F4F5", gk: "#EAB308", neutral: "#18181B" };
+// Token label colour: dark numbers on the white and yellow discs, white elsewhere.
+export const TOKEN_TEXT = { opp: "#0E0E10", gk: "#0E0E10" };
+// Disc outline: a white ring on the red and black discs, a dark ring on the
+// light ones, so every disc separates from the pitch and from each other.
+export const TOKEN_STROKE = { focus: "#FFFFFF", opp: "#0E0E10", gk: "#0E0E10", neutral: "#FFFFFF" };
 // Plain lines (no arrowhead, no number badge) for marking areas / channels.
 export const LINE_KINDS = new Set(["solidline", "dashedline"]);
 export const ARROW_LEGEND = [

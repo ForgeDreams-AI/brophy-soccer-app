@@ -16,6 +16,7 @@ import { useRecipes } from "./data/useRecipes";
 import { useAppUpdate } from "./hooks/useAppUpdate";
 import { useFirestoreResync, useFirestoreStale } from "./hooks/useFirestoreResync";
 import { UpdateBanner } from "./components/UpdateUI";
+import { SkelPage } from "./components/Skeleton";
 import { LatestGameCard } from "./components/GameStats";
 import { useSeasonCast } from "./components/game/Gamecast";
 import { isLockedOutRole } from "./lib/teamRoles";
@@ -23,6 +24,8 @@ import { MessagesPage } from "./app/chat";
 import { SIGN_CONSENT_VERSION, sha256Hex } from "./app/documents";
 import { HomePage, MaxesContext, MaxesSheet, PlayerTodayPage, PushApprovalSheet, PushPrompt, TrainHub } from "./app/home";
 import { NameGate, SettingsModal } from "./app/settings";
+import Intro from "./components/Intro";
+import { shouldPlayIntro } from "./lib/intro";
 import { Avatar, COLORS, EMAIL_FOR_SIGNIN_KEY, EMPTY_OBJ, Header, LIBRARY_MIME_BY_EXT, LoginScreen, NoAccessScreen, TOUR_SEEN_KEY, TRAIN_VIEWS, TeamSwitcher, Toaster, audienceKeysFor, planPublished, teamPeopleOf, commitInChunks, deleteStorageFile, formatAgo, formatDayKey, isStaffRole, normalizeWellness, readinessFor, signOutUser, uploadFacePhoto, uploadStamp } from "./app/shared";
 
 // Big screens load on demand (F81 code-splitting): the first screen opens
@@ -34,11 +37,8 @@ const GymPage = named(() => import("./app/gym"), "GymPage");
 const LibraryPage = named(() => import("./app/library"), "LibraryPage");
 const VideosPage = named(() => import("./app/library"), "VideosPage");
 const NutritionPage = named(() => import("./app/nutrition"), "NutritionPage");
-const ScreenLoading = () => (
-  <div className="flex items-center justify-center py-16 text-sm text-slate-400 gap-2">
-    <span className="inline-block w-5 h-5 border-2 border-slate-300 border-t-transparent rounded-full animate-spin" /> Loading…
-  </div>
-);
+// While a screen's code arrives: a placeholder shaped like a page.
+const ScreenLoading = () => <SkelPage />;
 
 
 /* ─── MAIN ─── */
@@ -1334,6 +1334,8 @@ export default function TeamHubRolesApp() {
   useEffect(() => { if (user) syncAppBadge(chatUnread); }, [user, chatUnread]);
   // Wellness answers in progress. Tied to the day they were picked on, so a
   // half-filled check-in from yesterday isn't sent as today's.
+  // Team intro video: once a day after sign-in (see components/Intro).
+  const [introOn, setIntroOn] = useState(shouldPlayIntro);
   const [checkinRaw, setCheckinRaw] = useState({ energy: 0, soreness: 0, tiredness: 0, day: today });
   const checkin = checkinRaw.day === today ? checkinRaw : { energy: 0, soreness: 0, tiredness: 0, day: today };
   const setCheckin = (c) => setCheckinRaw({ ...c, day: today });
@@ -1342,7 +1344,7 @@ export default function TeamHubRolesApp() {
   // code loads). Keep it up while auth/profile loads, then fade it out.
   useEffect(() => { if (!loading) window.__hideSplash?.(); }, [loading]);
   if (loading) {
-    return <div className="min-h-screen" style={{ backgroundColor: COLORS.primary }} />;
+    return <div className="min-h-screen bg-ink-950" />;
   }
   if (!user) return <LoginScreen externalError={authError} clearExternalError={clearError} emailLinkPending={emailLinkPending} onCompleteEmailLink={completeEmailLink} />;
   // Locked door: drill-library-only accounts (role drillBuilder, or any role
@@ -1398,15 +1400,10 @@ export default function TeamHubRolesApp() {
 
   return (
     <MaxesContext.Provider value={maxesCtx}>
+    {introOn && <Intro onDone={() => setIntroOn(false)} />}
     <div
       className="app-shell min-h-screen min-h-dvh flex justify-center relative"
-      style={{
-        backgroundImage: "url('/brand/login-bg.jpg')",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundAttachment: "fixed",
-        backgroundColor: COLORS.primary,
-      }}
+      style={{ backgroundColor: COLORS.bg }}
     >
       <Toaster />
       {/* The live region stays mounted so screen readers hear each banner;
@@ -1416,25 +1413,20 @@ export default function TeamHubRolesApp() {
         <button
           key={inAppBanner.id}
           onClick={() => { if (inAppBanner.game) openGameStats(inAppBanner.game); else if (inAppBanner.tab) routeToTab(inAppBanner.tab); setInAppBanner(null); }}
-          className="fixed left-3 right-3 z-[9000] flex items-start gap-3 text-left rounded-2xl bg-white/95 backdrop-blur shadow-2xl border border-slate-200 px-3.5 py-3 sm:max-w-sm sm:left-auto motion-reduce:!animate-none"
+          className="fixed left-3 right-3 z-[9000] flex items-start gap-3 text-left rounded-2xl bg-ink-800 border border-line-strong px-3.5 py-3 sm:max-w-sm sm:left-auto motion-reduce:!animate-none"
           style={{ top: "calc(10px + env(safe-area-inset-top))", animation: "banner-in .35s cubic-bezier(.2,.9,.3,1.2)" }}
         >
           <img src="/brand/favicon.png" alt="" className="w-9 h-9 rounded-xl flex-shrink-0" />
           <span className="flex-1 min-w-0">
             <span className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-bold text-slate-900 truncate">{inAppBanner.title}</span>
-              <span className="text-[10px] text-slate-500 flex-shrink-0">now</span>
+              <span className="text-[14px] font-semibold text-white truncate">{inAppBanner.title}</span>
+              <span className="text-[12px] text-zinc-500 flex-shrink-0">now</span>
             </span>
-            {inAppBanner.body && <span className="block text-[13px] text-slate-600 leading-snug line-clamp-2">{inAppBanner.body}</span>}
+            {inAppBanner.body && <span className="block text-[13px] text-zinc-300 leading-snug line-clamp-2">{inAppBanner.body}</span>}
           </span>
         </button>
       )}
       </div>
-      {/* Navy tint so the photo reads as ambient brand wallpaper, not busy. */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{ background: `${COLORS.primary}D9` }}
-      />
       {/* Fixed-inset app shell: a definite viewport height (top/bottom 0) that
           iOS lays out reliably — a flex column with an internal-scroll <main>
           and an in-flow bottom nav that can't scroll away. Centered without a
@@ -1442,16 +1434,16 @@ export default function TeamHubRolesApp() {
           Responsive: phone keeps the 28rem column; iPad (md) widens to 42rem;
           laptop (lg) goes full-width with a left sidebar nav instead of the
           bottom tabs. */}
-      <div className="w-full max-w-md md:max-w-2xl lg:max-w-none shadow-2xl flex flex-col lg:flex-row z-10" style={{ position: "fixed", top: 0, bottom: 0, left: 0, right: 0, margin: "0 auto", backgroundColor: COLORS.bg }}>
+      <div className="w-full max-w-md md:max-w-2xl lg:max-w-none md:border-x md:border-line lg:border-x-0 flex flex-col lg:flex-row z-10" style={{ position: "fixed", top: 0, bottom: 0, left: 0, right: 0, margin: "0 auto", backgroundColor: COLORS.bg }}>
         {/* Desktop sidebar — laptop and wider only. Phone and iPad keep the
             bottom tabs. Carries the brand, the team switcher (multi-team
             users only) and the nav, so the content column can go wide. */}
-        <aside className="hidden lg:flex flex-col w-64 shrink-0 bg-white border-r border-slate-200 z-20">
-          <div className="px-5 pt-6 pb-4 flex items-center gap-3 border-b border-slate-100">
-            <img src="/brand/logo.png" alt="" className="w-11 h-11 object-contain" />
+        <aside className="hidden lg:flex flex-col w-64 shrink-0 bg-ink-900 border-r border-line z-20">
+          <div className="px-5 pt-6 pb-5 flex items-center gap-3 border-b border-line">
+            <img src="/brand/logo-white.png" alt="" className="w-11 h-11 object-contain" />
             <div className="min-w-0">
-              <div className="text-lg font-bold text-slate-900 leading-tight">Brophy Soccer</div>
-              <div className="text-[11px] font-semibold truncate" style={{ color: COLORS.primary }}>{getTeam(activeTeamId).name}</div>
+              <div className="font-display text-[24px] text-white">Brophy Soccer</div>
+              <div className="text-[13px] font-medium truncate text-brand-text mt-0.5">{getTeam(activeTeamId).name}</div>
             </div>
           </div>
           {canSeeMultipleTeams && (
@@ -1459,7 +1451,7 @@ export default function TeamHubRolesApp() {
               {visibleTeams.map((t) => {
                 const active = t.id === activeTeamId;
                 return (
-                  <button key={t.id} onClick={() => switchTeam(t.id)} aria-pressed={active} className="text-left px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider" style={{ backgroundColor: active ? COLORS.primary : COLORS.bg, color: active ? "#fff" : COLORS.textSecondary }}>
+                  <button key={t.id} onClick={() => switchTeam(t.id)} aria-pressed={active} className={`press text-left px-3 min-h-[44px] rounded-xl font-display text-[20px] pt-0.5 border ${active ? "bg-brand border-transparent text-white" : "bg-ink-850 border-line text-zinc-400 hover:text-white"}`}>
                     {t.shortName}
                   </button>
                 );
@@ -1472,11 +1464,12 @@ export default function TeamHubRolesApp() {
               const active = activeTab === t.id;
               const badge = t.id === "messages" ? chatUnread : 0;
               return (
-                <button key={t.id} onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); setStatsFocus(null); setTab(t.id); }} aria-current={active ? "page" : undefined} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-left" style={{ backgroundColor: active ? COLORS.accentSoft : "transparent", color: active ? COLORS.accent : COLORS.textSecondary }}>
+                <button key={t.id} onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); setStatsFocus(null); setTab(t.id); }} aria-current={active ? "page" : undefined} className={`relative flex items-center gap-3 px-3 min-h-[44px] rounded-xl text-[15px] font-semibold text-left transition-colors ${active ? "bg-ink-800 text-white" : "text-zinc-400 hover:text-white hover:bg-ink-850"}`}>
+                  {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-brand-bright" aria-hidden="true" />}
                   <span className="relative">
-                    <Icon className="w-5 h-5" style={{ color: active ? COLORS.accent : COLORS.textSecondary }} fill={active ? COLORS.accent : "none"} strokeWidth={active ? 2.5 : 2} />
+                    <Icon className={`w-5 h-5 ${active ? "text-brand-text" : "text-zinc-400"}`} strokeWidth={active ? 2.25 : 2} />
                     {badge > 0 && (
-                      <span className="absolute -top-1.5 -right-2 text-[10px] font-bold text-white rounded-full px-1 min-w-[15px] h-[15px] flex items-center justify-center leading-none border border-white" style={{ backgroundColor: "#DC2626" }}>{badge > 99 ? "99+" : badge}</span>
+                      <span className="absolute -top-1.5 -right-2.5 text-[11px] font-bold text-white rounded-full px-1 min-w-[18px] h-[18px] flex items-center justify-center leading-none bg-brand-bright border-2 border-ink-900 tabular-nums">{badge > 99 ? "99+" : badge}</span>
                     )}
                   </span>
                   {t.label}
@@ -1484,18 +1477,20 @@ export default function TeamHubRolesApp() {
               );
             })}
           </nav>
-          <div className="p-3 border-t border-slate-200">
-            <button onClick={() => setSettingsOpen(true)} className="w-full flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 text-left">
+          <div className="p-3 border-t border-line">
+            <button onClick={() => setSettingsOpen(true)} className="w-full flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-ink-800 text-left">
               <Avatar photoURL={effUser.photoURL} initials={effUser.initials} size={36} />
               <span className="min-w-0">
-                <span className="block text-sm font-bold text-slate-900 truncate">{effUser.name}</span>
-                <span className="block text-[11px] text-slate-500 truncate">{previewAsPlayer ? "Viewing as player" : user.role === "orgAdmin" ? "Program Admin" : effUser.role === "admin" ? "Coach" : effUser.role === "statistician" ? "Team manager" : "Player"} · {getTeamShortName(activeTeamId)}</span>
+                <span className="block text-[14px] font-semibold text-white truncate">{effUser.name}</span>
+                <span className="block text-[12px] text-zinc-400 truncate">{previewAsPlayer ? "Viewing as player" : user.role === "orgAdmin" ? "Program Admin" : effUser.role === "admin" ? "Coach" : effUser.role === "statistician" ? "Team manager" : "Player"} · {getTeamShortName(activeTeamId)}</span>
               </span>
             </button>
           </div>
         </aside>
         {/* Content column — the phone/tablet column and the desktop content area. */}
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        {/* Clears the iPhone status bar / notch (the page runs edge to edge). */}
+        <div className="lg:hidden flex-shrink-0 bg-ink-900" style={{ height: "env(safe-area-inset-top)" }} aria-hidden="true" />
         {updateReady && <UpdateBanner onReload={reload} color={COLORS.primary} />}
         <Header title={title} user={effUser} onAvatarClick={() => setSettingsOpen(true)} refreshing={firestoreSyncing} stale={firestoreStale} />
         {canSeeMultipleTeams && <TeamSwitcher teams={visibleTeams} activeTeamId={activeTeamId} onSelect={switchTeam} />}
@@ -1503,8 +1498,8 @@ export default function TeamHubRolesApp() {
         {!tourOpen && <PushApprovalSheet user={user} />}
         <WelcomeTour key={tourOpen ? "tour-open" : "tour-closed"} open={tourOpen} role={effUser.role} onClose={closeTour} user={user} onUploadPhoto={uploadOwnPhoto} />
         {previewAsPlayer && realIsAdmin && (
-          <button onClick={() => setPreviewAsPlayer(false)} className="w-full min-h-[44px] flex items-center justify-center gap-2 py-2 text-xs font-bold text-white" style={{ backgroundColor: COLORS.primary }}>
-            <Eye className="w-4 h-4" /> Viewing as a player · Tap to go back
+          <button onClick={() => setPreviewAsPlayer(false)} className="w-full min-h-[44px] flex items-center justify-center gap-2 py-2 text-[13px] font-semibold text-white bg-brand/25 border-b border-brand/50 hover:bg-brand/35">
+            <Eye className="w-4 h-4 text-brand-text" /> Viewing as a player · Tap to go back
           </button>
         )}
         <main className="flex-1 min-h-0 overflow-y-auto pb-4">
@@ -1513,27 +1508,30 @@ export default function TeamHubRolesApp() {
               pages stay readable (and the pitch stays usable) at 72rem. */}
           <div className="w-full lg:max-w-6xl lg:mx-auto h-full flex flex-col">
           {activeTab === "home" && effUser.role === "admin" && liveGames.length > 0 && (
-            <div className="px-5 pt-4 -mb-1 space-y-2">
+            <div className="px-4 pt-4 -mb-1 space-y-2">
               {liveGames.map((g) => (
-                <button key={g.id} onClick={() => openGameStats(g.id)} className="w-full rounded-2xl p-4 text-white flex items-center gap-3 shadow-sm text-left" style={{ backgroundColor: COLORS.primary }}>
-                  <span className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-[11px] font-black animate-pulse">LIVE</span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block font-black text-base truncate">{g.homeAway === "away" ? "@ " : "vs "}{g.opponent}</span>
-                    <span className="block text-xs text-white/75 truncate">{g.createdByName ? `${g.createdByName} is tracking` : "Being tracked"} · tap to watch the stats live</span>
+                <button key={g.id} onClick={() => openGameStats(g.id)} className="press relative w-full overflow-hidden rounded-2xl border border-brand/60 bg-ink-850 hover:bg-ink-800 p-4 text-white flex items-center gap-3 text-left">
+                  <span className="absolute left-0 top-0 bottom-0 w-1 bg-brand-bright" aria-hidden="true" />
+                  <span className="flex flex-col items-center justify-center w-12 flex-shrink-0">
+                    <span className="flex items-center gap-1.5 text-[12px] font-bold text-brand-text"><span className="w-2 h-2 rounded-full bg-brand-bright animate-pulse" aria-hidden="true" />LIVE</span>
                   </span>
-                  <ChevronRight className="w-5 h-5 text-white/70" />
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-display text-[24px] truncate">{g.homeAway === "away" ? "@ " : "vs "}{g.opponent}</span>
+                    <span className="block text-[13px] text-zinc-400 truncate mt-0.5">{g.createdByName ? `${g.createdByName} is tracking` : "Being tracked"} · tap to watch the stats live</span>
+                  </span>
+                  <ChevronRight className="w-5 h-5 text-zinc-400" />
                 </button>
               ))}
             </div>
           )}
           {activeTab === "home" && effUser.role === "admin" && <HomePage groups={groupsList} addGroup={addGroup} updateGroupMembers={updateGroupMembers} deleteGroup={deleteGroup} user={effUser} isOrgAdmin={user.role === "orgAdmin"} practices={shownPractices} announcements={announcements} addAnnouncement={addAnnouncement} updateAnnouncement={updateAnnouncement} togglePinAnnouncement={togglePinAnnouncement} deleteAnnouncement={deleteAnnouncement} events={events} wellness={wellness} wellnessHistory={wellnessHistory} wellnessLoading={isLoading(wellnessRaw)} invites={invites} addInvite={addInvite} removeInvite={removeInvite} addInvitesBatch={addInvitesBatch} setInviteRole={setInviteRole} inviteLinks={inviteLinks} addInviteLink={addInviteLink} removeInviteLink={removeInviteLink} documents={documents} addDocument={addDocument} deleteDocument={deleteDocument} signDocument={signDocument} allUsers={allUsers} requestProfileUpdate={requestProfileUpdate} pushNotifications={pushNotifications} addPushNotification={addPushNotification} deletePushNotification={deletePushNotification} sendPushNotificationNow={sendPushNotificationNow} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} />}
-          {activeTab === "home" && effUser.role !== "admin" && <div className="px-5 pt-4 -mb-1"><PushPrompt user={effUser} /></div>}
+          {activeTab === "home" && effUser.role !== "admin" && <div className="px-4 pt-4 -mb-1 empty:hidden"><PushPrompt user={effUser} /></div>}
           {activeTab === "home" && effUser.role !== "admin" && <LatestGameCard user={effUser} activeTeamId={activeTeamId} allUsers={allUsers} positionsByUid={positionsByUid} isStatKeeper={isStatKeeper} statKeepers={statKeepers} lineups={lineups} />}
           {activeTab === "home" && effUser.role !== "admin" && <PlayerTodayPage user={effUser} events={events} announcements={announcements} checkin={checkin} setCheckin={setCheckin} submitWellness={submitWellness} wellnessLoggedToday={wellnessLoggedToday} myWellness={myWellnessToday} loggedToday={loggedToday} waterCups={waterCups} setWaterCups={setWaterCups} documents={documents} signDocument={signDocument} onOpenTrain={(v) => { setTrainView(v); setTab("train"); }} onOpenSchedule={() => setTab("calendar")} practices={shownPractices} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} nutritionTarget={myNutritionGoal} nutritionTotals={myNutritionTotals} profilePrompt={profilePrompt} onOpenProfile={() => setSettingsOpen(true)} onUploadPhoto={uploadOwnPhoto} />}
           {activeTab === "train" && (
             trainView ? (
               <div>
-                <div className="px-3 pt-2"><button onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); }} className="min-h-[44px] px-2 text-sm font-semibold text-slate-600 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Train</button></div>
+                <div className="px-2 pt-2"><button onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); }} className="min-h-[44px] px-2 text-[15px] font-semibold text-zinc-300 hover:text-white flex items-center gap-1"><ChevronLeft className="w-5 h-5" /> Train</button></div>
                 {trainView === "gym" && <GymPage user={effUser} players={allUsers.filter((u) => u.role === "player").map((u) => ({ id: u.id || u.uid, name: u.name || u.email || "Player" }))} myWorkouts={myWorkouts} addMyWorkout={addMyWorkout} updateMyWorkout={updateMyWorkout} deleteMyWorkout={deleteMyWorkout} teamWorkouts={teamWorkouts} addTeamWorkout={addTeamWorkout} updateTeamWorkout={updateTeamWorkout} deleteTeamWorkout={deleteTeamWorkout} customExercises={customExercises} addCustomExercise={addCustomExercise} updateCustomExercise={updateCustomExercise} deleteCustomExercise={deleteCustomExercise} seedLifts={seedLifts} seedTeamWorkouts={seedTeamWorkouts} />}
                 {trainView === "nutrition" && <NutritionPage user={effUser} recipes={recipes} addRecipe={addRecipe} updateRecipe={updateRecipe} deleteRecipe={deleteRecipe} importRecipes={importRecipes} seedRecipes={seedRecipes} categories={categories} addCategory={addCategory} logged={logged} addLog={addLog} updateLog={updateLog} deleteLog={deleteLog} waterCups={waterCups} setWaterCups={setWaterCups} myNutritionGoal={myNutritionGoal} myNutritionTotals={myNutritionTotals} saveMyNutritionGoal={saveMyNutritionGoal} clearMyNutritionGoal={clearMyNutritionGoal} savedFoods={savedFoods} addSavedFood={addSavedFood} deleteSavedFood={deleteSavedFood} />}
                 {trainView === "library" && <LibraryPage key={libraryFocus?.at || 0} focus={libraryFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} items={libraryItems} activeTeamId={activeTeamId} addItem={addLibraryItem} updateItem={updateLibraryItem} deleteItem={deleteLibraryItem} />}
@@ -1565,20 +1563,21 @@ export default function TeamHubRolesApp() {
           </div>
           </Suspense>
         </main>
-        <nav className="lg:hidden flex-shrink-0 w-full bg-white border-t border-slate-200 z-20" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
-          <div className="grid px-1 pt-2" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+        <nav className="lg:hidden flex-shrink-0 w-full bg-ink-900 border-t border-line z-20" style={{ paddingBottom: "max(0.25rem, env(safe-area-inset-bottom))" }}>
+          <div className="grid px-1" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
             {tabs.map((t) => {
               const Icon = t.icon; const active = activeTab === t.id;
               const badge = t.id === "messages" ? chatUnread : 0;
               return (
-                <button key={t.id} onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); setStatsFocus(null); setTab(t.id); }} aria-current={active ? "page" : undefined} className="flex flex-col items-center justify-center min-h-[48px] py-1.5 gap-0.5">
+                <button key={t.id} onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); setStatsFocus(null); setTab(t.id); }} aria-current={active ? "page" : undefined} className="relative flex flex-col items-center justify-center min-h-[56px] pt-2 pb-1 gap-1">
+                  <span className={`absolute top-0 h-[3px] w-8 rounded-b-full transition-colors ${active ? "bg-brand-bright" : "bg-transparent"}`} aria-hidden="true" />
                   <span className="relative">
-                    <Icon className="w-5 h-5" style={{ color: active ? COLORS.accent : COLORS.textSecondary }} fill={active ? COLORS.accent : "none"} strokeWidth={active ? 2.5 : 2} />
+                    <Icon className={`w-[22px] h-[22px] transition-colors ${active ? "text-white" : "text-zinc-500"}`} strokeWidth={active ? 2.25 : 2} />
                     {badge > 0 && (
-                      <span className="absolute -top-1.5 -right-2 text-[10px] font-bold text-white rounded-full px-1 min-w-[15px] h-[15px] flex items-center justify-center leading-none border border-white" style={{ backgroundColor: "#DC2626" }}>{badge > 99 ? "99+" : badge}</span>
+                      <span className="absolute -top-1.5 -right-2.5 text-[11px] font-bold text-white rounded-full px-1 min-w-[18px] h-[18px] flex items-center justify-center leading-none bg-brand-bright border-2 border-ink-900 tabular-nums">{badge > 99 ? "99+" : badge}</span>
                     )}
                   </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: active ? COLORS.accent : COLORS.textSecondary }}>{t.label}</span>
+                  <span className={`text-[11px] font-semibold transition-colors ${active ? "text-white" : "text-zinc-400"}`}>{t.label}</span>
                 </button>
               );
             })}

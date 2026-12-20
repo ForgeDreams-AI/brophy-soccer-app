@@ -1,7 +1,7 @@
 // Split out of TeamHubRoles.jsx (F81). Area: shared.
 // Every top-level declaration here is exported for the other app modules.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Activity, ArrowRight, CornerDownRight, Crosshair, Dumbbell, ExternalLink, Flag, Flame, Footprints, Goal, LayoutGrid, Lock, Mail, RefreshCw, Repeat, ScanLine, Shield, Shuffle, Snowflake, Star, StretchHorizontal, Swords, Target, Video, Wind, Zap } from "lucide-react";
+import { Activity, AlertCircle, ArrowRight, Check, CornerDownRight, Crosshair, Dumbbell, ExternalLink, Flag, Flame, Footprints, Goal, Info, LayoutGrid, Lock, Mail, RefreshCw, Repeat, ScanLine, Shield, Shuffle, Snowflake, Star, StretchHorizontal, Swords, Target, Video, Wind, X, Zap } from "lucide-react";
 import { GoogleAuthProvider, sendSignInLinkToEmail, signInWithPopup, signOut } from "firebase/auth";
 import { writeBatch } from "firebase/firestore";
 import { auth, db, storage } from "../firebase";
@@ -322,11 +322,11 @@ export const ROSTER_ROLES = [["player", "Player"], ["admin", "Coach"], ["statist
 export const COLORS = {
   primary: "#980000",     // Brophy Red (site header)
   accent: "#A6192E",      // Brophy red (site --brophy-red variable)
-  accentSoft: "#FBECEC",  // pale red backgrounds (derived)
+  accentSoft: "rgba(152,0,0,0.18)", // red-tinted backgrounds on dark (DESIGN.md)
   success: "#00B27A",
-  bg: "#F4F5F7",          // neutral light grey, so red always means "tap here"
-  border: "#E2E8F0",
-  textSecondary: "#64748B",
+  bg: "#070708",          // page background (ink-950); dark everywhere since 2.0.1
+  border: "rgba(255,255,255,0.08)",
+  textSecondary: "#a1a1aa",
 };
 // Production domain (decided 2026-11-08, §11).
 export const APP_DOMAIN = "BrophySoccer.forgedreams.ai";
@@ -349,13 +349,17 @@ export const Toaster = () => {
   }, []);
   if (!items.length) return null;
   return (
-    <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[100] w-full max-w-sm px-3 space-y-2" aria-live="polite" aria-atomic="false">
-      {items.map((t) => (
-        <div key={t.id} role="status" className="rounded-xl px-4 py-3 text-sm font-medium shadow-lg text-white flex items-start gap-2"
-          style={{ backgroundColor: t.type === "success" ? COLORS.success : t.type === "info" ? COLORS.primary : "#DC2626" }}>
-          <span className="flex-1">{t.message}</span>
-        </div>
-      ))}
+    <div className="fixed left-1/2 -translate-x-1/2 z-[100] w-full max-w-sm px-3 space-y-2" style={{ top: "calc(12px + env(safe-area-inset-top))" }} aria-live="polite" aria-atomic="false">
+      {items.map((t) => {
+        const Icon = t.type === "success" ? Check : t.type === "info" ? Info : AlertCircle;
+        const tone = t.type === "success" ? "text-emerald-400" : t.type === "info" ? "text-brand-text" : "text-red-400";
+        return (
+          <div key={t.id} role="status" className="animate-rise-in rounded-xl px-4 py-3 text-[14px] leading-snug font-medium text-white bg-ink-800 border border-line-strong flex items-start gap-2.5">
+            <Icon className={`w-[18px] h-[18px] mt-px flex-shrink-0 ${tone}`} aria-hidden="true" />
+            <span className="flex-1">{t.message}</span>
+          </div>
+        );
+      })}
     </div>
   );
 };
@@ -408,17 +412,132 @@ export const parseRecipeCSV = (text) => {
   }).filter((r) => r.name);
 };
 export const EVENT_STYLE = {
-  Practice: "bg-orange-100 text-orange-700", Game: "bg-red-100 text-red-700",
-  Strength: "bg-purple-100 text-purple-700", Recovery: "bg-emerald-100 text-emerald-700",
-  Meeting: "bg-blue-100 text-blue-700",
+  Practice: "bg-orange-500/20 text-orange-300", Game: "bg-brand/25 text-brand-text",
+  Strength: "bg-purple-500/20 text-purple-300", Recovery: "bg-emerald-500/20 text-emerald-300",
+  Meeting: "bg-blue-500/20 text-blue-300",
 };
 export const FEELINGS = ["Sluggish", "OK", "Good", "Energized"];
-export const FEELING_COLOR = { Sluggish: "#EF4444", OK: "#F59E0B", Good: "#10B981", Energized: "#0EA5E9" };
 
 /* ──────────────────────────────────────────────
    LOGIN  (Email link / passwordless + Google)
    ────────────────────────────────────────────── */
 export const EMAIL_FOR_SIGNIN_KEY = "emailForSignIn";
+
+// ── Shared building blocks (DESIGN.md) ───────────────────────────────────
+// Class strings for the three button kinds and text inputs, so every screen
+// draws them the same way. One primary (red) button per view.
+export const BTN_PRIMARY = "press min-h-[48px] px-5 rounded-xl bg-brand text-white text-[15px] font-semibold flex items-center justify-center gap-2 hover:bg-[#a30000] active:bg-brand-deep disabled:opacity-50 disabled:pointer-events-none";
+export const BTN_SECONDARY = "press min-h-[48px] px-5 rounded-xl bg-ink-800 border border-line-strong text-white text-[15px] font-semibold flex items-center justify-center gap-2 hover:bg-ink-700 disabled:opacity-50 disabled:pointer-events-none";
+export const BTN_GHOST = "min-h-[44px] px-4 rounded-xl text-[14px] font-semibold text-zinc-300 hover:text-white disabled:opacity-40";
+export const INPUT = "w-full min-h-[48px] bg-ink-800 border border-line-strong rounded-xl px-4 text-base text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-brand-bright focus:border-transparent disabled:opacity-60";
+
+// Section title on a page: tall slanted capitals, optional count and a
+// right-side action (a button or link).
+export const SectionHeader = ({ title, count = null, action = null, className = "" }) => (
+  <div className={`flex items-end justify-between gap-3 mb-3 ${className}`}>
+    <h3 className="font-display text-[22px] text-white">
+      {title}{count != null && <span className="ml-2 text-zinc-500 tabular-nums">{count}</span>}
+    </h3>
+    {action}
+  </div>
+);
+
+// Empty list: one plain sentence, plus the action that fills it if any.
+export const EmptyState = ({ children, action = null, className = "" }) => (
+  <div className={`rounded-2xl border border-dashed border-line-strong px-4 py-5 text-center ${className}`}>
+    <p className="text-[14px] text-zinc-400 leading-snug">{children}</p>
+    {action && <div className="mt-3 flex justify-center">{action}</div>}
+  </div>
+);
+
+// Bottom sheet: slides up, grab handle (drag it down to close on phones),
+// title in display type, scrolls inside, clears the home indicator.
+// Escape closes the top-most sheet only (sheets can stack). On wider
+// screens it sits centered as a dialog.
+export const Sheet = ({ title, onClose, children, footer = null, closeLabel = "Close", z = "z-[70]" }) => {
+  const ref = useRef(null);
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      const all = document.querySelectorAll("[data-sheet]");
+      if (all[all.length - 1] === ref.current) close.current?.();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  // Drag-to-close on the handle.
+  const [startY, setStartY] = useState(null);
+  const [dy, setDy] = useState(0);
+  const onDown = (e) => { setStartY(e.clientY); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* old browser */ } };
+  const onMove = (e) => { if (startY != null) setDy(Math.max(0, e.clientY - startY)); };
+  const onUp = () => { const d = dy; setStartY(null); setDy(0); if (d > 90) onClose?.(); };
+  const dragging = startY != null;
+  return (
+    <div ref={ref} data-sheet className={`fixed inset-0 ${z} flex items-end sm:items-center justify-center`} onClick={onClose}>
+      <div className="absolute inset-0 bg-black/65 animate-fade-in" aria-hidden="true" />
+      <div className="relative w-full max-w-md sm:p-4 animate-sheet-up">
+        <div
+          role="dialog" aria-modal="true" aria-label={title}
+          onClick={(e) => e.stopPropagation()}
+          className="bg-ink-900 border-t border-x sm:border border-line-strong rounded-t-2xl sm:rounded-2xl max-h-[88vh] flex flex-col"
+          style={{ transform: dy ? `translateY(${dy}px)` : undefined, transition: dragging ? "none" : "transform 220ms cubic-bezier(0.32, 0.72, 0, 1)" }}
+        >
+          <div className="sm:hidden h-6 flex items-center justify-center touch-none cursor-grab" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} aria-hidden="true">
+            <span className="w-10 h-1 rounded-full bg-ink-600" />
+          </div>
+          <div className="flex items-center justify-between gap-3 px-4 pb-3 sm:pt-4">
+            <h3 className="font-display text-[26px] text-white min-w-0 pt-1">{title}</h3>
+            <button onClick={onClose} aria-label={closeLabel} className="press w-11 h-11 -mr-1.5 shrink-0 rounded-full bg-ink-800 border border-line text-zinc-300 hover:text-white flex items-center justify-center"><X className="w-[18px] h-[18px]" /></button>
+          </div>
+          <div className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 ${footer ? "pb-4" : "pb-[calc(16px+env(safe-area-inset-bottom))]"}`}>{children}</div>
+          {footer && <div className="border-t border-line px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">{footer}</div>}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Pre-sign-in backdrop: night black with a deep red wash and red diagonal
+// slashes, the way the team intro ends. No photos.
+export const BrandBackdrop = ({ children }) => (
+  <div className="min-h-screen min-h-dvh relative overflow-hidden bg-ink-950 text-white">
+    <div className="absolute inset-0" aria-hidden="true" style={{ background: "radial-gradient(90% 60% at 12% 30%, rgba(92,0,0,0.55) 0%, rgba(92,0,0,0) 70%), linear-gradient(180deg, #1a0205 0%, #0b0b0c 55%, #070708 100%)" }} />
+    <div className="absolute top-0 bottom-0 -right-24 w-48 bg-brand/20 -skew-x-[18deg]" aria-hidden="true" />
+    <div className="absolute top-0 bottom-0 right-28 w-[3px] bg-brand-bright/70 -skew-x-[18deg]" aria-hidden="true" />
+    <div className="absolute top-0 bottom-0 right-32 w-px bg-brand-bright/30 -skew-x-[18deg]" aria-hidden="true" />
+    <div className="absolute left-6 right-6 h-px bg-white/10" style={{ top: "calc(env(safe-area-inset-top) + 28px)" }} aria-hidden="true" />
+    <div className="relative z-10 min-h-screen min-h-dvh flex items-center justify-center px-6" style={{ paddingTop: "calc(env(safe-area-inset-top) + 48px)", paddingBottom: "calc(env(safe-area-inset-bottom) + 32px)" }}>
+      {children}
+    </div>
+  </div>
+);
+
+// "BROPHY vs EVERYONE" lockup (sign-in only, per DESIGN.md copy rules).
+export const BrandLockup = ({ compact = false }) => (
+  <div className="text-center" role="img" aria-label="Brophy vs Everyone">
+    <img src="/brand/logo-white.png" alt="" className={`${compact ? "w-14 h-14" : "w-16 h-16"} mx-auto mb-4 object-contain`} />
+    <div className={`font-display ${compact ? "text-[clamp(44px,14vw,64px)]" : "text-[clamp(56px,19vw,88px)]"} text-white`}>Brophy</div>
+    <div className="flex items-center justify-center gap-3 my-2 text-brand-bright text-[13px] font-extrabold tracking-[0.3em]" aria-hidden="true">
+      <span className="w-8 h-0.5 bg-brand-bright" />VS<span className="w-8 h-0.5 bg-brand-bright" />
+    </div>
+    <div className={`font-display ${compact ? "text-[clamp(44px,14vw,64px)]" : "text-[clamp(56px,19vw,88px)]"} text-white`}>Everyone</div>
+  </div>
+);
+
+const GoogleMark = () => (
+  <svg viewBox="0 0 48 48" className="w-[18px] h-[18px]" aria-hidden="true">
+    <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+    <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+    <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+  </svg>
+);
+
+const AuthError = ({ children }) => (
+  <p role="alert" className="text-red-400 text-[13px] font-medium px-1 leading-snug flex items-start gap-1.5"><AlertCircle className="w-4 h-4 mt-px flex-shrink-0" aria-hidden="true" />{children}</p>
+);
 
 export const LoginScreen = ({ externalError, clearExternalError, emailLinkPending = false, onCompleteEmailLink }) => {
   const [email, setEmail] = useState("");
@@ -474,109 +593,83 @@ export const LoginScreen = ({ externalError, clearExternalError, emailLinkPendin
     }
   };
 
-  const bgLayer = (
-    <>
-      <div
-        className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: "url('/brand/login-bg.jpg')" }}
-      />
-      {/* Soft "spotlight": photo is clearly visible at the edges, gradually
-          dims toward center so the form's white text stays readable. */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background: `radial-gradient(ellipse 90% 70% at 50% 50%, ${COLORS.primary}CC 0%, ${COLORS.primary}66 70%, ${COLORS.primary}33 100%)`,
-        }}
-      />
-    </>
-  );
-
   if (linkSent) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-6 relative overflow-hidden">
-        {bgLayer}
-        <div className="w-full max-w-sm text-center relative z-10">
-          <div className="w-16 h-16 mx-auto flex items-center justify-center mb-5">
-            <Mail className="w-10 h-10" style={{ color: "#fff" }} />
+      <BrandBackdrop>
+        <div className="w-full max-w-sm text-center animate-rise-in">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-ink-800 border border-line-strong flex items-center justify-center mb-5">
+            <Mail className="w-6 h-6 text-brand-text" aria-hidden="true" />
           </div>
-          <h1 className="text-white font-black text-2xl tracking-tight">Check your email</h1>
-          <p className="text-white/80 text-sm mt-3 leading-relaxed">
-            We sent a sign-in link to <span className="font-semibold text-white">{email}</span>.<br />
+          <h1 className="font-display text-[44px] text-white">Check your email</h1>
+          <p className="text-zinc-300 text-[15px] mt-4 leading-relaxed">
+            We sent a sign-in link to <span className="font-semibold text-white break-all">{email}</span>.<br />
             Tap the link on this device to finish signing in.
           </p>
-          <button onClick={() => { setLinkSent(false); setErr(""); }} className="mt-6 min-h-[44px] px-4 text-sm font-semibold text-white/80 hover:text-white">
+          <button onClick={() => { setLinkSent(false); setErr(""); }} className={`${BTN_GHOST} mt-6`}>
             Use a different email
           </button>
         </div>
-      </div>
+      </BrandBackdrop>
     );
   }
 
   if (emailLinkPending) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-6 relative overflow-hidden">
-        {bgLayer}
-        <div className="w-full max-w-sm relative z-10 space-y-3">
-          <h1 className="text-white font-black text-2xl tracking-tight text-center">Finish signing in</h1>
-          <p className="text-white/80 text-sm text-center">Confirm the email address the sign-in link was sent to.</p>
+      <BrandBackdrop>
+        <div className="w-full max-w-sm space-y-3 animate-rise-in">
+          <h1 className="font-display text-[44px] text-white text-center">Finish signing in</h1>
+          <p className="text-zinc-300 text-[15px] text-center pb-2">Confirm the email address the sign-in link was sent to.</p>
           <input value={email} onChange={(e) => { setEmail(e.target.value); setErr(""); clearExternalError?.(); }} onKeyDown={(e) => e.key === "Enter" && confirmEmailLink()}
-            type="email" placeholder="Email" autoComplete="email" disabled={busy}
-            className="w-full bg-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:opacity-60" />
-          {shownErr && <p className="text-red-300 text-xs font-medium px-1 leading-snug">{shownErr}</p>}
-          <button onClick={confirmEmailLink} disabled={busy} className="w-full py-3 rounded-xl font-bold text-sm text-white hover:opacity-90 disabled:opacity-60" style={{ backgroundColor: COLORS.primary }}>
+            type="email" placeholder="Email" aria-label="Email" autoComplete="email" disabled={busy}
+            className={INPUT} />
+          {shownErr && <AuthError>{shownErr}</AuthError>}
+          <button onClick={confirmEmailLink} disabled={busy} className={`${BTN_PRIMARY} w-full`}>
             {busy ? "Signing in…" : "Continue"}
           </button>
         </div>
-      </div>
+      </BrandBackdrop>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-6 relative overflow-hidden">
-      {bgLayer}
-      <div className="w-full max-w-sm relative z-10">
-        <div className="text-center mb-8">
-          <img
-            src="/brand/logo-white.png"
-            alt="Brophy College Preparatory"
-            className="w-28 h-28 mx-auto mb-3 object-contain drop-shadow-lg"
-          />
-          <h1 className="text-white font-black text-3xl tracking-tight">Welcome</h1>
-          <p className="text-white/60 text-xs mt-1.5 font-medium tracking-wide">{APP_DOMAIN}</p>
-        </div>
+    <BrandBackdrop>
+      <div className="w-full max-w-sm">
+        <h1 className="sr-only">Welcome to Brophy Soccer</h1>
+        <BrandLockup />
+        <p className="text-zinc-500 text-[12px] mt-4 text-center">{APP_DOMAIN}</p>
 
-        <div className="space-y-3">
+        <div className="space-y-3 mt-8">
           <div className="relative">
-            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-zinc-500 pointer-events-none" aria-hidden="true" />
             <input value={email} onChange={(e) => { setEmail(e.target.value); setErr(""); clearExternalError?.(); }} onKeyDown={(e) => e.key === "Enter" && sendLink()}
-              type="email" placeholder="Email" autoComplete="email" disabled={busy}
-              className="w-full bg-white rounded-xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:opacity-60" />
+              type="email" placeholder="Email" aria-label="Email" autoComplete="email" disabled={busy}
+              className={`${INPUT} pl-11`} />
           </div>
-          {shownErr && <p className="text-red-300 text-xs font-medium px-1 leading-snug">{shownErr}</p>}
-          <button onClick={sendLink} disabled={busy} className="w-full py-3 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-60" style={{ backgroundColor: COLORS.primary }}>
-            {busy ? "Sending…" : <>Email me a sign-in link <ArrowRight className="w-4 h-4" /></>}
+          {shownErr && <AuthError>{shownErr}</AuthError>}
+          <button onClick={sendLink} disabled={busy} className={`${BTN_PRIMARY} w-full`}>
+            {busy ? "Sending…" : <>Email me a sign-in link <ArrowRight className="w-[18px] h-[18px]" /></>}
           </button>
-          <div className="flex items-center gap-2 my-1">
-            <div className="flex-1 h-px bg-white/15" />
-            <span className="text-[10px] uppercase tracking-wider text-white/40 font-semibold">or</span>
-            <div className="flex-1 h-px bg-white/15" />
+          <div className="flex items-center gap-3 py-1" aria-hidden="true">
+            <div className="flex-1 h-px bg-white/10" />
+            <span className="text-[12px] text-zinc-500">or</span>
+            <div className="flex-1 h-px bg-white/10" />
           </div>
-          <button onClick={google} disabled={busy} className="w-full py-3 rounded-xl font-bold text-sm bg-white text-slate-700 flex items-center justify-center gap-2 hover:bg-slate-50 disabled:opacity-60">
-            <span className="text-base font-black" style={{ color: "#4285F4" }}>G</span> Continue with Google
+          <button onClick={google} disabled={busy} className={`${BTN_SECONDARY} w-full`}>
+            <GoogleMark /> Continue with Google
           </button>
           {/iPad|iPhone|iPod/.test(navigator.userAgent) && (
-            <p className="text-[11px] text-white/60 text-center leading-snug">On iPhone, if Google shows an error, use <span className="font-bold text-white/80">Email me a sign-in link</span> above.</p>
+            <p className="text-[12px] text-zinc-400 text-center leading-snug">On iPhone, if Google shows an error, use <span className="font-semibold text-zinc-200">Email me a sign-in link</span> above.</p>
           )}
         </div>
 
-        <div className="mt-6 bg-white/10 rounded-xl p-3">
-          <p className="text-white/70 text-[11px] leading-relaxed">
-            <span className="font-bold text-white/90">Players:</span> ask your coach to add your email to the team roster first, then sign in.<br />
-            <span className="font-bold text-white/90">Coaches:</span> add roster emails from the Coach tab after signing in.
+        <div className="mt-6 border-t border-line pt-4">
+          <p className="text-zinc-400 text-[12px] leading-relaxed">
+            <span className="font-semibold text-zinc-200">Players:</span> ask your coach to add your email to the team roster first, then sign in.<br />
+            <span className="font-semibold text-zinc-200">Coaches:</span> add roster emails from the Coach tab after signing in.
           </p>
         </div>
       </div>
-    </div>
+    </BrandBackdrop>
   );
 };
 
@@ -590,46 +683,28 @@ export const LoginScreen = ({ externalError, clearExternalError, emailLinkPendin
 // Firestore rules fail closed for these accounts anyway; this is the UX lock.
 // (Role list lives in ./lib/teamRoles.js — this file only exports components.)
 export const NoAccessScreen = ({ user }) => (
-  <div className="min-h-screen flex items-center justify-center px-6 relative overflow-hidden">
-    <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "url('/brand/login-bg.jpg')" }} />
-    <div
-      className="absolute inset-0"
-      style={{
-        background: `radial-gradient(ellipse 90% 70% at 50% 50%, ${COLORS.primary}CC 0%, ${COLORS.primary}66 70%, ${COLORS.primary}33 100%)`,
-      }}
-    />
-    <div className="w-full max-w-sm relative z-10 text-center">
-      <img
-        src="/brand/logo-white.png"
-        alt="Brophy College Preparatory"
-        className="w-28 h-28 mx-auto mb-3 object-contain drop-shadow-lg"
-      />
-      <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-white/15 flex items-center justify-center">
-        <Lock className="w-6 h-6 text-white" />
+  <BrandBackdrop>
+    <div className="w-full max-w-sm text-center animate-rise-in">
+      <img src="/brand/logo-white.png" alt="Brophy College Preparatory" className="w-16 h-16 mx-auto mb-6 object-contain" />
+      <div className="w-12 h-12 mx-auto mb-4 rounded-2xl bg-ink-800 border border-line-strong flex items-center justify-center">
+        <Lock className="w-5 h-5 text-brand-text" aria-hidden="true" />
       </div>
-      <h1 className="text-white font-black text-2xl tracking-tight">Drill Library account</h1>
-      <p className="text-white/80 text-sm mt-3 leading-relaxed">
+      <h1 className="font-display text-[40px] text-white">Drill Library account</h1>
+      <p className="text-zinc-300 text-[15px] mt-4 leading-relaxed">
         This account is set up for the Brophy Drill Library only, so it
         doesn&rsquo;t have access to the team app.
       </p>
       {user?.email ? (
-        <p className="text-white/60 text-xs mt-2 font-medium">Signed in as {user.email}</p>
+        <p className="text-zinc-400 text-[13px] mt-2 break-all">Signed in as {user.email}</p>
       ) : null}
-      <a
-        href="https://brophy-drill-library.web.app"
-        className="mt-6 w-full py-3 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 hover:opacity-90"
-        style={{ backgroundColor: COLORS.primary }}
-      >
-        Open the Drill Library <ExternalLink className="w-4 h-4" />
+      <a href="https://brophy-drill-library.web.app" className={`${BTN_PRIMARY} w-full mt-8`}>
+        Open the Drill Library <ExternalLink className="w-[18px] h-[18px]" />
       </a>
-      <button
-        onClick={() => signOut(auth)}
-        className="mt-3 w-full py-3 rounded-xl font-bold text-sm bg-white text-slate-700 hover:bg-slate-50"
-      >
+      <button onClick={() => signOut(auth)} className={`${BTN_SECONDARY} w-full mt-3`}>
         Sign out
       </button>
     </div>
-  </div>
+  </BrandBackdrop>
 );
 
 /* ── shared bits ── */
@@ -673,30 +748,31 @@ export const AutoGrowTextarea = ({ value, onChange, onSubmit, minRows = 1, maxRo
 // everywhere a person is shown (header, settings, line-up tokens).
 export const Avatar = ({ photoURL, initials = "", size = 36, bg = COLORS.primary, color = "white", className = "" }) =>
   photoURL ? (
-    <img src={photoURL} alt="" className={`rounded-full object-cover ${className}`} style={{ width: size, height: size }} loading="lazy" />
+    <img src={photoURL} alt="" className={`rounded-full object-cover bg-ink-800 ${className}`} style={{ width: size, height: size }} loading="lazy" />
   ) : (
     <div className={`rounded-full flex items-center justify-center font-bold leading-none ${className}`} style={{ width: size, height: size, backgroundColor: bg, color, fontSize: Math.round(size * 0.36) }}>{initials}</div>
   );
 
+// Top bar on phones and tablets: crest, a red slash, the screen name in
+// display type. Status (reconnecting / refreshing) and the profile photo on
+// the right; the photo opens Settings.
 export const Header = ({ title, user, onAvatarClick, refreshing = false, stale = false }) => (
-  <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-5 py-3 flex items-center justify-between">
-    <div className="flex items-center gap-2">
-      <img src="/brand/logo.png" alt="" className="w-9 h-9 object-contain lg:hidden" />
-      <div>
-        <div className="text-[10px] font-bold tracking-[0.18em] text-slate-500 leading-none">BROPHY</div>
-        <h1 className="text-base font-bold text-slate-900 leading-tight">{title}</h1>
-      </div>
+  <header className="sticky top-0 z-30 bg-ink-900 border-b border-line px-4 h-14 flex items-center justify-between gap-3">
+    <div className="flex items-center gap-2.5 min-w-0">
+      <img src="/brand/logo-white.png" alt="" className="w-8 h-8 object-contain flex-shrink-0 lg:hidden" />
+      <span className="w-[3px] h-6 bg-brand-bright -skew-x-[16deg] flex-shrink-0 lg:hidden" aria-hidden="true" />
+      <h1 className="font-display text-[26px] text-white truncate pt-1">{title}</h1>
     </div>
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 flex-shrink-0">
       {stale && (
-        <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-1 flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" /> Reconnecting...
+        <span className="text-[12px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/30 rounded-full px-2.5 py-1 flex items-center gap-1.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-400" aria-hidden="true" /> Reconnecting…
         </span>
       )}
       {/* Refresh and "View as player" live in the profile menu (tap the photo). */}
-      {refreshing && <RefreshCw className="w-4 h-4 animate-spin text-slate-400" aria-label="Refreshing" />}
-      <button onClick={onAvatarClick} aria-label="Open settings" className="w-11 h-11 -m-1 rounded-full flex items-center justify-center">
-        <Avatar photoURL={user.photoURL} initials={user.initials} size={36} />
+      {refreshing && <RefreshCw className="w-[18px] h-[18px] animate-spin text-zinc-400" aria-label="Refreshing" />}
+      <button onClick={onAvatarClick} aria-label="Open settings" className="press w-11 h-11 -mr-1.5 rounded-full flex items-center justify-center">
+        <Avatar photoURL={user.photoURL} initials={user.initials} size={34} className="ring-1 ring-line-strong" />
       </button>
     </div>
   </header>
@@ -706,12 +782,14 @@ export const Header = ({ title, user, onAvatarClick, refreshing = false, stale =
 // one team (a coach of several teams, or the org admin). Players see only
 // their own team, so they never get a switcher.
 export const TeamSwitcher = ({ teams, activeTeamId, onSelect }) => (
-  <div className="flex gap-1.5 px-5 py-1 bg-white border-b border-slate-200 overflow-x-auto lg:hidden">
+  <div className="flex gap-1 px-3 bg-ink-900 border-b border-line overflow-x-auto no-scrollbar lg:hidden" aria-label="Team">
     {teams.map((t) => {
       const active = t.id === activeTeamId;
       return (
-        <button key={t.id} onClick={() => onSelect(t.id)} aria-pressed={active} className="flex-shrink-0 min-h-[44px] px-4 rounded-full text-[11px] font-bold uppercase tracking-wider" style={{ backgroundColor: active ? COLORS.primary : COLORS.bg, color: active ? "#fff" : COLORS.textSecondary }}>
-          {t.shortName}
+        <button key={t.id} onClick={() => onSelect(t.id)} aria-pressed={active} className="press flex-shrink-0 min-h-[44px] px-1 flex items-center">
+          <span className={`h-8 px-4 rounded-full flex items-center font-display text-[18px] pt-0.5 ${active ? "bg-brand text-white" : "bg-ink-800 border border-line text-zinc-400"}`}>
+            {t.shortName}
+          </span>
         </button>
       );
     })}
@@ -719,7 +797,7 @@ export const TeamSwitcher = ({ teams, activeTeamId, onSelect }) => (
 );
 
 export const ReadOnlyHint = ({ label }) => (
-  <span className="text-[10px] text-slate-500 font-medium flex items-center gap-1"><Lock className="w-3 h-3" /> {label}</span>
+  <span className="text-[12px] text-zinc-400 font-medium flex items-center gap-1"><Lock className="w-3 h-3" aria-hidden="true" /> {label}</span>
 );
 
 /* ─── Wellness readiness verdict ───
@@ -732,9 +810,11 @@ export const ReadOnlyHint = ({ label }) => (
    list and the server can read it without recomputing) and recomputed here
    for display, so older docs without a stored verdict still render. */
 export const VERDICTS = {
-  Ready: { label: "Ready", color: "#00b27a", bg: "#e6f7ef", hint: "Good to go — full training." },
-  Modified: { label: "Modified", color: "#d97706", bg: "#fef3c7", hint: "Take it easy — lighten the load." },
-  Rest: { label: "Rest", color: "#dc2626", bg: "#fee2e2", hint: "Rest today — something is off." },
+  // Colors read on dark: `color` for text/dots/fills (with dark text on top),
+  // `bg` is the tinted card fill.
+  Ready: { label: "Ready", color: "#34d399", bg: "rgba(16,185,129,0.12)", hint: "Good to go — full training." },
+  Modified: { label: "Modified", color: "#fbbf24", bg: "rgba(245,158,11,0.12)", hint: "Take it easy — lighten the load." },
+  Rest: { label: "Rest", color: "#f87171", bg: "rgba(239,68,68,0.12)", hint: "Rest today — something is off." },
 };
 export const readinessFor = (w = {}) => {
   const vals = [w.energy, w.soreness, w.tiredness].map((n) => Number(n) || 0);
@@ -761,13 +841,16 @@ export const normalizeWellness = (w = {}) => {
 export const Scale = ({ value, onChange, lowLabel, highLabel }) => (
   <div>
     <div className="flex gap-1.5">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <button key={n} type="button" onClick={() => onChange(n)} className="flex-1 h-11 rounded-lg transition-colors" style={{ backgroundColor: value && n <= value ? COLORS.primary : COLORS.bg, border: `1px solid ${COLORS.border}` }} aria-label={`${n} of 5${n === 1 && lowLabel ? `, ${lowLabel}` : n === 5 && highLabel ? `, ${highLabel}` : ""}`} aria-pressed={value === n}>
-          <span className="text-sm font-bold" style={{ color: value && n <= value ? "white" : COLORS.textSecondary }}>{n}</span>
-        </button>
-      ))}
+      {[1, 2, 3, 4, 5].map((n) => {
+        const on = value && n <= value;
+        return (
+          <button key={n} type="button" onClick={() => onChange(n)} className={`press flex-1 h-12 rounded-xl border transition-colors ${on ? "bg-brand border-brand-bright/40 text-white" : "bg-ink-800 border-line text-zinc-400 hover:bg-ink-700"}`} aria-label={`${n} of 5${n === 1 && lowLabel ? `, ${lowLabel}` : n === 5 && highLabel ? `, ${highLabel}` : ""}`} aria-pressed={value === n}>
+            <span className="font-display text-[22px] tabular-nums">{n}</span>
+          </button>
+        );
+      })}
     </div>
-    <div className="flex justify-between mt-1"><span className="text-[10px] text-slate-500 font-medium">{lowLabel}</span><span className="text-[10px] text-slate-500 font-medium">{highLabel}</span></div>
+    <div className="flex justify-between mt-1.5"><span className="text-[12px] text-zinc-400">{lowLabel}</span><span className="text-[12px] text-zinc-400">{highLabel}</span></div>
   </div>
 );
 export const LIBRARY_MIME_BY_EXT = {
@@ -863,7 +946,7 @@ export const PhotoCarousel = ({ photos = [], className = "" }) => {
   };
   return (
     <div className={`relative ${className}`}>
-      <div ref={ref} onScroll={onScroll} className="flex overflow-x-auto snap-x snap-mandatory rounded-2xl bg-slate-900 [&::-webkit-scrollbar]:hidden" style={{ scrollbarWidth: "none", aspectRatio: "4 / 3" }}>
+      <div ref={ref} onScroll={onScroll} className="flex overflow-x-auto snap-x snap-mandatory rounded-2xl bg-ink-900 [&::-webkit-scrollbar]:hidden" style={{ scrollbarWidth: "none", aspectRatio: "4 / 3" }}>
         {photos.map((src, i) => (
           <img key={i} src={src} alt={`Photo ${i + 1}`} className="w-full h-full flex-shrink-0 snap-center object-cover" loading="lazy" />
         ))}

@@ -16,29 +16,32 @@ const short = (name = "") => { const p = String(name).trim().split(/\s+/).filter
 const sign = (n) => (n > 0 ? `+${n}` : String(n));
 const rec = (r) => `${r.w}–${r.d}–${r.l}`;
 
+// These cards also sit inside the white printed game report (#print-sheet),
+// so each dark surface / text color has a [#print-sheet_&] light twin.
 export const Card = ({ title, hint, children }) => (
-  <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-    {title && <h4 className="font-bold text-sm text-slate-900">{title}</h4>}
-    {hint && <p className="text-[11px] text-slate-500 mb-1.5">{hint}</p>}
-    <div className={title && !hint ? "mt-1.5" : ""}>{children}</div>
+  <div className="bg-ink-850 rounded-2xl border border-line p-4 [#print-sheet_&]:bg-white [#print-sheet_&]:border-slate-200">
+    {title && <h4 className="font-semibold text-[15px] text-white [#print-sheet_&]:text-slate-900">{title}</h4>}
+    {hint && <p className="text-[12px] text-zinc-400 leading-snug mt-0.5 mb-2 [#print-sheet_&]:text-slate-500">{hint}</p>}
+    <div className={title && !hint ? "mt-2" : ""}>{children}</div>
   </div>
 );
 const Row = ({ label, value, sub }) => (
-  <div className="flex items-baseline justify-between py-1.5 border-b border-slate-100 last:border-0">
-    <span className="text-sm text-slate-700">{label}{sub ? <span className="block text-[10px] text-slate-500">{sub}</span> : null}</span>
-    <span className="text-sm font-black tabular-nums text-slate-900 text-right">{value}</span>
+  <div className="flex items-baseline justify-between gap-3 py-2 border-b border-line last:border-0 [#print-sheet_&]:border-slate-100">
+    <span className="text-sm text-zinc-200 [#print-sheet_&]:text-slate-700">{label}{sub ? <span className="block text-[12px] text-zinc-400 [#print-sheet_&]:text-slate-500">{sub}</span> : null}</span>
+    <span className="text-[15px] font-bold tabular-nums text-white text-right [#print-sheet_&]:text-slate-900">{value}</span>
   </div>
 );
 const Meter = ({ label, value, right }) => (
   <div className="py-1.5">
-    <div className="flex justify-between text-sm"><span className="text-slate-700">{label}</span><span className="font-black tabular-nums">{value == null ? "–" : `${value}%`}{right ? <span className="text-slate-500 font-semibold"> {right}</span> : null}</span></div>
-    <div className="h-2 rounded-full bg-slate-200 mt-1 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${value || 0}%`, backgroundColor: RED }} /></div>
+    <div className="flex justify-between text-sm"><span className="text-zinc-200 [#print-sheet_&]:text-slate-700">{label}</span><span className="font-bold tabular-nums text-white [#print-sheet_&]:text-slate-900">{value == null ? "–" : `${value}%`}{right ? <span className="text-zinc-400 font-normal [#print-sheet_&]:text-slate-500"> {right}</span> : null}</span></div>
+    <div className="h-2 rounded-full bg-ink-700 mt-1.5 overflow-hidden [#print-sheet_&]:bg-slate-200"><div className="h-full rounded-full" style={{ width: `${value || 0}%`, backgroundColor: RED }} /></div>
   </div>
 );
 const Chip = ({ r }) => (
-  <span className={`w-8 h-8 rounded-lg inline-flex items-center justify-center text-xs font-black ${r === "W" ? "bg-emerald-100 text-emerald-700" : r === "L" ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600"}`}>{r}</span>
+  <span className={`font-display w-9 h-9 rounded-lg inline-flex items-center justify-center text-[17px] ${r === "W" ? "bg-emerald-500/20 text-emerald-300" : r === "L" ? "bg-brand/25 text-brand-text" : "bg-ink-800 text-zinc-300"}`}>{r}</span>
 );
-const Empty = ({ children }) => <p className="text-sm text-slate-500 text-center py-3">{children}</p>;
+const Empty = ({ children }) => <p className="text-sm text-zinc-400 text-center py-3 [#print-sheet_&]:text-slate-500">{children}</p>;
+const Label = ({ children }) => <div className="text-[13px] font-semibold text-zinc-400 mt-3 mb-0.5 [#print-sheet_&]:text-slate-500">{children}</div>;
 
 // One metric game by game: a bar per game (oldest → newest) with the latest
 // value and whether the last 3 games are up or down on the ones before.
@@ -50,17 +53,17 @@ const TrendRow = ({ label, rows, field, unit = "", minDelta = 3, downIsGood = fa
   const tr = trendDirection(vals, minDelta);
   const good = tr && tr.dir !== "flat" ? (tr.dir === "up") !== downIsGood : null;
   return (
-    <div className="py-2 border-b border-slate-100 last:border-0">
+    <div className="py-2 border-b border-line last:border-0">
       <div className="flex items-baseline justify-between">
-        <span className="text-sm text-slate-700">{label}</span>
-        <span className="text-sm font-black tabular-nums text-slate-900">{have[have.length - 1]}{unit}
-          {tr && tr.dir !== "flat" && <span className={`ml-1.5 text-[11px] font-bold ${good ? "text-emerald-600" : "text-red-600"}`}>{tr.dir === "up" ? "▲" : "▼"} {Math.abs(tr.delta)}{unit}</span>}
-          {tr && tr.dir === "flat" && <span className="ml-1.5 text-[11px] font-bold text-slate-500">steady</span>}
+        <span className="text-sm text-zinc-200">{label}</span>
+        <span className="text-[15px] font-bold tabular-nums text-white">{have[have.length - 1]}{unit}
+          {tr && tr.dir !== "flat" && <span className={`ml-1.5 text-[11px] font-bold ${good ? "text-emerald-400" : "text-red-400"}`}>{tr.dir === "up" ? "▲" : "▼"} {Math.abs(tr.delta)}{unit}</span>}
+          {tr && tr.dir === "flat" && <span className="ml-1.5 text-[11px] font-bold text-zinc-400">steady</span>}
         </span>
       </div>
       <div className="flex items-end gap-1 h-9 mt-1" aria-hidden="true">
         {rows.map((r, i) => (
-          <div key={r.id} title={`${r.opponent}: ${r[field] ?? "–"}${unit}`} className="flex-1 rounded-t" style={{ height: r[field] == null ? 2 : `${Math.max(6, (r[field] / max) * 100)}%`, backgroundColor: r[field] == null ? "#e2e8f0" : i === rows.length - 1 ? RED : "#cbd5e1" }} />
+          <div key={r.id} title={`${r.opponent}: ${r[field] ?? "–"}${unit}`} className="flex-1 rounded-t" style={{ height: r[field] == null ? 2 : `${Math.max(6, (r[field] / max) * 100)}%`, backgroundColor: r[field] == null ? "#26262b" : i === rows.length - 1 ? RED : "#52525b" }} />
         ))}
       </div>
     </div>
@@ -69,7 +72,7 @@ const TrendRow = ({ label, rows, field, unit = "", minDelta = 3, downIsGood = fa
 const TrendCard = ({ title, hint, rows, children }) => rows.length < 2 ? null : (
   <Card title={title} hint={hint}>
     {children}
-    <div className="flex gap-1 mt-1.5">{rows.map((r) => <span key={r.id} className="flex-1 text-[9px] font-semibold text-slate-500 text-center truncate">{String(r.opponent).slice(0, 3).toUpperCase()}</span>)}</div>
+    <div className="flex gap-1 mt-1.5">{rows.map((r) => <span key={r.id} className="flex-1 text-[10px] font-semibold text-zinc-400 text-center truncate">{String(r.opponent).slice(0, 3).toUpperCase()}</span>)}</div>
   </Card>
 );
 
@@ -88,7 +91,7 @@ export function ShotInsights({ shots, events }) {
       )}
       {src && (src.afterPass.shots + src.afterWin.shots + src.other.shots) > 0 && (
         <div className="mt-2">
-          <div className="text-[12px] font-semibold text-slate-500 mt-1">How shots started</div>
+          <Label>How shots started</Label>
           <Row label="Right after a pass" value={`${src.afterPass.goals}/${src.afterPass.shots}`} sub="goals / shots" />
           <Row label="Right after winning the ball" value={`${src.afterWin.goals}/${src.afterWin.shots}`} />
           <Row label="Other (set pieces, rebounds…)" value={`${src.other.goals}/${src.other.shots}`} />
@@ -147,7 +150,7 @@ function PassingInsights({ events, games, playerById }) {
         <Meter label="2nd half" value={pc.half2} />
         {halves && (halves[1] != null || halves[2] != null) && (
           <>
-            <div className="text-[12px] font-semibold text-slate-500 mt-2">Possession by half</div>
+            <Label>Possession by half</Label>
             <Meter label="1st half" value={halves[1]} />
             <Meter label="2nd half" value={halves[2]} />
           </>
@@ -162,10 +165,10 @@ function PassingInsights({ events, games, playerById }) {
             <Row label="Ended in a shot" value={`${ch.endedInShot}%`} />
             <div className="grid grid-cols-4 gap-1.5 mt-2 text-center">
               {ch.buckets.map((b) => (
-                <div key={b.label} className="rounded-xl bg-slate-50 py-2">
-                  <div className="text-base font-black tabular-nums">{b.count}</div>
-                  <div className="text-[10px] font-bold text-slate-500">{b.label} passes</div>
-                  <div className="text-[10px] text-slate-500">{b.shotPct == null ? "–" : `${b.shotPct}% → shot`}</div>
+                <div key={b.label} className="rounded-xl bg-ink-800 border border-line py-2 [#print-sheet_&]:bg-slate-50 [#print-sheet_&]:border-slate-200">
+                  <div className="font-display text-[24px] tabular-nums text-white [#print-sheet_&]:text-slate-900">{b.count}</div>
+                  <div className="text-[11px] font-semibold text-zinc-300 mt-0.5 [#print-sheet_&]:text-slate-600">{b.label} passes</div>
+                  <div className="text-[11px] text-zinc-400 [#print-sheet_&]:text-slate-500">{b.shotPct == null ? "–" : `${b.shotPct}% → shot`}</div>
                 </div>
               ))}
             </div>
@@ -178,9 +181,9 @@ function PassingInsights({ events, games, playerById }) {
       <Card title="Turnovers & regains" hint="Within a minute, before the ball changed hands again">
         <Row label="Lost balls that led to an opponent shot" value={`${td.total.toShot}/${td.total.lost}`} sub={td.total.toGoal ? `${td.total.toGoal} led to a goal` : ""} />
         <Row label="Won balls that led to our shot" value={`${rv.total.toShot}/${rv.total.won}`} sub={rv.total.toGoal ? `${rv.total.toGoal} led to a goal` : ""} />
-        {costly.length > 0 && <div className="text-[12px] font-semibold text-slate-500 mt-2">Turnovers that cost a shot</div>}
+        {costly.length > 0 && <Label>Turnovers that cost a shot</Label>}
         {costly.map(([u, v]) => <Row key={u} label={short(playerById[u]?.name) || "?"} value={`${v.toShot}`} sub={`of ${v.lost} lost${v.toGoal ? ` · ${v.toGoal} goal` : ""}`} />)}
-        {regainers.length > 0 && <div className="text-[12px] font-semibold text-slate-500 mt-2">Regains that created a shot</div>}
+        {regainers.length > 0 && <Label>Regains that created a shot</Label>}
         {regainers.map(([u, v]) => <Row key={u} label={short(playerById[u]?.name) || "?"} value={`${v.toShot}`} sub={`of ${v.won} won${v.toGoal ? ` · ${v.toGoal} goal` : ""}`} />)}
       </Card>
     </>
@@ -214,7 +217,7 @@ export function GameInsights({ game, events, playerById }) {
   const st = scoreStates([game], { [game.id]: events });
   return (
     <div className="space-y-4">
-      <h4 className="text-[12px] font-semibold text-slate-500 px-1">Insights</h4>
+      <h4 className="font-display text-[22px] text-white px-1 pt-2 [#print-sheet_&]:text-slate-900">Insights</h4>
       <ShotInsights shots={shots} events={events} />
       <GoalTypeInsights events={events} />
       <PassingInsights events={events} games={[game]} playerById={playerById} />
@@ -255,28 +258,28 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
     return (
       <div className="space-y-4">
         <Card title="Form" hint="Last 5 finished games">
-          <div className="flex gap-1.5">{t.form.length ? t.form.map((f) => <Chip key={f.id} r={f.r} />) : <span className="text-sm text-slate-500">No finished games</span>}</div>
+          <div className="flex gap-1.5">{t.form.length ? t.form.map((f) => <Chip key={f.id} r={f.r} />) : <span className="text-sm text-zinc-400">No finished games</span>}</div>
           <div className="grid grid-cols-3 gap-2 mt-3 text-center">
-            <div><div className="text-lg font-black">{t.gfPerGame ?? "–"}</div><div className="text-[11px] font-semibold text-slate-500">Goals for / game</div></div>
-            <div><div className="text-lg font-black">{t.gaPerGame ?? "–"}</div><div className="text-[11px] font-semibold text-slate-500">Against / game</div></div>
-            <div><div className="text-lg font-black">{t.cleanSheets}</div><div className="text-[11px] font-semibold text-slate-500">Clean sheets</div></div>
+            <div className="rounded-xl bg-ink-800 border border-line py-2.5"><div className="font-display text-[30px] tabular-nums text-white">{t.gfPerGame ?? "–"}</div><div className="text-[12px] text-zinc-400 mt-0.5">Goals for / game</div></div>
+            <div className="rounded-xl bg-ink-800 border border-line py-2.5"><div className="font-display text-[30px] tabular-nums text-white">{t.gaPerGame ?? "–"}</div><div className="text-[12px] text-zinc-400 mt-0.5">Against / game</div></div>
+            <div className="rounded-xl bg-ink-800 border border-line py-2.5"><div className="font-display text-[30px] tabular-nums text-white">{t.cleanSheets}</div><div className="text-[12px] text-zinc-400 mt-0.5">Clean sheets</div></div>
           </div>
         </Card>
         {tot.games > 0 && (
           <Card title="Season totals" hint={`${tot.games} finished game${tot.games === 1 ? "" : "s"} · record ${rec(t.all)}`}>
             <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1.5 text-sm items-center">
               <span />
-              <span className="text-[11px] font-semibold text-slate-500 text-right">Brophy</span>
-              <span className="text-[11px] font-semibold text-slate-500 text-right">Opp</span>
+              <span className="text-[12px] font-semibold text-brand-text text-right">Brophy</span>
+              <span className="text-[12px] font-semibold text-zinc-400 text-right">Opp</span>
               {totalRows.map(([label, a, b]) => (
                 <Fragment key={label}>
-                  <span className="text-slate-600">{label}</span>
-                  <span className="font-black tabular-nums text-right">{a}</span>
-                  <span className="font-bold tabular-nums text-right text-slate-500">{b}</span>
+                  <span className="text-zinc-300">{label}</span>
+                  <span className="font-bold tabular-nums text-right text-white">{a}</span>
+                  <span className="font-bold tabular-nums text-right text-zinc-400">{b}</span>
                 </Fragment>
               ))}
             </div>
-            <div className="mt-3 pt-2 border-t border-slate-100">
+            <div className="mt-3 pt-2 border-t border-line">
               <Row label="Goals per shot" value={v(tot.conversionPct, "%")} sub="How many of our shots go in" />
               <Row label="Passes" value={tot.passes} sub={`${v(tot.passesPerGame)} per game · ${v(tot.passPct, "%")} kept (passes vs balls lost)`} />
               <Row label="Assists" value={tot.assists} />
@@ -306,12 +309,12 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
         <Card title="When goals happen" hint="Goals for (red) and against (grey) by 15 minutes">
           {gp.periods.map((r) => (
             <div key={r.label} className="flex items-center gap-2 py-1">
-              <span className="w-14 text-[11px] font-bold text-slate-500 tabular-nums">{r.label}</span>
+              <span className="w-14 text-[12px] font-semibold text-zinc-400 tabular-nums">{r.label}</span>
               <div className="flex-1 flex flex-col gap-0.5">
                 <div className="h-2 rounded-full" style={{ width: `${(r.for / maxG) * 100}%`, backgroundColor: RED, minWidth: r.for ? 6 : 0 }} />
-                <div className="h-2 rounded-full bg-slate-400" style={{ width: `${(r.against / maxG) * 100}%`, minWidth: r.against ? 6 : 0 }} />
+                <div className="h-2 rounded-full bg-zinc-300" style={{ width: `${(r.against / maxG) * 100}%`, minWidth: r.against ? 6 : 0 }} />
               </div>
-              <span className="w-10 text-right text-[12px] font-bold tabular-nums">{r.for}–{r.against}</span>
+              <span className="w-10 text-right text-[13px] font-bold tabular-nums text-white">{r.for}–{r.against}</span>
             </div>
           ))}
           <Row label="1st half" value={`${gp.halves[1].for}–${gp.halves[1].against}`} />
@@ -375,7 +378,7 @@ export function SeasonAnalytics({ view, games, eventsByGame, playerById, groups 
         {pp.best.length ? pp.best.map((p) => <Row key={`${p.a}${p.b}`} label={`${short(playerById[p.a]?.name)} + ${short(playerById[p.b]?.name)}`} value={sign(p.diff)} sub={`${p.minutes} min · ${p.gf}–${p.ga}`} />) : <Empty>Not enough minutes together yet.</Empty>}
         {pp.worst.length > 0 && pp.worst[0].diff < 0 && (
           <>
-            <div className="text-[12px] font-semibold text-slate-500 mt-2">Toughest pairs</div>
+            <Label>Toughest pairs</Label>
             {pp.worst.filter((p) => p.diff < 0).map((p) => <Row key={`w${p.a}${p.b}`} label={`${short(playerById[p.a]?.name)} + ${short(playerById[p.b]?.name)}`} value={sign(p.diff)} sub={`${p.minutes} min · ${p.gf}–${p.ga}`} />)}
           </>
         )}

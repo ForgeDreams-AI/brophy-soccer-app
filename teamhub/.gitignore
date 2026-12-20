@@ -32,3 +32,4 @@ firestore-debug.log
 *.sln
 *.sw?
 e2e/out
+e2e/shots/

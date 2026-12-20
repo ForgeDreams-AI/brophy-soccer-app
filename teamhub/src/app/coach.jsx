@@ -1,7 +1,7 @@
 // Split out of TeamHubRoles.jsx (F81). Area: coach.
 // Every top-level declaration here is exported for the other app modules.
 import { useMemo, useRef, useState } from "react";
-import { BarChart3, Bell, Calendar as CalendarIcon, ChevronDown, ChevronLeft, ClipboardList, Copy, FileText, Goal, Hash, Link as LinkIcon, Megaphone, Pencil, Pin, Plus, Send, Trash2, Users, X } from "lucide-react";
+import { BarChart3, Bell, Calendar as CalendarIcon, ChevronDown, ChevronLeft, ClipboardList, Copy, FileText, Goal, Hash, Link as LinkIcon, Megaphone, Pencil, Pin, Plus, Send, Trash2, Users } from "lucide-react";
 import { storage } from "../firebase";
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { isLoading } from "../hooks/useCollection";
@@ -12,10 +12,10 @@ import { POSITIONS, groupByPosition } from "../data/rosterPositions";
 import GameStatsPage from "../components/GameStats";
 import { CalendarPage } from "./calendar";
 import { DocumentsSection } from "./documents";
-import { LoadingNote } from "./home";
+import { SkelList } from "../components/Skeleton";
 import { PracticePage } from "./practice";
 import { initialsOf } from "./settings";
-import { AutoGrowTextarea, Avatar, COLORS, EMPTY_OBJ, ROSTER_ROLES, downscaleToBlob, formatAgo, isStaffRole, reportError, staffLabel, uploadStamp } from "./shared";
+import { AutoGrowTextarea, Avatar, BTN_PRIMARY, BTN_SECONDARY, COLORS, INPUT, Sheet, EMPTY_OBJ, ROSTER_ROLES, downscaleToBlob, formatAgo, isStaffRole, reportError, staffLabel, uploadStamp } from "./shared";
 
 
 /* ─── GAME DAY: starting line-ups ─────────────────────────────────────────
@@ -256,23 +256,17 @@ export const SendLineupSheet = ({ title, formation, slots, logoUrl, teamShortNam
     }
   };
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-3xl w-full max-w-md max-h-[80vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between">
-          <h3 className="font-bold text-base text-slate-900">Send line-up to…</h3>
-          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
-        </div>
-        <div className="p-4 space-y-2">
-          {channels.map((ch) => (
-            <button key={ch.id} onClick={() => send(ch)} disabled={!!busy} className="w-full flex items-center justify-between px-4 py-3 rounded-2xl border border-slate-200 bg-white disabled:opacity-60">
-              <span className="flex items-center gap-2 font-semibold text-sm text-slate-800"><Hash className="w-4 h-4 text-slate-400" />{ch.name}</span>
-              {busy === ch.id ? <span className="inline-block w-4 h-4 border-2 border-slate-300 border-t-transparent rounded-full animate-spin" /> : <Send className="w-4 h-4" style={{ color: COLORS.primary }} />}
-            </button>
-          ))}
-          <p className="text-[10px] text-slate-500 leading-relaxed px-1 pt-1">The line-up is posted as an image. Player faces show if photos are set; otherwise their initials appear.</p>
-        </div>
+    <Sheet title="Send line-up to…" onClose={onClose}>
+      <div className="space-y-2">
+        {channels.map((ch) => (
+          <button key={ch.id} onClick={() => send(ch)} disabled={!!busy} className="press w-full min-h-14 flex items-center justify-between px-4 rounded-xl border border-line bg-ink-800 hover:bg-ink-700 disabled:opacity-60">
+            <span className="flex items-center gap-2 font-semibold text-[15px] text-white"><Hash className="w-[18px] h-[18px] text-zinc-400" />{ch.name}</span>
+            {busy === ch.id ? <span role="status" aria-label="Sending" className="inline-block w-5 h-5 border-2 border-zinc-400 border-t-transparent rounded-full animate-spin" /> : <Send className="w-[18px] h-[18px] text-brand-text" />}
+          </button>
+        ))}
+        <p className="text-[13px] text-zinc-400 leading-relaxed pt-1">The line-up is posted as an image. Player faces show if photos are set; otherwise their initials appear.</p>
       </div>
-    </div>
+    </Sheet>
   );
 };
 
@@ -291,37 +285,31 @@ export const PlayerPickerSheet = ({ roster, activeTeamId, positionsByUid = EMPTY
     .map((pos) => ({ ...pos, list: groups[pos.id].filter(hit) }))
     .filter((sec) => sec.list.length);
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-3xl w-full max-w-md max-h-[80vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
-          <h3 className="font-bold text-base text-slate-900">Pick a player</h3>
-          <button onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></span></button>
-        </div>
-        <div className="p-4 space-y-2">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players…" aria-label="Search players" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm" />
-          <button onClick={onClear} className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold uppercase tracking-wider text-red-500 bg-red-50">Clear this position</button>
-          {sections.length === 0 && <p className="text-sm text-slate-400 italic text-center py-4">No players found.</p>}
-          {sections.map((sec) => (
-            <div key={sec.id}>
-              <div className="sticky top-[57px] z-[5] bg-slate-100 rounded-lg px-3 py-1.5 mt-2 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                {sec.label} <span className="text-slate-400">{sec.list.length}</span>
-              </div>
-              {sec.list.map((p) => (
-                <div key={p.id} className={`flex items-center gap-3 px-2 py-2 rounded-xl ${p.uid && usedUids.has(p.uid) ? "opacity-40" : ""}`}>
-                  <button onClick={() => onPick(p)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
-                    <Avatar photoURL={p.photoURL} initials={p.initials} size={38} bg={COLORS.primary} />
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-800 truncate">{p.name}</div>
-                      {!p.uid && <div className="text-[10px] font-semibold text-slate-500">Not in the app yet</div>}
-                    </div>
-                  </button>
-                </div>
-              ))}
+    <Sheet title="Pick a player" onClose={onClose}>
+      <div className="space-y-2">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players…" aria-label="Search players" className={INPUT} />
+        <button onClick={onClear} className="press w-full min-h-11 text-left px-3 rounded-xl text-sm font-semibold text-red-400 bg-red-500/10 border border-red-500/20">Clear this position</button>
+        {sections.length === 0 && <p className="text-sm text-zinc-400 text-center py-6">No players found.</p>}
+        {sections.map((sec) => (
+          <div key={sec.id}>
+            <div className="sticky top-0 z-[5] bg-ink-800 border border-line rounded-lg px-3 py-1.5 mt-3 text-[13px] font-semibold text-zinc-200">
+              {sec.label} <span className="text-zinc-500 tabular-nums">{sec.list.length}</span>
             </div>
-          ))}
-        </div>
+            {sec.list.map((p) => (
+              <div key={p.id} className={`flex items-center gap-3 rounded-xl ${p.uid && usedUids.has(p.uid) ? "opacity-40" : ""}`}>
+                <button onClick={() => onPick(p)} className="press flex items-center gap-3 flex-1 min-w-0 min-h-14 px-2 rounded-xl text-left hover:bg-ink-800">
+                  <Avatar photoURL={p.photoURL} initials={p.initials} size={38} bg={COLORS.primary} />
+                  <div className="min-w-0">
+                    <div className="text-[15px] font-semibold text-white truncate">{p.name}</div>
+                    {!p.uid && <div className="text-xs text-zinc-400">Not in the app yet</div>}
+                  </div>
+                </button>
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
-    </div>
+    </Sheet>
   );
 };
 
@@ -422,55 +410,55 @@ export const GameDayPage = ({ user, lineups = [], addLineup, updateLineup, delet
   // ── List view ──
   if (!draft) {
     return (
-      <div className="pt-4 pb-6 px-5 space-y-4">
-        <button onClick={newLineup} className="w-full rounded-2xl p-4 flex items-center gap-3 text-white shadow-sm" style={{ backgroundColor: COLORS.primary }}>
-          <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center"><Plus className="w-5 h-5" /></div>
-          <div className="text-left"><div className="font-bold">New line-up</div><div className="text-xs text-white/70">Build a starting XI on the field</div></div>
+      <div className="pt-4 pb-6 px-4 space-y-3">
+        <button onClick={newLineup} className="press w-full rounded-2xl p-4 flex items-center gap-3 bg-ink-850 border border-line hover:bg-ink-800">
+          <div className="w-11 h-11 rounded-xl bg-brand text-white flex items-center justify-center flex-shrink-0"><Plus className="w-5 h-5" /></div>
+          <div className="text-left"><div className="font-display text-[22px] text-white">New line-up</div><div className="text-[13px] text-zinc-400 mt-1">Build a starting XI on the field</div></div>
         </button>
         {/* Watermark — the coach's uploaded logo, or the active team's name
             until they set one. Centered on every line-up at 60%. */}
-        <div className="rounded-2xl bg-white border border-slate-100 shadow-sm p-3 flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden" style={{ backgroundColor: COLORS.bg }}>
+        <div className="rounded-2xl bg-ink-850 border border-line p-4 flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden bg-ink-950 border border-line">
             {logoUrl
               ? <img src={lineupLogo || "/brand/logo.png"} alt="" className="w-full h-full object-contain" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
-              : <span className="text-[11px] font-black px-1 text-center leading-tight" style={{ color: COLORS.primary }}>{teamShortName || "Team"}</span>}
+              : <span className="text-[11px] font-bold px-1 text-center leading-tight text-brand-text">{teamShortName || "Team"}</span>}
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-bold text-slate-900">Line-up watermark</div>
-            <div className="text-[11px] text-slate-500 leading-snug">{lineupLogo ? "Your logo, centered on every line-up." : "Using the Brophy logo. Upload your own to replace it."}</div>
+            <div className="text-[15px] font-semibold text-white">Line-up watermark</div>
+            <div className="text-[13px] text-zinc-400 leading-snug">{lineupLogo ? "Your logo, centered on every line-up." : "Using the Brophy logo. Upload your own to replace it."}</div>
             {lineupLogo && (
-              <button type="button" onClick={async () => { try { await setLineupLogo("", ""); toast("Back to the Brophy logo."); } catch (e) { toast("Couldn't change — " + (e?.message || "")); } }} className="text-[11px] font-semibold underline text-slate-500 mt-0.5">Use the Brophy logo</button>
+              <button type="button" onClick={async () => { try { await setLineupLogo("", ""); toast("Back to the Brophy logo."); } catch (e) { toast("Couldn't change — " + (e?.message || "")); } }} className="min-h-11 text-[13px] font-semibold underline underline-offset-2 text-zinc-300 hover:text-white">Use the Brophy logo</button>
             )}
           </div>
-          <button onClick={() => logoInputRef.current?.click()} disabled={logoBusy} className="text-[10px] font-bold uppercase tracking-wider px-3 py-2 rounded-full text-white flex-shrink-0 disabled:opacity-50" style={{ backgroundColor: COLORS.primary }}>
+          <button onClick={() => logoInputRef.current?.click()} disabled={logoBusy} className={`${BTN_SECONDARY} flex-shrink-0 disabled:opacity-50`}>
             {logoBusy ? "…" : lineupLogo ? "Change" : "Upload"}
           </button>
           <input ref={logoInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; uploadLogo(f); }} />
         </div>
         {sending && <SendLineupSheet title={sending.name} formation={sending.formation} slots={sending.slots || []} logoUrl={logoUrl} teamShortName={teamShortName} chatGroups={chatGroups} postLineupImage={postLineupImage} onClose={() => setSending(null)} />}
-        <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-400 pt-1">Saved line-ups</h3>
-        {isLoading(lineups) ? <LoadingNote /> : lineups.length === 0 ? (
-          <div className="rounded-2xl p-6 border border-dashed border-slate-200 bg-white text-center">
-            <Goal className="w-7 h-7 mx-auto mb-1.5" style={{ color: COLORS.accent }} />
-            <p className="text-sm text-slate-500 font-medium">No line-ups yet.</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">Create one, then send it to any team chat.</p>
+        <h3 className="font-display text-[22px] text-white pt-3">Saved line-ups</h3>
+        {isLoading(lineups) ? <SkelList rows={3} avatar={false} /> : lineups.length === 0 ? (
+          <div className="rounded-2xl p-6 border border-dashed border-line-strong bg-ink-850 text-center">
+            <Goal className="w-6 h-6 mx-auto mb-2 text-zinc-400" />
+            <p className="text-[15px] text-white font-semibold">No line-ups yet.</p>
+            <p className="text-[13px] text-zinc-400 mt-1">Create one, then send it to any team chat.</p>
           </div>
         ) : (
           <div className="space-y-2.5">
             {lineups.map((l) => {
               const filled = (l.slots || []).filter((s) => s.uid || s.name).length;
               return (
-                <div key={l.id} className="rounded-2xl bg-white border border-slate-100 shadow-sm p-3.5 flex items-center gap-3">
-                  <div className="w-11 h-14 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: "#2E7D46" }}>
-                    <span className="text-[10px] font-black text-white/90">{l.formation || "XI"}</span>
+                <div key={l.id} className="rounded-2xl bg-ink-850 border border-line p-3 flex items-center gap-3">
+                  <div className="w-11 h-14 rounded-lg flex items-center justify-center flex-shrink-0 bg-[#2E7D46] border border-white/10">
+                    <span className="font-display text-[13px] text-white tabular-nums">{l.formation || "XI"}</span>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-bold text-sm text-slate-900 truncate">{l.name || "Untitled line-up"}</div>
-                    <div className="text-[11px] text-slate-500">{filled}/11 players{l.formation ? ` · ${l.formation}` : ""}</div>
+                    <div className="font-semibold text-[15px] text-white truncate">{l.name || "Untitled line-up"}</div>
+                    <div className="text-[13px] text-zinc-400 tabular-nums">{filled}/11 players{l.formation ? ` · ${l.formation}` : ""}</div>
                   </div>
-                  <button onClick={() => setSending(l)} aria-label="Send to chat" className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.primary }}><Send className="w-4 h-4" /></button>
-                  <button onClick={() => editLineup(l)} aria-label={`Edit ${l.name || "line-up"}`} className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><Pencil className="w-4 h-4 text-slate-500" /></button>
-                  <button onClick={() => { if (window.confirm(`Delete "${l.name || "this line-up"}"?`)) Promise.resolve(deleteLineup(l.id)).catch(reportError("Couldn't delete the line-up")); }} aria-label={`Delete ${l.name || "line-up"}`} className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0"><Trash2 className="w-4 h-4 text-slate-400" /></button>
+                  <button onClick={() => setSending(l)} aria-label="Send to chat" className="press w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 bg-brand/25 text-brand-text hover:bg-brand/40"><Send className="w-[18px] h-[18px]" /></button>
+                  <button onClick={() => editLineup(l)} aria-label={`Edit ${l.name || "line-up"}`} className="press w-11 h-11 rounded-full bg-ink-800 border border-line flex items-center justify-center flex-shrink-0 text-zinc-300 hover:text-white"><Pencil className="w-[18px] h-[18px]" /></button>
+                  <button onClick={() => { if (window.confirm(`Delete "${l.name || "this line-up"}"?`)) Promise.resolve(deleteLineup(l.id)).catch(reportError("Couldn't delete the line-up")); }} aria-label={`Delete ${l.name || "line-up"}`} className="press w-11 h-11 rounded-full bg-ink-800 border border-line flex items-center justify-center flex-shrink-0 text-zinc-400 hover:text-red-400"><Trash2 className="w-[18px] h-[18px]" /></button>
                 </div>
               );
             })}
@@ -485,16 +473,16 @@ export const GameDayPage = ({ user, lineups = [], addLineup, updateLineup, delet
   return (
     <div className="pt-3 pb-6 px-4 space-y-3">
       <div className="flex items-center justify-between">
-        <button onClick={() => setDraft(null)} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Line-ups</button>
-        <button onClick={save} className="text-[11px] font-bold uppercase tracking-wider px-4 py-1.5 rounded-full text-white" style={{ backgroundColor: COLORS.primary }}>Save</button>
+        <button onClick={() => setDraft(null)} className="press min-h-11 -ml-1 pr-2 text-sm font-semibold text-zinc-300 hover:text-white flex items-center gap-1"><ChevronLeft className="w-5 h-5" /> Line-ups</button>
+        <button onClick={save} className={BTN_PRIMARY}>Save</button>
       </div>
-      <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Name this line-up" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold" />
+      <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Name this line-up" aria-label="Line-up name" className={`${INPUT} font-semibold`} />
       <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
         {Object.keys(FORMATIONS).map((f) => (
-          <button key={f} onClick={() => changeFormation(f)} className="text-[11px] font-bold px-3 py-1.5 rounded-full flex-shrink-0 border" style={draft.formation === f ? { backgroundColor: COLORS.primary, color: "white", borderColor: COLORS.primary } : { backgroundColor: "white", color: COLORS.textSecondary, borderColor: COLORS.border }}>{f}</button>
+          <button key={f} onClick={() => changeFormation(f)} aria-pressed={draft.formation === f} className={`press min-h-10 px-3.5 rounded-full flex-shrink-0 border text-[13px] font-semibold tabular-nums ${draft.formation === f ? "bg-brand border-brand text-white" : "bg-ink-800 border-line text-zinc-300 hover:text-white"}`}>{f}</button>
         ))}
       </div>
-      <div ref={fieldRef} className="relative w-full rounded-2xl overflow-hidden shadow-inner select-none" style={{ aspectRatio: "68 / 105", background: "linear-gradient(180deg,#2E7D46,#276b3c)", touchAction: "none" }}>
+      <div ref={fieldRef} className="relative w-full rounded-2xl overflow-hidden border border-line select-none" style={{ aspectRatio: "68 / 105", background: "linear-gradient(180deg,#2E7D46,#276b3c)", touchAction: "none" }}>
         {/* mow stripes */}
         {[0, 2, 4, 6, 8].map((i) => (<div key={i} className="absolute left-0 right-0" style={{ top: `${i * 10}%`, height: "10%", backgroundColor: "rgba(255,255,255,0.04)" }} />))}
         <PitchLines />
@@ -521,16 +509,16 @@ export const GameDayPage = ({ user, lineups = [], addLineup, updateLineup, delet
                 ? <img src={s.photoURL} alt="" className="w-full h-full object-cover pointer-events-none" />
                 : <div className="w-full h-full flex items-center justify-center text-white font-bold text-xs" style={{ backgroundColor: s.uid || s.name ? COLORS.primary : "rgba(255,255,255,0.22)" }}>{s.initials || (s.uid || s.name ? "" : <Plus className="w-4 h-4" />) || s.label}</div>}
             </div>
-            <span className="mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold text-white leading-none max-w-[72px] truncate" style={{ backgroundColor: "rgba(10,20,45,0.8)" }}>{s.name ? shortName(s.name) : s.label || "Add"}</span>
+            <span className="mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold text-white leading-none max-w-[72px] truncate" style={{ backgroundColor: "rgba(0,0,0,0.72)" }}>{s.name ? shortName(s.name) : s.label || "Add"}</span>
           </div>
         ))}
       </div>
       <div className="flex items-center gap-2">
-        <button onClick={() => setSending({ name: (draft.name || "").trim() || `${draft.formation} line-up`, formation: draft.formation, slots: draft.slots })} className="flex-1 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: COLORS.accent, color: "#fff" }}>
-          <Send className="w-3.5 h-3.5" /> Send to chat
+        <button onClick={() => setSending({ name: (draft.name || "").trim() || `${draft.formation} line-up`, formation: draft.formation, slots: draft.slots })} className={`${BTN_SECONDARY} flex-1`}>
+          <Send className="w-4 h-4 text-brand-text" /> Send to chat
         </button>
       </div>
-      <p className="text-[10px] text-slate-500 text-center leading-relaxed">Tap a spot to assign a player · drag to reposition</p>
+      <p className="text-[13px] text-zinc-400 text-center leading-relaxed">Tap a spot to assign a player · drag to reposition</p>
       {activeSlot && (
         <PlayerPickerSheet
           roster={roster}
@@ -593,44 +581,44 @@ export const PlayersByPosition = ({ allUsers = [], activeTeamId, byUid = {}, onS
       key={p.id}
       type="button"
       onClick={() => onSetPosition && setMoving(p)}
-      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left active:bg-slate-100"
+      className="w-full min-h-11 flex items-center gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-ink-800 active:bg-ink-700"
     >
-      <Avatar photoURL={p.photoURL} initials={p.initials} size={26} />
-      <span className="text-[13px] font-semibold text-slate-800 leading-tight break-words min-w-0">{p.name || p.email}</span>
+      <Avatar photoURL={p.photoURL} initials={p.initials} size={28} />
+      <span className="text-[13px] font-semibold text-zinc-100 leading-tight break-words min-w-0">{p.name || p.email}</span>
     </button>
   );
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-      <div className="px-4 py-3 text-center text-white font-bold" style={{ backgroundColor: COLORS.primary }}>
-        Roster
-        <div className="text-[11px] font-semibold text-white/80">
+    <div className="bg-ink-850 rounded-2xl border border-line overflow-hidden">
+      <div className="px-4 py-3 border-b border-line flex items-baseline justify-between gap-3">
+        <span className="font-display text-[22px] text-white">Roster</span>
+        <div className="text-[13px] text-zinc-400 text-right tabular-nums">
           {players.length} player{players.length === 1 ? "" : "s"} in the app{waiting ? ` · ${waiting} not signed up yet` : ""}
         </div>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-slate-100">
+      <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-line">
         {POSITIONS.map((pos) => (
-          <div key={pos.id} className="min-w-0 border-b border-slate-100 sm:border-b-0">
-            <div className="px-2 py-2 bg-slate-100 text-center text-[12px] font-bold text-slate-700">
-              {pos.label} <span className="text-slate-400 font-semibold">{groups[pos.id].length}</span>
+          <div key={pos.id} className="min-w-0 border-b border-line sm:border-b-0">
+            <div className="px-2 py-2 bg-ink-800 text-center text-[13px] font-semibold text-zinc-200">
+              {pos.label} <span className="text-zinc-400 tabular-nums">{groups[pos.id].length}</span>
             </div>
             <div className="p-1">
               {groups[pos.id].map(playerRow)}
               {(notJoined[pos.id] || []).map((n) => (
-                <div key={n} className="flex items-center gap-2 px-2 py-1.5 opacity-50" title="Not in the app yet">
-                  <div className="w-[26px] h-[26px] rounded-full border border-dashed border-slate-300 flex-shrink-0" />
-                  <span className="text-[13px] text-slate-500 leading-tight min-w-0">{n}<span className="block text-[10px]">not in app yet</span></span>
+                <div key={n} className="flex items-center gap-2 px-2 py-1.5" title="Not in the app yet">
+                  <div className="w-7 h-7 rounded-full border border-dashed border-zinc-600 flex-shrink-0" />
+                  <span className="text-[13px] text-zinc-400 leading-tight min-w-0">{n}<span className="block text-xs text-zinc-500">not in app yet</span></span>
                 </div>
               ))}
               {!groups[pos.id].length && !(notJoined[pos.id] || []).length && (
-                <p className="text-[11px] text-slate-400 text-center py-3">No one yet</p>
+                <p className="text-[13px] text-zinc-500 text-center py-3">No one yet</p>
               )}
             </div>
           </div>
         ))}
       </div>
       {groups.NONE.length > 0 && (
-        <div className="border-t border-slate-100">
-          <div className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50">
+        <div className="border-t border-line">
+          <div className="px-3 py-2 text-[13px] font-semibold text-amber-300 bg-amber-500/10">
             No position yet ({groups.NONE.length}) — tap to place
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 p-1">
@@ -639,70 +627,70 @@ export const PlayersByPosition = ({ allUsers = [], activeTeamId, byUid = {}, onS
         </div>
       )}
       {managers.length > 0 && (
-        <div className="border-t border-slate-100">
-          <div className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50">
+        <div className="border-t border-line">
+          <div className="px-3 py-2 text-[13px] font-semibold text-sky-300 bg-sky-500/10">
             Team managers · Statistician ({managers.length})
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 p-1">
             {managers.map((u) => (
               <button key={u.id} type="button" onClick={() => onSetRole && setMoving(u)} disabled={!onSetRole}
-                className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left active:bg-slate-100 disabled:active:bg-transparent">
-                <Avatar photoURL={u.photoURL} initials={u.initials || initialsOf(u.name || u.email || "")} size={26} />
-                <span className="text-[13px] font-semibold text-slate-800 leading-tight break-words min-w-0">{u.name || u.email}</span>
+                className="w-full min-h-11 flex items-center gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-ink-800 active:bg-ink-700 disabled:hover:bg-transparent disabled:active:bg-transparent">
+                <Avatar photoURL={u.photoURL} initials={u.initials || initialsOf(u.name || u.email || "")} size={28} />
+                <span className="text-[13px] font-semibold text-zinc-100 leading-tight break-words min-w-0">{u.name || u.email}</span>
               </button>
             ))}
           </div>
         </div>
       )}
-      {onSetPosition && <p className="text-[10px] text-slate-500 text-center py-2">Tap a player to change their position{onSetRole ? " or make them a team manager" : ""}. Coaches aren't listed.</p>}
+      {onSetPosition && <p className="text-xs text-zinc-400 text-center px-3 py-3 border-t border-line">Tap a player to change their position{onSetRole ? " or make them a team manager" : ""}. Coaches aren't listed.</p>}
       {moving && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4" onClick={() => setMoving(null)} role="dialog" aria-label="Change position">
-          <div className="w-full max-w-sm bg-white rounded-2xl p-4 space-y-2" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center gap-2 pb-1">
-              <Avatar photoURL={moving.photoURL} initials={moving.initials} size={32} />
-              <div className="font-bold text-slate-900">{moving.name || moving.email}</div>
+        <Sheet title={moving.name || moving.email || "Change position"} onClose={() => setMoving(null)}>
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5 pb-1">
+              <Avatar photoURL={moving.photoURL} initials={moving.initials} size={36} />
+              <div className="text-[13px] text-zinc-400">Move to a position</div>
             </div>
             <div className="grid grid-cols-2 gap-2">
               {POSITIONS.map((pos) => (
                 <button key={pos.id} type="button" onClick={() => move(pos.id)}
-                  className="py-3 rounded-xl text-sm font-bold border border-slate-200 text-slate-800 active:bg-slate-100">
+                  className="press min-h-14 rounded-xl text-[15px] font-semibold border border-line bg-ink-800 text-white hover:bg-ink-700">
                   {pos.label}
                 </button>
               ))}
             </div>
             {onSetRole && moving.role !== "statistician" && (
               <button type="button" onClick={makeManager}
-                className="w-full py-3 rounded-xl text-sm font-bold border border-blue-200 bg-blue-50 text-blue-700 active:bg-blue-100">
+                className="press w-full py-3 rounded-xl text-[15px] font-semibold border border-sky-400/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/15">
                 Team manager (Statistician)
-                <span className="block text-[10px] font-semibold text-blue-500">Player access + Game Stats · not listed as a player</span>
+                <span className="block text-xs font-normal text-sky-300/80 mt-0.5">Player access + Game Stats · not listed as a player</span>
               </button>
             )}
-            {moving.role === "statistician" && <p className="text-[11px] text-slate-500 text-center">Team manager now. Pick a position to make them a player again.</p>}
-            {moving.role !== "statistician" && <button type="button" onClick={() => move("NONE")} className="w-full py-2.5 rounded-xl text-sm font-semibold text-slate-500">No position</button>}
+            {moving.role === "statistician" && <p className="text-[13px] text-zinc-400 text-center">Team manager now. Pick a position to make them a player again.</p>}
+            {moving.role !== "statistician" && <button type="button" onClick={() => move("NONE")} className="press w-full min-h-11 rounded-xl text-sm font-semibold text-zinc-300 hover:text-white">No position</button>}
           </div>
-        </div>
+        </Sheet>
       )}
     </div>
   );
 };
 
 // Role badge on the roster list. Coach = red, Statistician = blue, Player = grey.
-const roleBadgeStyle = (role) => (isStaffRole(role)
-  ? { backgroundColor: COLORS.primary, color: "white" }
+const roleBadgeClass = (role) => (isStaffRole(role)
+  ? "bg-brand text-white"
   : role === "statistician"
-  ? { backgroundColor: "#DBEAFE", color: "#1D4ED8" }
-  : { backgroundColor: COLORS.bg, color: COLORS.textSecondary, border: `1px solid ${COLORS.border}` });
+  ? "bg-sky-500/15 text-sky-300"
+  : "bg-ink-800 text-zinc-300 border border-line");
 export const RoleBadge = ({ role }) => (
-  <span title="Only the program admin can change roles." className="text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-md flex-shrink-0" style={roleBadgeStyle(role)}>
+  <span title="Only the program admin can change roles." className={`text-xs font-semibold px-2 py-1 rounded-md flex-shrink-0 ${roleBadgeClass(role)}`}>
     {staffLabel(role)}
   </span>
 );
 // Program admin: tap the badge → the phone's picker (Player / Coach /
 // Statistician). The native <select> sits invisibly over the badge.
 export const RoleSelect = ({ role, onChange, label = "" }) => (
-  <label className="relative flex-shrink-0 cursor-pointer">
-    <span className="text-[10px] font-black uppercase tracking-wider pl-2 pr-1.5 py-1 rounded-md flex items-center gap-0.5" style={roleBadgeStyle(role)}>
-      {staffLabel(role)}<ChevronDown className="w-3 h-3 opacity-70" />
+  <label className="relative flex-shrink-0 cursor-pointer min-h-11 flex items-center">
+    <span className={`text-xs font-semibold pl-2 pr-1.5 py-1 rounded-md flex items-center gap-0.5 ${roleBadgeClass(role)}`}>
+      {staffLabel(role)}<ChevronDown className="w-3.5 h-3.5 opacity-70" />
     </span>
     <select value={role} onChange={(e) => onChange(e.target.value)} aria-label={`Role for ${label}`} className="absolute inset-0 opacity-0 cursor-pointer w-full">
       {ROSTER_ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -862,26 +850,27 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
   const rosterTotal = (invites?.length || 0) + linkJoiners.length;
 
   return (
-    <div className="pt-4 pb-6 px-5 space-y-4">
+    <div className="pt-4 pb-6 px-4 space-y-3">
       <div>
-        <h3 className="text-base font-bold text-slate-900">Roster &amp; Invites</h3>
-        <p className="text-xs text-slate-500 mt-0.5">{getTeam(activeTeamId).name} · {rosterTotal} on the roster{pendingCount > 0 ? ` · ${pendingCount} invite${pendingCount === 1 ? "" : "s"} still pending` : ""}</p>
+        <h3 className="font-display text-[32px] text-white">Roster &amp; Invites</h3>
+        <p className="text-[13px] text-zinc-400 mt-1.5">{getTeam(activeTeamId).name} · {rosterTotal} on the roster{pendingCount > 0 ? ` · ${pendingCount} invite${pendingCount === 1 ? "" : "s"} still pending` : ""}</p>
       </div>
       {requestProfileUpdate && (
-        <button onClick={async () => { try { await requestProfileUpdate(); toast("Sent — everyone will be asked to add their name."); } catch (e) { toast("Couldn't send — " + (e.message || "")); } }} className="w-full py-2 rounded-full text-[11px] font-bold uppercase tracking-wider border border-slate-200 bg-white text-slate-700 flex items-center justify-center gap-1.5">
-          <Bell className="w-3.5 h-3.5" /> Ask everyone to update their info
+        <button onClick={async () => { try { await requestProfileUpdate(); toast("Sent — everyone will be asked to add their name."); } catch (e) { toast("Couldn't send — " + (e.message || "")); } }} className={`${BTN_SECONDARY} w-full`}>
+          <Bell className="w-4 h-4 text-zinc-400" /> Ask everyone to update their info
         </button>
       )}
       <PlayersByPosition allUsers={allUsers} activeTeamId={activeTeamId} byUid={positionsByUid} onSetPosition={setPlayerPosition}
         onSetRole={isOrgAdmin && setUserRoleAndTeams ? (u, role) => setUserRoleAndTeams(u.id, u.email, { role, teamIds: u.teamIds || [activeTeamId], primaryTeamId: u.primaryTeamId }) : null} />
-      <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2">
+      <div className="bg-ink-850 rounded-2xl p-4 border border-line space-y-3">
+        <h4 className="font-display text-[22px] text-white">Invite by email</h4>
         {myTeams.length > 1 && (
           <label className="block">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-1">Invite to team</span>
+            <span className="text-[13px] font-semibold text-zinc-400">Invite to team</span>
             <select
               value={inviteTeamId}
               onChange={(e) => setInviteTeamId(e.target.value)}
-              className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-200"
+              className={`${INPUT} mt-1`}
             >
               {myTeams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
@@ -895,13 +884,14 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
               onKeyDown={(e) => e.key === "Enter" && submitInvite()}
               type="email"
               placeholder="player@example.com"
-              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200"
+              aria-label="Player email"
+              className={INPUT}
             />
             <div className="flex gap-2">
-              <button onClick={submitInvite} className="flex-1 py-2 rounded-full text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: COLORS.primary }}>
-                <Plus className="w-3.5 h-3.5" /> Add
+              <button onClick={submitInvite} className={`${BTN_PRIMARY} flex-1`}>
+                <Plus className="w-4 h-4" /> Add
               </button>
-              <button onClick={() => { setBulkOpen(true); setInviteMsg(""); }} className="flex-1 py-2 rounded-full text-xs font-bold uppercase tracking-wider border border-slate-200 text-slate-700 bg-white">
+              <button onClick={() => { setBulkOpen(true); setInviteMsg(""); }} className={`${BTN_SECONDARY} flex-1`}>
                 Paste many
               </button>
             </div>
@@ -913,20 +903,21 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
               onChange={(e) => { setBulkText(e.target.value); setInviteMsg(""); }}
               rows={6}
               placeholder={"Paste emails — one per line, or comma-separated.\n\nalex@example.com\nmaya@example.com\ndevin@example.com"}
-              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-slate-200"
+              aria-label="Emails to add"
+              className={`${INPUT} py-2 font-mono`}
             />
             <div className="flex gap-2">
-              <button onClick={() => { setBulkOpen(false); setBulkText(""); setInviteMsg(""); }} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Cancel</button>
-              <button onClick={submitBulk} className="flex-1 py-2 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ backgroundColor: COLORS.primary }}>
+              <button onClick={() => { setBulkOpen(false); setBulkText(""); setInviteMsg(""); }} className={`${BTN_SECONDARY} flex-1`}>Cancel</button>
+              <button onClick={submitBulk} className={`${BTN_PRIMARY} flex-1`}>
                 Add all
               </button>
             </div>
           </>
         )}
         {inviteMsg && (
-          <p className="text-[10px] font-semibold px-1" style={{ color: inviteMsg.startsWith("Added") ? COLORS.success : "#dc2626" }}>{inviteMsg}</p>
+          <p role="status" className={`text-[13px] font-medium ${inviteMsg.startsWith("Added") ? "text-emerald-400" : "text-red-400"}`}>{inviteMsg}</p>
         )}
-        <p className="text-[10px] text-slate-500 leading-relaxed px-1">
+        <p className="text-[13px] text-zinc-400 leading-relaxed">
           Players need their email on the roster before they can sign in. Then share the app URL — they pick "Email me a sign-in link" or "Continue with Google" and they're in.
         </p>
       </div>
@@ -934,21 +925,21 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
       {/* Invite links — share a link instead of adding emails. Anyone who
           signs up with it joins THAT team (useAuth redeems ?invite=CODE
           at first sign-in). Optional expiry date + max uses. */}
-      <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2">
-        <div className="flex items-center gap-2 px-1">
-          <LinkIcon className="w-3.5 h-3.5 text-slate-400" />
-          <h4 className="text-xs font-bold text-slate-900">Invite links</h4>
+      <div className="bg-ink-850 rounded-2xl p-4 border border-line space-y-3">
+        <div className="flex items-center gap-2">
+          <LinkIcon className="w-5 h-5 text-brand-text" />
+          <h4 className="font-display text-[22px] text-white">Invite links</h4>
         </div>
-        <p className="text-[10px] text-slate-500 leading-relaxed px-1">
+        <p className="text-[13px] text-zinc-400 leading-relaxed">
           Share a link instead of adding emails — anyone who signs up with it joins that team.
         </p>
         {myTeams.length > 1 && (
           <label className="block">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-1">Link for team</span>
+            <span className="text-[13px] font-semibold text-zinc-400">Link for team</span>
             <select
               value={linkTeamId}
               onChange={(e) => setLinkTeamId(e.target.value)}
-              className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-200"
+              className={`${INPUT} mt-1`}
             >
               {myTeams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
@@ -956,60 +947,60 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
         )}
         <div className="flex gap-2">
           <label className="flex-1 min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-1">Expires (max 30 days)</span>
+            <span className="text-[13px] font-semibold text-zinc-400">Expires (max 30 days)</span>
             <input
               type="date"
               value={linkExpiry}
               min={plusDays(0)}
               max={plusDays(30)}
               onChange={(e) => setLinkExpiry(e.target.value)}
-              className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-200"
+              className={`${INPUT} mt-1`}
             />
           </label>
           <label className="w-24 flex-shrink-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-1">Max uses</span>
+            <span className="text-[13px] font-semibold text-zinc-400">Max uses</span>
             <input
               type="number"
               min="1"
               value={linkMaxUses}
               onChange={(e) => setLinkMaxUses(e.target.value.replace(/[^0-9]/g, ""))}
               placeholder="∞"
-              className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-200"
+              className={`${INPUT} mt-1 tabular-nums`}
             />
           </label>
         </div>
-        <button onClick={submitInviteLink} disabled={linkBusy} className="w-full py-2 rounded-full text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ backgroundColor: COLORS.primary }}>
-          <LinkIcon className="w-3.5 h-3.5" /> {linkBusy ? "Creating…" : "Create link"}
+        <button onClick={submitInviteLink} disabled={linkBusy} className={`${BTN_SECONDARY} w-full disabled:opacity-50`}>
+          <LinkIcon className="w-4 h-4 text-brand-text" /> {linkBusy ? "Creating…" : "Create link"}
         </button>
         {lastLink && (
           <div className="flex gap-2 items-center">
-            <input readOnly value={lastLink.url} onFocus={(e) => e.target.select()} className="flex-1 min-w-0 border border-slate-200 rounded-lg px-3 py-2 text-[11px] font-mono text-slate-700 bg-slate-50 focus:outline-none" />
-            <button onClick={() => copyLink(lastLink.url)} aria-label="Copy invite link" className="min-h-[44px] px-4 rounded-full text-xs font-bold text-white flex items-center gap-1 flex-shrink-0" style={{ backgroundColor: COLORS.primary }}>
-              <Copy className="w-3.5 h-3.5" /> Copy
+            <input readOnly value={lastLink.url} onFocus={(e) => e.target.select()} aria-label="New invite link" className="flex-1 min-w-0 min-h-11 border border-line-strong rounded-xl px-3 text-base sm:text-[13px] font-mono text-white bg-ink-800 focus:outline-none focus:ring-2 focus:ring-brand-bright" />
+            <button onClick={() => copyLink(lastLink.url)} aria-label="Copy invite link" className={`${BTN_PRIMARY} flex-shrink-0`}>
+              <Copy className="w-4 h-4" /> Copy
             </button>
           </div>
         )}
         {linkMsg && (
-          <p className="text-[10px] font-semibold px-1" style={{ color: linkMsg.startsWith("Link created") || linkMsg.startsWith("Copied") ? COLORS.success : "#dc2626" }}>{linkMsg}</p>
+          <p role="status" className={`text-[13px] font-medium ${linkMsg.startsWith("Link created") || linkMsg.startsWith("Copied") ? "text-emerald-400" : "text-red-400"}`}>{linkMsg}</p>
         )}
         {sortedLinks.length > 0 && (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-line border-t border-line">
             {sortedLinks.map((l) => {
               const status = l._status;
               return (
                 <li key={l.id} className="flex items-center gap-2 py-2">
                   <span className="flex-1 min-w-0 truncate">
-                    <span className="text-xs font-semibold text-slate-800">{getTeam(l.teamId).shortName}</span>
-                    <span className="text-[10px] text-slate-500 ml-1.5">{l.uses || 0}{l.maxUses != null ? `/${l.maxUses}` : ""} uses · expires {l._expiryLabel}</span>
+                    <span className="block text-sm font-semibold text-white">{getTeam(l.teamId).shortName}</span>
+                    <span className="block text-xs text-zinc-400 tabular-nums truncate">{l.uses || 0}{l.maxUses != null ? `/${l.maxUses}` : ""} uses · expires {l._expiryLabel}</span>
                   </span>
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-md flex-shrink-0" style={status === "Active" ? { backgroundColor: COLORS.success + "1A", color: COLORS.success } : { backgroundColor: "#fee2e2", color: "#dc2626" }}>{status}</span>
+                  <span className={`text-xs font-semibold px-2 py-1 rounded-full flex-shrink-0 ${status === "Active" ? "bg-emerald-500/15 text-emerald-300" : "bg-red-500/15 text-red-300"}`}>{status}</span>
                   {status === "Active" && (
-                    <button onClick={() => copyLink(`${window.location.origin}/?invite=${l.code || l.id}`)} aria-label="Copy invite link" className="min-h-[44px] text-xs font-bold px-3 rounded-lg bg-slate-100 text-slate-700 flex items-center gap-1 flex-shrink-0">
-                      <Copy className="w-3 h-3" /> Copy
+                    <button onClick={() => copyLink(`${window.location.origin}/?invite=${l.code || l.id}`)} aria-label="Copy invite link" className="press min-h-11 text-[13px] font-semibold px-3 rounded-xl bg-ink-800 border border-line text-white hover:bg-ink-700 flex items-center gap-1.5 flex-shrink-0">
+                      <Copy className="w-4 h-4" /> Copy
                     </button>
                   )}
-                  <button onClick={() => { if (confirm("Revoke this invite link? Anyone who hasn't joined yet won't be able to use it.")) removeInviteLink(l.id).catch(reportError("Couldn't revoke the link")); }} title="Revoke link" aria-label="Revoke link" className="w-11 h-11 -my-2 -mr-2 flex items-center justify-center text-slate-400 hover:text-red-500 flex-shrink-0">
-                    <Trash2 className="w-3.5 h-3.5" />
+                  <button onClick={() => { if (confirm("Revoke this invite link? Anyone who hasn't joined yet won't be able to use it.")) removeInviteLink(l.id).catch(reportError("Couldn't revoke the link")); }} title="Revoke link" aria-label="Revoke link" className="press w-11 h-11 -mr-2 rounded-xl flex items-center justify-center text-zinc-400 hover:text-red-400 flex-shrink-0">
+                    <Trash2 className="w-[18px] h-[18px]" />
                   </button>
                 </li>
               );
@@ -1019,9 +1010,9 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
       </div>
 
       {rosterTotal === 0 ? (
-        <p className="text-sm text-slate-400 italic text-center py-3">No players on the roster yet.</p>
+        <p className="text-sm text-zinc-400 text-center py-6 bg-ink-850 border border-line rounded-2xl">No players on the roster yet. Add an email or share an invite link.</p>
       ) : (
-        <ul className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+        <ul className="bg-ink-850 rounded-2xl border border-line overflow-hidden">
           {invites.map((inv, i) => {
             const role = inv.role || "player";
             const isSelf = inv.email === user.email;
@@ -1035,11 +1026,11 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
               }
             };
             return (
-              <li key={inv.id} className={`flex items-center gap-2 px-3 py-2.5 ${i < rosterTotal - 1 ? "border-b border-slate-100" : ""}`}>
-                <span className="truncate flex-1">
+              <li key={inv.id} className={`flex items-center gap-2 pl-4 pr-3 min-h-14 py-1.5 ${i < rosterTotal - 1 ? "border-b border-line" : ""}`}>
+                <span className="min-w-0 flex-1">
                   {nameByEmail[inv.email]
-                    ? <><span className="text-xs font-semibold text-slate-800">{nameByEmail[inv.email]}</span><span className="text-[10px] text-slate-500 ml-1.5">{inv.email}</span></>
-                    : <span className="text-xs font-mono text-slate-700">{inv.email}</span>}
+                    ? <><span className="block text-sm font-semibold text-white truncate">{nameByEmail[inv.email]}</span><span className="block text-xs text-zinc-400 truncate">{inv.email}</span></>
+                    : <span className="block text-sm text-zinc-200 truncate">{inv.email}</span>}
                 </span>
                 {/* Role is org-admin-only (decision 2026-11-08): a team
                     coach sees the badge but can't promote/demote anyone.
@@ -1049,8 +1040,8 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
                 ) : (
                   <RoleBadge role={role} />
                 )}
-                <button onClick={() => { if (confirm(`Remove ${inv.email} from the roster? They won't be able to sign up with this invite.`)) Promise.resolve(removeInvite(inv.id)).catch(reportError("Couldn't remove the invite")); }} disabled={isSelf} title={isSelf ? "You can't remove yourself." : `Remove ${inv.email}`} aria-label={`Remove ${inv.email}`} className="w-11 h-11 -my-2 -mr-2 flex items-center justify-center text-slate-400 hover:text-red-500 disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0">
-                  <Trash2 className="w-3.5 h-3.5" />
+                <button onClick={() => { if (confirm(`Remove ${inv.email} from the roster? They won't be able to sign up with this invite.`)) Promise.resolve(removeInvite(inv.id)).catch(reportError("Couldn't remove the invite")); }} disabled={isSelf} title={isSelf ? "You can't remove yourself." : `Remove ${inv.email}`} aria-label={`Remove ${inv.email}`} className="press w-11 h-11 -mr-1 rounded-xl flex items-center justify-center text-zinc-400 hover:text-red-400 disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0">
+                  <Trash2 className="w-[18px] h-[18px]" />
                 </button>
               </li>
             );
@@ -1062,13 +1053,13 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
           {linkJoiners.map((u, j) => {
             const displayName = (u.name || "").trim();
             return (
-              <li key={u.id} className={`flex items-center gap-2 px-3 py-2.5 ${j < linkJoiners.length - 1 ? "border-b border-slate-100" : ""}`}>
-                <span className="truncate flex-1">
+              <li key={u.id} className={`flex items-center gap-2 pl-4 pr-3 min-h-14 py-1.5 ${j < linkJoiners.length - 1 ? "border-b border-line" : ""}`}>
+                <span className="min-w-0 flex-1">
                   {displayName
-                    ? <><span className="text-xs font-semibold text-slate-800">{displayName}</span>{u.email ? <span className="text-[10px] text-slate-500 ml-1.5">{u.email}</span> : null}</>
-                    : <span className="text-xs font-mono text-slate-700">{u.email}</span>}
+                    ? <><span className="block text-sm font-semibold text-white truncate">{displayName}</span>{u.email ? <span className="block text-xs text-zinc-400 truncate">{u.email}</span> : null}</>
+                    : <span className="block text-sm text-zinc-200 truncate">{u.email}</span>}
                 </span>
-                <span title="Joined through an invite link." className="text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-md flex-shrink-0" style={{ backgroundColor: COLORS.accentSoft, color: COLORS.accent }}>Via link</span>
+                <span title="Joined through an invite link." className="text-xs font-semibold px-2 py-1 rounded-md flex-shrink-0 bg-brand/25 text-brand-text">Via link</span>
                 {isOrgAdmin && setUserRoleAndTeams && u.id !== user.uid && u.role !== "orgAdmin" ? (
                   <RoleSelect role={u.role || "player"} label={displayName || u.email} onChange={async (next) => {
                     if (next === (u.role || "player")) return;
@@ -1079,8 +1070,8 @@ export const RosterInvitesPage = ({ user, isOrgAdmin = false, invites = [], addI
                   }} />
                 ) : <RoleBadge role={u.role || "player"} />}
                 {isOrgAdmin && removeUser && u.id !== user.uid && (
-                  <button onClick={() => { if (confirm(`Remove ${displayName || u.email} from the team? They'll lose access until invited again.`)) Promise.resolve(removeUser(u.id)).catch(reportError("Couldn't remove the player")); }} aria-label={`Remove ${displayName || u.email}`} className="w-11 h-11 -my-2 -mr-2 flex items-center justify-center text-slate-400 hover:text-red-500 flex-shrink-0">
-                    <Trash2 className="w-3.5 h-3.5" />
+                  <button onClick={() => { if (confirm(`Remove ${displayName || u.email} from the team? They'll lose access until invited again.`)) Promise.resolve(removeUser(u.id)).catch(reportError("Couldn't remove the player")); }} aria-label={`Remove ${displayName || u.email}`} className="press w-11 h-11 -mr-1 rounded-xl flex items-center justify-center text-zinc-400 hover:text-red-400 flex-shrink-0">
+                    <Trash2 className="w-[18px] h-[18px]" />
                   </button>
                 )}
               </li>
@@ -1132,35 +1123,38 @@ export const AnnouncementsPage = ({ announcements = [], addAnnouncement, updateA
   const sorted = [...announcements].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
 
   return (
-    <div className="pt-4 pb-6 px-5 space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h3 className="text-base font-bold text-slate-900">Announcements</h3>
-          <p className="text-xs text-slate-500 mt-0.5">{announcements.length} post{announcements.length === 1 ? "" : "s"} · pinned first</p>
+    <div className="pt-4 pb-6 px-4 space-y-3">
+      <div className="flex items-end justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-display text-[32px] text-white">Announcements</h3>
+          <p className="text-[13px] text-zinc-400 mt-1.5 tabular-nums">{announcements.length} post{announcements.length === 1 ? "" : "s"} · pinned first</p>
         </div>
-        <button onClick={() => { setEditingAnnouncementId(null); setForm({ title: "", body: "" }); setAdding(!adding); }} className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full text-white flex items-center gap-1 flex-shrink-0" style={{ backgroundColor: COLORS.primary }}><Plus className="w-3 h-3" /> Post</button>
+        <button onClick={() => { setEditingAnnouncementId(null); setForm({ title: "", body: "" }); setAdding(!adding); }} aria-expanded={adding} className={`${BTN_PRIMARY} flex-shrink-0`}><Plus className="w-4 h-4" /> Post</button>
       </div>
       {adding && (
-        <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
-          <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Announcement title" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-          <AutoGrowTextarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder="Details…" minRows={2} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-          <div className="flex gap-2"><button onClick={cancelEdit} className="flex-1 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600">Cancel</button><button onClick={add} className="flex-1 py-2 rounded-full text-xs font-bold text-white" style={{ backgroundColor: COLORS.primary }}>{editingAnnouncementId ? "Save Changes" : "Post to Team"}</button></div>
+        <div className="bg-ink-850 rounded-2xl p-4 border border-line space-y-2 animate-rise-in">
+          <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Announcement title" aria-label="Announcement title" className={`${INPUT} font-semibold`} />
+          <AutoGrowTextarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder="Details…" minRows={2} aria-label="Details" className={`${INPUT} py-2`} />
+          <div className="flex gap-2 pt-1"><button onClick={cancelEdit} className={`${BTN_SECONDARY} flex-1`}>Cancel</button><button onClick={add} className={`${BTN_PRIMARY} flex-1`}>{editingAnnouncementId ? "Save Changes" : "Post to Team"}</button></div>
         </div>
       )}
       <ul className="space-y-2.5">
         {sorted.map((a) => (
-          <li key={a.id} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1">{a.pinned && <Pin className="w-3 h-3 flex-shrink-0" style={{ color: COLORS.accent }} />}<h4 className="font-semibold text-slate-900 text-sm">{a.title}</h4></div>
-                <p className="text-xs text-slate-500 leading-snug">{a.body}</p><span className="text-[10px] text-slate-500 font-medium">{formatAgo(a.createdAt)}</span>
+          <li key={a.id} className={`relative bg-ink-850 rounded-2xl pl-4 pr-2 py-3 border overflow-hidden ${a.pinned ? "border-brand-bright/40" : "border-line"}`}>
+            {a.pinned && <span className="absolute left-0 inset-y-0 w-1 bg-brand-bright" aria-hidden="true" />}
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex-1 min-w-0 pt-1">
+                {a.pinned && <div className="flex items-center gap-1 mb-1 text-xs font-semibold text-brand-text"><Pin className="w-3.5 h-3.5" /> Pinned</div>}
+                <h4 className="font-semibold text-white text-[15px] leading-snug">{a.title}</h4>
+                {a.body && <p className="text-sm text-zinc-300 leading-relaxed mt-1 whitespace-pre-wrap">{a.body}</p>}
+                <span className="block text-xs text-zinc-400 mt-1.5">{formatAgo(a.createdAt)}</span>
               </div>
-              <div className="flex flex-col -my-2 -mr-2"><button onClick={() => togglePin(a.id, a.pinned)} aria-label={a.pinned ? "Unpin" : "Pin to top"} aria-pressed={!!a.pinned} className="w-11 h-11 flex items-center justify-center hover:text-orange-500" style={{ color: a.pinned ? COLORS.accent : "#94a3b8" }}><Pin className="w-4 h-4" /></button><button onClick={() => startEdit(a)} aria-label="Edit announcement" className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600"><Pencil className="w-4 h-4" /></button><button onClick={() => del(a.id)} aria-label="Delete announcement" className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button></div>
+              <div className="flex flex-col -my-1"><button onClick={() => togglePin(a.id, a.pinned)} aria-label={a.pinned ? "Unpin" : "Pin to top"} aria-pressed={!!a.pinned} className={`press w-11 h-11 rounded-xl flex items-center justify-center hover:bg-ink-800 ${a.pinned ? "text-brand-text" : "text-zinc-400 hover:text-white"}`}><Pin className="w-[18px] h-[18px]" /></button><button onClick={() => startEdit(a)} aria-label="Edit announcement" className="press w-11 h-11 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-ink-800"><Pencil className="w-[18px] h-[18px]" /></button><button onClick={() => del(a.id)} aria-label="Delete announcement" className="press w-11 h-11 rounded-xl flex items-center justify-center text-zinc-400 hover:text-red-400 hover:bg-ink-800"><Trash2 className="w-[18px] h-[18px]" /></button></div>
             </div>
           </li>
         ))}
       </ul>
-      {isLoading(announcements) ? <LoadingNote /> : sorted.length === 0 && <p className="text-sm text-slate-400 italic text-center py-4">No announcements yet — post the first one.</p>}
+      {isLoading(announcements) ? <SkelList rows={3} avatar={false} /> : sorted.length === 0 && <p className="text-sm text-zinc-400 text-center py-8 bg-ink-850 border border-line rounded-2xl">No announcements yet — post the first one.</p>}
     </div>
   );
 };
@@ -1171,10 +1165,10 @@ export const AnnouncementsPage = ({ announcements = [], addAnnouncement, updateA
 // folders stay per-team.
 export const DocumentsPage = ({ user, documents = [], rosterCount = 0, roster = [], onRemind, onUpload, onDelete, onSign }) => {
   return (
-    <div className="pt-4 pb-6 px-5">
-      <div className="mb-3">
-        <h3 className="text-base font-bold text-slate-900">Documents</h3>
-        <p className="text-xs text-slate-500 mt-0.5">Handbooks, itineraries &amp; forms — {documents.length} file{documents.length === 1 ? "" : "s"}</p>
+    <div className="pt-4 pb-6 px-4">
+      <div className="mb-4">
+        <h3 className="font-display text-[32px] text-white">Documents</h3>
+        <p className="text-[13px] text-zinc-400 mt-1.5">Handbooks, itineraries &amp; forms — {documents.length} file{documents.length === 1 ? "" : "s"}</p>
       </div>
       <DocumentsSection user={user} documents={documents} isAdmin rosterCount={rosterCount} roster={roster} onRemind={onRemind} onUpload={onUpload} onDelete={onDelete} onSign={onSign} groupByType hideHeader />
     </div>
@@ -1222,8 +1216,8 @@ export const CoachCenterPage = ({ initialView = null, liveGameCount = 0, practic
   if (view) {
     return (
       <div>
-        <div className="px-5 pt-4 pb-1">
-          {!(view === "stats" && gameOpen) && <button onClick={() => setView(null)} className="text-xs font-semibold text-slate-500 flex items-center gap-1"><ChevronLeft className="w-3 h-3" /> Coach Center</button>}
+        <div className="px-4 pt-2">
+          {!(view === "stats" && gameOpen) && <button onClick={() => setView(null)} className="press min-h-11 -ml-1 pr-2 text-sm font-semibold text-zinc-300 hover:text-white flex items-center gap-1"><ChevronLeft className="w-5 h-5" /> Coach Center</button>}
         </div>
         {view === "practice" && <PracticePage {...practiceProps} />}
         {view === "gameday" && <GameDayPage {...gameDayProps} />}
@@ -1236,22 +1230,23 @@ export const CoachCenterPage = ({ initialView = null, liveGameCount = 0, practic
     );
   }
   return (
-    <div className="pt-5 pb-6 px-5">
-      <div className="grid grid-cols-2 gap-2.5">
+    <div className="pt-4 pb-6 px-4">
+      <div className="grid grid-cols-2 gap-3">
         {tiles.map((t) => {
           const Icon = t.icon;
           return (
-            <button key={t.id} onClick={() => setView(t.id)} className={`rounded-2xl p-4 shadow-sm flex flex-col items-start gap-2.5 text-left ${t.highlight ? "text-white" : "bg-white border border-slate-100"}`} style={t.highlight ? { backgroundColor: COLORS.primary } : {}}>
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${t.highlight ? "bg-white/15" : ""}`} style={t.highlight ? {} : { backgroundColor: COLORS.accentSoft }}>
-                <Icon className="w-5 h-5" style={{ color: t.highlight ? "#fff" : COLORS.accent }} />
+            <button key={t.id} onClick={() => setView(t.id)} className={`press relative overflow-hidden rounded-2xl p-4 flex flex-col items-start gap-3 text-left bg-ink-850 border hover:bg-ink-800 ${t.highlight ? "border-brand-bright" : "border-line"}`}>
+              {t.highlight && <span className="absolute -right-6 -top-3 w-20 h-1.5 bg-brand-bright rotate-[-28deg]" aria-hidden="true" />}
+              <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${t.highlight ? "bg-brand text-white" : "bg-ink-800 border border-line text-brand-text"}`}>
+                <Icon className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <div className={`font-bold text-sm leading-tight ${t.highlight ? "" : "text-slate-900"}`}>{t.label}</div>
-                <div className={`text-[11px] leading-snug mt-0.5 ${t.highlight ? "text-white/70" : "text-slate-500"}`}>{t.sub}</div>
+                <div className="font-display text-[21px] text-white break-words">{t.label}</div>
+                <div className="text-[13px] leading-snug mt-1.5 text-zinc-400">{t.sub}</div>
               </div>
               <div className="flex flex-wrap gap-1 mt-auto">
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${t.highlight ? "bg-white/15 text-white" : "bg-slate-100 text-slate-600"}`}>{t.badge}</span>
-                {t.alert && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-600">{t.alert}</span>}
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums ${t.highlight ? "bg-brand text-white" : "bg-ink-800 text-zinc-300"}`}>{t.badge}</span>
+                {t.alert && <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-brand/30 text-brand-text inline-flex items-center gap-1 tabular-nums">{t.id === "stats" && <span className="w-1.5 h-1.5 rounded-full bg-brand-bright animate-pulse" aria-hidden="true" />}{t.alert}</span>}
               </div>
             </button>
           );

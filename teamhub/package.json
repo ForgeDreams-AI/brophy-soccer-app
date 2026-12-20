@@ -1,7 +1,7 @@
 {
   "name": "teamhub",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.0.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:rules": "npx -y firebase-tools@14 emulators:exec --only firestore,storage --project demo-brophy \"vitest run --config vitest.rules.config.js\"",
-    "test:e2e": "npx -y firebase-tools@14 emulators:exec --only auth,firestore,storage --project demo-brophy \"node e2e/run.mjs\""
+    "test:e2e": "npx -y firebase-tools@14 emulators:exec --only auth,firestore,storage --project demo-brophy \"node e2e/run.mjs\"",
+    "shots": "node e2e/shots-run.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.1",

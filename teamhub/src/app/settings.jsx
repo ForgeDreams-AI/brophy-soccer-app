@@ -1,7 +1,7 @@
 // Split out of TeamHubRoles.jsx (F81). Area: settings.
 // Every top-level declaration here is exported for the other app modules.
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Compass, Eye, RefreshCw, Smartphone, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Camera, Check, Compass, Eye, LogOut, RefreshCw, Smartphone, X } from "lucide-react";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { getDownloadURL } from "firebase/storage";
@@ -10,7 +10,7 @@ import { toast } from "../lib/toast";
 import { DEFAULT_TEAM_ID, TEAMS, getTeamShortName, isValidTeamId } from "../data/teams";
 import { BUILD_ID, APP_VERSION } from "../lib/appVersion";
 import { NotificationPrefs } from "./home";
-import { Avatar, COLORS, deleteStorageFile, signOutUser, uploadFacePhoto } from "./shared";
+import { Avatar, BTN_PRIMARY, BTN_SECONDARY, BrandBackdrop, COLORS, INPUT, Sheet, deleteStorageFile, signOutUser, uploadFacePhoto } from "./shared";
 
 
 /* ─── SETTINGS MODAL ─── */
@@ -68,12 +68,7 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
         || window.navigator?.standalone === true);
   const needsIOSInstall = isIOS && !isStandalone;
 
-  // Escape closes Settings, like any dialog.
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  // Escape closes Settings, like any dialog (handled by Sheet).
 
   const saveName = async () => {
     const name = nameInput.replace(/\s+/g, " ").trim();
@@ -123,7 +118,7 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
     try {
       const checks = await pushDiagnostics(user.uid);
       const allOk = checks.every((c) => c.ok || c.label === "App icon number supported");
-      if (!allOk) { setTest({ busy: false, checks, note: "Fix the first ✗ above, then try again." }); return; }
+      if (!allOk) { setTest({ busy: false, checks, note: "Fix the first failed check above, then try again." }); return; }
       setPushOn(true);
       setTest({ busy: true, checks, note: "Sending… lock your phone or leave the app to see it." });
       const result = await sendTestPush(user.uid);
@@ -186,22 +181,21 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
   const roleBadgeStyle = (role) => role === "orgAdmin"
     ? { backgroundColor: COLORS.primary, color: "white" }
     : role === "admin"
-    ? { backgroundColor: COLORS.accent, color: "#fff" }
-    : { backgroundColor: COLORS.bg, color: COLORS.textSecondary, border: `1px solid ${COLORS.border}` };
+    ? { backgroundColor: "rgba(152,0,0,0.25)", color: "#ff5a66", border: "1px solid rgba(224,32,47,0.35)" }
+    : { backgroundColor: "#1b1b1f", color: "#d4d4d8", border: "1px solid rgba(255,255,255,0.14)" };
+  // Selected / not-selected chip (role and team pickers).
+  const CHIP_ON = { backgroundColor: COLORS.primary, color: "white", border: "1px solid transparent" };
+  const CHIP_OFF = { backgroundColor: "#1b1b1f", color: "#d4d4d8", border: "1px solid rgba(255,255,255,0.14)" };
+  const sectionTitle = "text-[13px] font-semibold text-zinc-400 mb-2 px-1";
+  const card = "bg-ink-850 border border-line rounded-2xl";
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="settings-title" className="bg-white rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
-          <h3 id="settings-title" className="font-bold text-base text-slate-900">Settings</h3>
-          <button onClick={onClose} aria-label="Close settings" className="w-11 h-11 -mr-2 rounded-full bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
-        </div>
-
-        <div className="p-5 space-y-5">
+    <Sheet title="Settings" onClose={onClose} closeLabel="Close settings" z="z-50">
+        <div className="space-y-6 pt-1">
           {/* PROFILE */}
           <section>
-            <h4 className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 mb-2 px-1">Profile</h4>
-            <div className="bg-slate-50 rounded-2xl p-4 flex items-start gap-3">
+            <h4 className={sectionTitle}>Profile</h4>
+            <div className={`${card} p-4 flex items-center gap-4`}>
               <div className="relative flex-shrink-0">
                 <button
                   onClick={() => photoInputRef.current?.click()}
@@ -209,8 +203,8 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                   aria-label="Change profile photo"
                   className="relative block rounded-full disabled:opacity-60"
                 >
-                  <Avatar photoURL={photo} initials={user.initials} size={48} bg={COLORS.accentSoft} color={COLORS.primary} />
-                  <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center text-white shadow border-2 border-white" style={{ backgroundColor: COLORS.primary }}>
+                  <Avatar photoURL={photo} initials={user.initials} size={56} bg="rgba(152,0,0,0.25)" color="#ff5a66" />
+                  <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center text-white border-2 border-ink-850 bg-brand">
                     {photoBusy ? <span className="inline-block w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <Camera className="w-3 h-3" />}
                   </span>
                 </button>
@@ -227,43 +221,43 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                       placeholder="First and last name"
                       aria-label="Your name"
                       maxLength={60}
-                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200"
+                      className={INPUT}
                     />
                     {/* Shown here, next to the field: at the bottom of
                         Settings it was off-screen while typing. */}
-                    {err && <p className="text-[11px] text-red-600 font-medium leading-snug">{err}</p>}
+                    {err && <p className="text-[13px] text-red-400 font-medium leading-snug">{err}</p>}
                     <div className="flex gap-2">
-                      <button onClick={() => { setEditingName(false); setNameInput(user.name); setErr(""); }} disabled={savingName} className="flex-1 min-h-[44px] rounded-full bg-slate-200 text-xs font-bold text-slate-700 disabled:opacity-50">Cancel</button>
-                      <button onClick={saveName} disabled={savingName || !nameInput.trim()} className="flex-1 min-h-[44px] rounded-full text-xs font-bold text-white disabled:opacity-50" style={{ backgroundColor: COLORS.primary }}>{savingName ? "Saving…" : "Save"}</button>
+                      <button onClick={() => { setEditingName(false); setNameInput(user.name); setErr(""); }} disabled={savingName} className={`${BTN_SECONDARY} flex-1 !min-h-[44px]`}>Cancel</button>
+                      <button onClick={saveName} disabled={savingName || !nameInput.trim()} className={`${BTN_PRIMARY} flex-1 !min-h-[44px]`}>{savingName ? "Saving…" : "Save"}</button>
                     </div>
                   </div>
                 ) : (
                   <>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-slate-900 truncate">{user.name}</span>
-                      <button onClick={() => { setNameInput(user.name || ""); setErr(""); setEditingName(true); }} aria-label="Edit your name" className="min-h-[44px] -my-3 px-2 text-xs font-semibold text-slate-600 hover:text-slate-800 underline flex-shrink-0">Edit</button>
+                      <span className="font-display text-[26px] text-white truncate pt-0.5">{user.name}</span>
+                      <button onClick={() => { setNameInput(user.name || ""); setErr(""); setEditingName(true); }} aria-label="Edit your name" className="min-h-[44px] -my-3 px-2 text-[13px] font-semibold text-brand-text hover:text-white flex-shrink-0">Edit</button>
                     </div>
-                    <div className="text-[11px] text-slate-500 truncate font-mono">{user.email}</div>
+                    <div className="text-[13px] text-zinc-400 truncate">{user.email}</div>
                   </>
                 )}
               </div>
             </div>
-            {photoErr && <p className="text-xs text-red-600 leading-snug px-1 mt-2">{photoErr}</p>}
+            {photoErr && <p className="text-[13px] text-red-400 leading-snug px-1 mt-2">{photoErr}</p>}
           </section>
 
           {/* TEAM & ROLE */}
           <section>
-            <h4 className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 mb-2 px-1">Team &amp; Role</h4>
-            <div className="bg-slate-50 rounded-2xl p-4 space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-[0.14em] px-2 py-0.5 rounded-md" style={roleBadgeStyle(user.role)}>
+            <h4 className={sectionTitle}>Team &amp; Role</h4>
+            <div className={`${card} p-4 space-y-2`}>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[12px] font-semibold px-2.5 py-1 rounded-full" style={roleBadgeStyle(user.role)}>
                   {ROLE_LABELS[user.role] || "Player"}
                 </span>
-                <span className="text-xs text-slate-600">
+                <span className="text-[14px] text-zinc-200">
                   {myTeams.map((t) => getTeamShortName(t)).join(" · ") || "No team assigned yet"}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 leading-snug">
+              <p className="text-[13px] text-zinc-400 leading-snug">
                 Only the program admin can change your role or teams. A player can be on more than one team; a coach coaches the team (or teams) they are assigned to.
               </p>
             </div>
@@ -272,22 +266,23 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
           {/* PEOPLE & ROLES — org admin only */}
           {isOrgAdmin && (
             <section>
-              <h4 className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 mb-2 px-1">People &amp; Roles</h4>
-              <div className="bg-slate-50 rounded-2xl p-4 space-y-3">
-                <p className="text-[11px] text-slate-500 leading-snug">
+              <h4 className={sectionTitle}>People &amp; Roles</h4>
+              <div className={`${card} p-4 space-y-3`}>
+                <p className="text-[13px] text-zinc-400 leading-snug">
                   Promote or demote anyone, and assign which team (or teams) a coach coaches. Team coaches can&apos;t change roles — only you can.
                 </p>
                 <input
                   value={roleSearch}
                   onChange={(e) => setRoleSearch(e.target.value)}
                   placeholder="Search by name or email…"
-                  className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200 bg-white"
+                  aria-label="Search people"
+                  className={INPUT}
                 />
-                {editMsg && <p className="text-[11px] text-green-700 font-semibold bg-green-50 border border-green-100 rounded-lg px-3 py-2">{editMsg}</p>}
+                {editMsg && <p className="text-[13px] text-emerald-300 font-medium bg-emerald-500/15 border border-emerald-500/30 rounded-xl px-3 py-2">{editMsg}</p>}
                 {filteredUsers.length === 0 ? (
-                  <p className="text-xs text-slate-500 italic text-center py-2">{roleSearch ? "No one matches that search." : "No signed-in users yet."}</p>
+                  <p className="text-[14px] text-zinc-400 text-center py-3">{roleSearch ? "No one matches that search." : "No signed-in users yet."}</p>
                 ) : (
-                  <ul className="bg-white border border-slate-100 rounded-xl divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                  <ul className="bg-ink-900 border border-line rounded-xl divide-y divide-line max-h-80 overflow-y-auto">
                     {filteredUsers.map((u) => {
                       const isSelf = u.id === user.uid;
                       const editing = editingUid === u.id;
@@ -295,22 +290,22 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                       return (
                         <li key={u.id} className="px-3 py-2.5">
                           <div className="flex items-center gap-3">
-                            <Avatar photoURL={u.photoURL} initials={u.initials} size={36} bg={COLORS.accentSoft} color={COLORS.primary} />
+                            <Avatar photoURL={u.photoURL} initials={u.initials} size={40} bg="rgba(152,0,0,0.25)" color="#ff5a66" />
                             <div className="flex-1 min-w-0">
-                              <div className="text-sm font-semibold text-slate-900 truncate">
+                              <div className="text-[15px] font-semibold text-white truncate">
                                 {u.name || u.email}
-                                {isSelf && <span className="ml-1.5 text-[10px] font-bold text-slate-500 uppercase">You</span>}
+                                {isSelf && <span className="ml-1.5 text-[12px] font-medium text-zinc-400">(you)</span>}
                               </div>
-                              <div className="text-[11px] text-slate-500 truncate font-mono">{u.email}</div>
-                              <div className="flex flex-wrap items-center gap-1 mt-1">
-                                <span className="text-[10px] font-black uppercase tracking-[0.12em] px-2 py-0.5 rounded-md" style={roleBadgeStyle(u.role)}>
+                              <div className="text-[12px] text-zinc-400 truncate">{u.email}</div>
+                              <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={roleBadgeStyle(u.role)}>
                                   {ROLE_LABELS[u.role] || "Player"}
                                 </span>
                                 {u.role === "player" && !u.photoURL && (
-                                  <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md bg-amber-100 text-amber-700">No photo</span>
+                                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">No photo</span>
                                 )}
                                 {teams.map((t) => (
-                                  <span key={t} className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">{getTeamShortName(t)}</span>
+                                  <span key={t} className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-ink-800 border border-line text-zinc-300">{getTeamShortName(t)}</span>
                                 ))}
                               </div>
                             </div>
@@ -318,26 +313,24 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                               <button
                                 onClick={() => (editing ? setEditingUid(null) : openEditor(u))}
                                 aria-expanded={editing}
-                                className="min-h-[44px] px-2 text-xs font-bold text-slate-600 underline flex-shrink-0"
+                                className="min-h-[44px] px-2 text-[13px] font-semibold text-brand-text hover:text-white flex-shrink-0"
                               >
                                 {editing ? "Close" : "Manage"}
                               </button>
                             )}
                           </div>
                           {editing && (
-                            <div className="mt-3 pt-3 border-t border-slate-100 space-y-3">
+                            <div className="mt-3 pt-3 border-t border-line space-y-3">
                               <div>
-                                <div className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500 mb-1.5">Role</div>
+                                <div className="text-[13px] font-semibold text-zinc-400 mb-2">Role</div>
                                 <div className="grid grid-cols-2 gap-1.5">
                                   {["player", "statistician", "admin", "orgAdmin"].map((r) => (
                                     <button
                                       key={r}
                                       onClick={() => setEditRole(r)}
                                       aria-pressed={editRole === r}
-                                      className="flex-1 min-h-[44px] rounded-full text-xs font-bold disabled:opacity-50"
-                                      style={editRole === r
-                                        ? { backgroundColor: COLORS.primary, color: "white" }
-                                        : { backgroundColor: COLORS.bg, color: COLORS.textSecondary, border: `1px solid ${COLORS.border}` }}
+                                      className="press flex-1 min-h-[44px] rounded-xl text-[13px] font-semibold disabled:opacity-50"
+                                      style={editRole === r ? CHIP_ON : CHIP_OFF}
                                     >
                                       {ROLE_LABELS[r]}
                                     </button>
@@ -345,9 +338,9 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                                 </div>
                               </div>
                               <div>
-                                <div className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500 mb-1.5">Teams</div>
+                                <div className="text-[13px] font-semibold text-zinc-400 mb-2">Teams</div>
                                 {editRole === "orgAdmin" ? (
-                                  <p className="text-[11px] text-slate-500">Org admins see all three teams — JVB, JVA, and Varsity.</p>
+                                  <p className="text-[13px] text-zinc-400">Org admins see all three teams — JVB, JVA, and Varsity.</p>
                                 ) : (
                                   <div className="flex flex-wrap gap-1.5">
                                     {TEAMS.map((t) => {
@@ -357,10 +350,8 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                                           key={t.id}
                                           onClick={() => toggleEditTeam(t.id)}
                                           aria-pressed={on}
-                                          className="min-h-[44px] px-4 rounded-full text-xs font-bold"
-                                          style={on
-                                            ? { backgroundColor: COLORS.primary, color: "white" }
-                                            : { backgroundColor: COLORS.bg, color: COLORS.textSecondary, border: `1px solid ${COLORS.border}` }}
+                                          className="press min-h-[44px] px-5 rounded-full font-display text-[18px] pt-0.5"
+                                          style={on ? CHIP_ON : CHIP_OFF}
                                         >
                                           {t.shortName}
                                         </button>
@@ -369,14 +360,13 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                                   </div>
                                 )}
                               </div>
-                              {editErr && <p className="text-[11px] text-red-500 font-medium">{editErr}</p>}
+                              {editErr && <p className="text-[13px] text-red-400 font-medium">{editErr}</p>}
                               <div className="flex gap-2">
-                                <button onClick={() => setEditingUid(null)} disabled={editBusy} className="flex-1 min-h-[44px] rounded-full bg-slate-200 text-xs font-bold text-slate-700 disabled:opacity-50">Cancel</button>
+                                <button onClick={() => setEditingUid(null)} disabled={editBusy} className={`${BTN_SECONDARY} flex-1 !min-h-[44px]`}>Cancel</button>
                                 <button
                                   onClick={() => saveEditor(u)}
                                   disabled={editBusy || (editRole !== "orgAdmin" && editTeams.length === 0)}
-                                  className="flex-1 min-h-[44px] rounded-full text-xs font-bold text-white disabled:opacity-50"
-                                  style={{ backgroundColor: COLORS.primary }}
+                                  className={`${BTN_PRIMARY} flex-1 !min-h-[44px]`}
                                 >
                                   {editBusy ? "Saving…" : "Save changes"}
                                 </button>
@@ -394,26 +384,26 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
 
           {/* NOTIFICATIONS */}
           <section>
-            <h4 className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 mb-2 px-1">Notifications</h4>
+            <h4 className={sectionTitle}>Notifications</h4>
             {needsIOSInstall ? (
-              <div className="bg-slate-50 rounded-2xl p-4 space-y-2">
-                <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5"><Smartphone className="w-4 h-4 text-slate-500" aria-hidden="true" /> Install for notifications</div>
-                <p className="text-[11px] text-slate-600 leading-relaxed">
+              <div className={`${card} p-4 space-y-2`}>
+                <div className="text-[15px] font-semibold text-white flex items-center gap-2"><Smartphone className="w-[18px] h-[18px] text-zinc-400" aria-hidden="true" /> Install for notifications</div>
+                <p className="text-[13px] text-zinc-300 leading-relaxed">
                   On iPhone, push notifications only work when the app is installed to your home screen.
                 </p>
-                <ol className="text-[11px] text-slate-700 leading-relaxed pl-4 list-decimal space-y-1">
+                <ol className="text-[13px] text-zinc-200 leading-relaxed pl-4 list-decimal space-y-1 marker:text-zinc-500">
                   <li>Tap the <span className="font-semibold">Share</span> button in Safari's toolbar (square with arrow).</li>
                   <li>Scroll down and tap <span className="font-semibold">Add to Home Screen</span>.</li>
                   <li>Open the app from your home screen icon and come back here.</li>
                 </ol>
               </div>
             ) : !notificationsSupported() ? (
-              <div className="bg-slate-50 rounded-2xl p-4 text-xs text-slate-500 italic">Push notifications aren't supported in this browser.</div>
+              <div className={`${card} p-4 text-[14px] text-zinc-400`}>Push notifications aren't supported in this browser.</div>
             ) : (
-              <div className="bg-slate-50 rounded-2xl p-4 flex items-center gap-3">
+              <div className={`${card} p-4 flex items-center gap-3`}>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-bold text-slate-900">Push notifications</div>
-                  <div className="text-[11px] text-slate-500 leading-snug">
+                  <div className="text-[15px] font-semibold text-white">Push notifications</div>
+                  <div className="text-[13px] text-zinc-400 leading-snug">
                     {denied
                       ? "Blocked. Allow in your browser's site settings, then refresh."
                       : pushOn
@@ -427,31 +417,29 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
                   role="switch"
                   aria-checked={pushOn}
                   aria-label="Push notifications"
-                  className="min-h-[44px] text-xs font-bold px-4 rounded-full disabled:opacity-50 flex-shrink-0"
-                  style={pushOn
-                    ? { backgroundColor: COLORS.bg, color: COLORS.textSecondary, border: `1px solid ${COLORS.border}` }
-                    : { backgroundColor: COLORS.primary, color: "white" }}
+                  className="press min-h-[44px] text-[13px] font-semibold px-4 rounded-xl disabled:opacity-50 flex-shrink-0"
+                  style={pushOn ? CHIP_OFF : CHIP_ON}
                 >
                   {pushBusy ? "…" : pushOn ? "Turn off" : "Turn on"}
                 </button>
               </div>
             )}
             {!needsIOSInstall && notificationsSupported() && (
-              <div className="mt-2 bg-slate-50 rounded-2xl p-4 space-y-2">
-                <button onClick={runTest} disabled={test?.busy} className="w-full min-h-[44px] rounded-full text-xs font-bold text-white disabled:opacity-60" style={{ backgroundColor: COLORS.primary }}>
+              <div className={`mt-2 ${card} p-4 space-y-3`}>
+                <button onClick={runTest} disabled={test?.busy} className={`${BTN_SECONDARY} w-full !min-h-[44px]`}>
                   {test?.busy ? "Testing…" : "Send me a test notification"}
                 </button>
                 {test?.checks?.length > 0 && (
                   <ul className="space-y-1">
                     {test.checks.map((c) => (
-                      <li key={c.label} className="text-[11px] leading-snug flex gap-1.5">
-                        <span className={c.ok ? "text-emerald-600 font-black" : "text-red-500 font-black"}>{c.ok ? "✓" : "✗"}</span>
-                        <span className="text-slate-700">{c.label}{c.detail ? <span className="text-slate-500"> — {c.detail}</span> : null}</span>
+                      <li key={c.label} className="text-[13px] leading-snug flex gap-2">
+                        {c.ok ? <Check className="w-4 h-4 mt-px flex-shrink-0 text-emerald-400" aria-label="OK" /> : <X className="w-4 h-4 mt-px flex-shrink-0 text-red-400" aria-label="Failed" />}
+                        <span className="text-zinc-200">{c.label}{c.detail ? <span className="text-zinc-400"> — {c.detail}</span> : null}</span>
                       </li>
                     ))}
                   </ul>
                 )}
-                {test?.note && <p className="text-[11px] font-semibold text-slate-700 leading-snug">{test.note}</p>}
+                {test?.note && <p className="text-[13px] font-medium text-zinc-200 leading-snug">{test.note}</p>}
               </div>
             )}
             <NotificationPrefs user={user} />
@@ -459,18 +447,18 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
 
           {(onRefresh || onPreview) && (
             <section>
-              <h4 className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 mb-2 px-1">App</h4>
+              <h4 className={sectionTitle}>App</h4>
               <div className="space-y-2">
                 {onPreview && (
-                  <button onClick={onPreview} className="w-full bg-slate-50 rounded-2xl p-4 text-left flex items-center justify-between hover:bg-slate-100">
-                    <span><span className="block text-sm font-semibold text-slate-900">View as player</span><span className="block text-[11px] text-slate-500">See the app the way your players do</span></span>
-                    <Eye className="w-5 h-5 text-slate-500" aria-hidden="true" />
+                  <button onClick={onPreview} className={`press w-full ${card} min-h-[56px] px-4 py-3 text-left flex items-center justify-between gap-3 hover:bg-ink-800`}>
+                    <span><span className="block text-[15px] font-semibold text-white">View as player</span><span className="block text-[13px] text-zinc-400">See the app the way your players do</span></span>
+                    <Eye className="w-5 h-5 text-zinc-400 flex-shrink-0" aria-hidden="true" />
                   </button>
                 )}
                 {onRefresh && (
-                  <button onClick={onRefresh} className="w-full bg-slate-50 rounded-2xl p-4 text-left flex items-center justify-between hover:bg-slate-100">
-                    <span><span className="block text-sm font-semibold text-slate-900">Refresh</span><span className="block text-[11px] text-slate-500">Reload the latest from the server</span></span>
-                    <RefreshCw className="w-5 h-5 text-slate-500" aria-hidden="true" />
+                  <button onClick={onRefresh} className={`press w-full ${card} min-h-[56px] px-4 py-3 text-left flex items-center justify-between gap-3 hover:bg-ink-800`}>
+                    <span><span className="block text-[15px] font-semibold text-white">Refresh</span><span className="block text-[13px] text-zinc-400">Reload the latest from the server</span></span>
+                    <RefreshCw className="w-5 h-5 text-zinc-400 flex-shrink-0" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -480,33 +468,32 @@ export const SettingsModal = ({ user, onClose, onSignOut, onReplayTour, onRefres
           {/* ABOUT */}
           {onReplayTour && (
             <section>
-              <h4 className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 mb-2 px-1">Help</h4>
+              <h4 className={sectionTitle}>Help</h4>
               <div className="space-y-2">
-                <button onClick={onReplayTour} className="w-full bg-slate-50 rounded-2xl p-4 text-left flex items-center justify-between hover:bg-slate-100">
-                  <span className="text-sm font-semibold text-slate-900">Replay the welcome tour</span>
-                  <Compass className="w-5 h-5 text-slate-500" aria-hidden="true" />
+                <button onClick={onReplayTour} className={`press w-full ${card} min-h-[56px] px-4 py-3 text-left flex items-center justify-between gap-3 hover:bg-ink-800`}>
+                  <span className="text-[15px] font-semibold text-white">Replay the welcome tour</span>
+                  <Compass className="w-5 h-5 text-zinc-400 flex-shrink-0" aria-hidden="true" />
                 </button>
               </div>
             </section>
           )}
 
           <section>
-            <h4 className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 mb-2 px-1">About</h4>
-            <div className="bg-slate-50 rounded-2xl p-4 text-[11px] space-y-1.5">
-              <div className="flex justify-between"><span className="text-slate-500">App</span><span className="font-semibold text-slate-900">Brophy Soccer</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Version</span><span className="text-slate-700"><span className="font-semibold">{APP_VERSION}</span> <span className="font-mono text-[10px] text-slate-500">({String(BUILD_ID).slice(0, 7)})</span></span></div>
+            <h4 className={sectionTitle}>About</h4>
+            <div className={`${card} px-4 divide-y divide-line text-[14px]`}>
+              <div className="flex justify-between py-3"><span className="text-zinc-400">App</span><span className="font-semibold text-white">Brophy Soccer</span></div>
+              <div className="flex justify-between py-3"><span className="text-zinc-400">Version</span><span className="text-zinc-200"><span className="font-semibold tabular-nums">{APP_VERSION}</span> <span className="font-mono text-[12px] text-zinc-500">({String(BUILD_ID).slice(0, 7)})</span></span></div>
             </div>
           </section>
 
-          {err && !editingName && <p className="text-xs text-red-600 text-center px-1">{err}</p>}
+          {err && !editingName && <p className="text-[13px] text-red-400 text-center px-1">{err}</p>}
 
           {/* SIGN OUT */}
-          <button onClick={() => { onClose(); onSignOut(); }} className="w-full min-h-[44px] rounded-full text-sm font-bold text-red-600 border-2 border-red-100 hover:bg-red-50">
-            Sign out
+          <button onClick={() => { onClose(); onSignOut(); }} className="press w-full min-h-[48px] rounded-xl text-[15px] font-semibold text-red-400 bg-ink-850 border border-red-500/30 hover:bg-red-500/10 flex items-center justify-center gap-2">
+            <LogOut className="w-[18px] h-[18px]" aria-hidden="true" /> Sign out
           </button>
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 };
 
@@ -534,19 +521,19 @@ export const NameGate = ({ user, onDone }) => {
     catch (e) { setErr(e.message || "Couldn't save — try again."); setBusy(false); }
   };
   return (
-    <div className="min-h-screen min-h-dvh flex items-center justify-center px-6" style={{ backgroundColor: COLORS.primary }}>
-      <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-6 space-y-4">
-        <div className="text-center">
-          <img src="/brand/logo.png" alt="" className="w-12 h-12 object-contain mx-auto mb-2" />
-          <h2 className="text-lg font-bold text-slate-900">Add your name</h2>
-          <p className="text-xs text-slate-500 mt-1">So your coach and teammates know who's who on the roster.</p>
+    <BrandBackdrop>
+      <div className="w-full max-w-sm space-y-3 animate-rise-in">
+        <div className="text-center pb-3">
+          <img src="/brand/logo-white.png" alt="" className="w-14 h-14 object-contain mx-auto mb-5" />
+          <h2 className="font-display text-[44px] text-white">Add your name</h2>
+          <p className="text-[15px] text-zinc-300 mt-3">So your coach and teammates know who's who on the roster.</p>
         </div>
-        <input autoFocus value={first} onChange={(e) => { setFirst(e.target.value); setErr(""); }} placeholder="First name" aria-label="First name" autoComplete="given-name" maxLength={40} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-        <input value={last} onChange={(e) => { setLast(e.target.value); setErr(""); }} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Last name" aria-label="Last name" autoComplete="family-name" maxLength={40} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200" />
-        {err && <p role="alert" className="text-[11px] text-red-600 font-medium">{err}</p>}
-        <button onClick={save} disabled={busy || !first.trim() || !last.trim()} className="w-full min-h-[44px] rounded-full text-sm font-bold text-white disabled:opacity-40" style={{ backgroundColor: COLORS.primary }}>{busy ? "Saving…" : "Save & continue"}</button>
-        <button onClick={() => signOutUser(user.uid)} className="w-full min-h-[44px] text-xs font-semibold text-slate-600">Not you? Sign out</button>
+        <input autoFocus value={first} onChange={(e) => { setFirst(e.target.value); setErr(""); }} placeholder="First name" aria-label="First name" autoComplete="given-name" maxLength={40} className={INPUT} />
+        <input value={last} onChange={(e) => { setLast(e.target.value); setErr(""); }} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Last name" aria-label="Last name" autoComplete="family-name" maxLength={40} className={INPUT} />
+        {err && <p role="alert" className="text-[13px] text-red-400 font-medium px-1">{err}</p>}
+        <button onClick={save} disabled={busy || !first.trim() || !last.trim()} className={`${BTN_PRIMARY} w-full`}>{busy ? "Saving…" : "Save & continue"}</button>
+        <button onClick={() => signOutUser(user.uid)} className="w-full min-h-[44px] text-[14px] font-semibold text-zinc-400 hover:text-white">Not you? Sign out</button>
       </div>
-    </div>
+    </BrandBackdrop>
   );
 };

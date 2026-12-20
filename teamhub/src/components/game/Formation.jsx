@@ -5,7 +5,7 @@ import { db } from "../../firebase";
 import { toast } from "../../lib/toast";
 import { FORMATIONS, formationSlots, assignStarters, slotTimeline, arrangementAt } from "../../lib/formations";
 import { clockMs, minuteOf } from "../../lib/gameStats";
-import { RED, HALF_MIN, nowMs, shortName, Face, Sheet } from "./common";
+import { HALF_MIN, nowMs, shortName, Face, Sheet } from "./common";
 // Roster position (GK / DEF / MID / FWD) of each player, from players.groups.
 export const posOfFrom = (players) => {
   const m = {};
@@ -16,9 +16,9 @@ export const posOfFrom = (players) => {
 // A vertical pitch with spots placed by x/y (attacking up). renderSpot(slot)
 // draws what sits on each spot.
 export const FormationPitch = ({ slots = [], renderSpot, onPick, picked = null }) => (
-  <div className="relative w-full rounded-2xl overflow-hidden" style={{ aspectRatio: "68 / 100", background: "linear-gradient(#2f8f46, #267a3b)" }}>
+  <div className="relative w-full rounded-2xl overflow-hidden" style={{ aspectRatio: "68 / 100", background: "repeating-linear-gradient(180deg, #1d5a31 0 10%, #1a522d 10% 20%)" }}>
     <svg viewBox="0 0 68 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
-      {[["rect", { x: 2, y: 2, width: 64, height: 96 }], ["line", { x1: 2, y1: 50, x2: 66, y2: 50 }], ["circle", { cx: 34, cy: 50, r: 9 }], ["rect", { x: 14, y: 2, width: 40, height: 16 }], ["rect", { x: 14, y: 82, width: 40, height: 16 }]].map(([T, a], i) => <T key={i} {...a} fill="none" stroke="rgba(255,255,255,.75)" strokeWidth=".5" />)}
+      {[["rect", { x: 2, y: 2, width: 64, height: 96 }], ["line", { x1: 2, y1: 50, x2: 66, y2: 50 }], ["circle", { cx: 34, cy: 50, r: 9 }], ["rect", { x: 14, y: 2, width: 40, height: 16 }], ["rect", { x: 14, y: 82, width: 40, height: 16 }]].map(([T, a], i) => <T key={i} {...a} fill="none" stroke="rgba(255,255,255,.6)" strokeWidth=".5" />)}
     </svg>
     {slots.map((sl) => (
       <button key={sl.id} type="button" disabled={!onPick} onClick={() => onPick?.(sl)}
@@ -110,10 +110,10 @@ export function FormationSheet({ game, events = [], players, playerById, onClose
     <Sheet title="Formation & positions" onClose={onClose}>
       {moments.length > 0 && (
         <>
-          <div className="text-[12px] font-semibold text-slate-500 mb-1">Positions at</div>
+          <div className="text-[13px] font-semibold text-zinc-400 mb-1.5">Positions at</div>
           <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1">
             {[0, ...moments].map((m) => (
-              <button key={m} onClick={() => openMoment(m)} className={`flex-shrink-0 h-11 px-3.5 rounded-full text-[13px] font-bold border ${moment === m ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={moment === m ? { backgroundColor: "#0f172a" } : undefined}>
+              <button key={m} onClick={() => openMoment(m)} className={`press flex-shrink-0 h-11 px-4 rounded-full text-[13px] font-bold border tabular-nums ${moment === m ? "bg-white text-ink-950 border-transparent" : "bg-ink-800 text-zinc-200 border-line"}`}>
                 {m === 0 ? "Start" : `${minuteOf(m)}′`}{m && shapeAt(m) ? " ✓" : ""}
               </button>
             ))}
@@ -123,24 +123,24 @@ export function FormationSheet({ game, events = [], players, playerById, onClose
       {!moment && (
         <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1">
           {Object.keys(FORMATIONS).map((f) => (
-            <button key={f} onClick={() => changeFormation(f)} className={`flex-shrink-0 h-11 px-3.5 rounded-full text-[13px] font-bold border ${formation === f ? "text-white border-transparent" : "bg-white text-slate-700 border-slate-200"}`} style={formation === f ? { backgroundColor: RED } : undefined}>{f}</button>
+            <button key={f} onClick={() => changeFormation(f)} className={`press flex-shrink-0 h-11 px-4 rounded-full text-[13px] font-bold border tabular-nums ${formation === f ? "bg-brand text-white border-transparent" : "bg-ink-800 text-zinc-200 border-line"}`}>{f}</button>
           ))}
         </div>
       )}
-      <p className="text-[12px] text-slate-500 mb-2">{picked ? "Now tap the spot to swap with." : moment ? `Who was on the field right after the ${minuteOf(moment)}′ subs. Tap a player, then another, to put them in the spots they really played.` : "Starting spots. Tap a player, then another, to swap. Then fix each sub minute above in order."}</p>
+      <p className="text-[13px] text-zinc-400 leading-snug mb-3">{picked ? "Now tap the spot to swap with." : moment ? `Who was on the field right after the ${minuteOf(moment)}′ subs. Tap a player, then another, to put them in the spots they really played.` : "Starting spots. Tap a player, then another, to swap. Then fix each sub minute above in order."}</p>
       <div className="max-w-[340px] mx-auto">
         <FormationPitch slots={shown} picked={picked} onPick={pick} renderSpot={(sl) => (
           <>
             <span className={`rounded-full ${picked === sl.id ? "ring-4 ring-yellow-300" : "ring-2 ring-white/70"}`}><Face p={playerById[sl.uid] || { initials: "–" }} size={30} /></span>
-            <span className="mt-0.5 text-[10px] font-black text-white/80">{sl.label}</span>
-            <span className="text-[10px] font-bold text-white leading-tight drop-shadow">{sl.uid ? shortName(playerById[sl.uid]?.name) : "Empty"}</span>
+            <span className="mt-0.5 text-[10px] font-black text-white/85">{sl.label}</span>
+            <span className="text-[11px] font-bold text-white leading-tight drop-shadow">{sl.uid ? shortName(playerById[sl.uid]?.name) : "Empty"}</span>
           </>
         )} />
       </div>
-      <button onClick={save} disabled={busy} className="w-full h-14 mt-3 rounded-2xl text-white text-base font-black disabled:opacity-50" style={{ backgroundColor: RED }}>
+      <button onClick={save} disabled={busy} className="press w-full h-14 mt-4 rounded-xl bg-brand active:bg-brand-deep text-white text-base font-bold disabled:opacity-50">
         {busy ? "…" : moment ? `Save ${minuteOf(moment)}′${moments.find((m) => m > moment) != null ? " & next" : ""}` : moments.length ? "Save start & next" : "Save positions"}
       </button>
-      {moment > 0 && shapeAt(moment) && <button onClick={resetMoment} className="w-full h-11 mt-1 text-[13px] font-bold text-slate-600">Undo fixes at {minuteOf(moment)}′</button>}
+      {moment > 0 && shapeAt(moment) && <button onClick={resetMoment} className="w-full h-11 mt-1 text-[13px] font-semibold text-zinc-300">Undo fixes at {minuteOf(moment)}′</button>}
     </Sheet>
   );
 }
@@ -153,10 +153,10 @@ export function FormationCard({ game, events, playerById, onEdit, ratings = null
   if (!Array.isArray(game.slots) || !game.slots.length) return null;
   const { bySlot } = slotTimeline(game.slots, events, clockMs(game.clock));
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 sheet-keep">
-      <div className="flex items-center justify-between mb-2">
-        <h4 className="font-bold text-sm text-slate-900">Formation · {game.formation || "Custom"}</h4>
-        {onEdit && <button onClick={onEdit} className="h-11 -my-2 px-3.5 rounded-full bg-slate-100 text-[12px] font-bold text-slate-600">Edit positions</button>}
+    <div className="bg-ink-850 rounded-2xl border border-line p-4 sheet-keep [#print-sheet_&]:bg-white [#print-sheet_&]:border-slate-200">
+      <div className="flex items-center justify-between mb-3">
+        <h4 className="font-display text-[20px] text-white [#print-sheet_&]:text-slate-900">Formation <span className="text-zinc-400 tabular-nums [#print-sheet_&]:text-slate-500">{game.formation || "Custom"}</span></h4>
+        {onEdit && <button onClick={onEdit} className="press h-11 -my-2 px-4 rounded-full bg-ink-800 border border-line text-[13px] font-semibold text-zinc-200">Edit positions</button>}
       </div>
       <div className="max-w-[360px] mx-auto">
         <FormationPitch slots={game.slots} renderSpot={(sl) => {
@@ -164,8 +164,8 @@ export function FormationCard({ game, events, playerById, onEdit, ratings = null
           const first = spells[0];
           return (
             <>
-              <span className="text-[10px] font-black text-white/80">{sl.label}</span>
-              {first && ratings?.[first.uid] && <span className="text-[10px] font-black text-white px-1.5 rounded-md tabular-nums" style={{ backgroundColor: ratingBg(ratings[first.uid].rating) }}>{ratings[first.uid].rating.toFixed(1)}</span>}
+              <span className="text-[10px] font-black text-white/85">{sl.label}</span>
+              {first && ratings?.[first.uid] && <span className="font-display text-[13px] text-white px-1.5 py-px rounded-md tabular-nums" style={{ backgroundColor: ratingBg(ratings[first.uid].rating) }}>{ratings[first.uid].rating.toFixed(1)}</span>}
               <span className="text-[11px] font-black text-white leading-tight drop-shadow">{first ? shortName(playerById[first.uid]?.name) || "?" : "—"}</span>
               {spells.slice(1).map((sp, i) => (
                 <span key={i} className={`text-[10px] font-semibold leading-tight drop-shadow ${sp.moved ? "text-sky-200" : "text-yellow-200"}`}>{sp.moved ? "↔" : "↳"} {shortName(playerById[sp.uid]?.name) || "?"} {minuteOf(sp.from)}′</span>
@@ -174,7 +174,7 @@ export function FormationCard({ game, events, playerById, onEdit, ratings = null
           );
         }} />
       </div>
-      <p className="text-[10px] text-slate-500 mt-1.5">↳ = came on in that spot · ↔ = moved into that spot. Passes are read as forward / back / sideways from these spots.</p>
+      <p className="text-[12px] text-zinc-400 mt-2 [#print-sheet_&]:text-slate-500">↳ = came on in that spot · ↔ = moved into that spot. Passes are read as forward / back / sideways from these spots.</p>
     </div>
   );
 }
