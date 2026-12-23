@@ -1,16 +1,14 @@
-# Database changes in 2.2 and 2.3 (for Muse)
+# Database changes in 2.2, 2.3 and 2.3.1 (for Muse)
 
 The Firebase project is `brophy-soccer-app`. This lists every change to the
 database, its security rules and Google settings in versions 2.2 (Player Hub)
 and 2.3 (Coach Hub), and what someone has to do by hand.
 
-**Short version:** the only database change is three new collections and
+**Short version:** the only database change is four new collections and
 their rules. Nothing existing is renamed, moved, migrated or deleted. The
-normal deploy (merging to `main`) applies the rules automatically. The one
-manual job is the Google sign-in step in section 4, which is not part of
-this update.
+normal deploy (merging to `main`) applies the rules automatically. The Google sign-in step in section 4 is done.
 
-## 1. New collections (2.3)
+## 1. New collections (2.3 and 2.3.1)
 
 All three are team-scoped like everything else: each document carries a
 `teamId` (`jvb`, `jva` or `varsity`), and the rules check the caller's team.
@@ -67,6 +65,19 @@ Coaches of that team (and the org admin) only. **Players can never read these**,
 
 Coaches of that team (and the org admin) only.
 
+### `skillDrills`: drills coaches pick for players' Ball work (2.3.1)
+
+One document per drill per squad, id `{teamId}_{drillId}` (so a drill can't be picked twice).
+
+| Field | Type | Notes |
+|---|---|---|
+| `teamId` | string | required |
+| `drillId` | string | id of a drill in the shared `drillLibrary`; required, can't change |
+| `note` | string | optional note for players, e.g. "Weak foot only" |
+| `createdAt`, `createdBy`, `createdByName` | | coach who picked it |
+
+Everyone on the squad can read; only that squad's coaches (and the org admin) can add, edit or remove. The drill itself stays in `drillLibrary`, unchanged. Players could already read the library; the app just never showed it to them.
+
 ## 2. Rules
 
 The new rules sit in `teamhub/firestore.rules`, in the block starting
@@ -77,7 +88,7 @@ existing helpers (`isCoachOf`, `coachCreate`, `coachUpdate`, `coachDelete`,
 They're tested in `teamhub/test/rules/firestore.test.js` under "Coach Hub:
 development items, private notes, film notes (v2.3)". Run them with
 `npm run test:rules` from `teamhub/` (local emulator only, never touches the
-real project). Latest run: 132 passed.
+real project). Latest run: 133 passed (the 2.3.1 test is "skill drills shared with players").
 
 ## 3. Indexes and storage
 
@@ -86,7 +97,9 @@ real project). Latest run: 132 passed.
 - **Cloud Functions:** 2.2 changed only the links inside chat push notifications (`/?tab=messages&chat=…` and `&dm=…`). No new functions, triggers or schedules.
 - **2.2 (Player Hub):** no database or rules changes.
 
-## 4. Manual step still waiting (not part of this update)
+## 4. Google sign-in redirect step (done 2026-12-23)
+
+Done by Muse: both redirect URIs added, both domains confirmed in Authorized domains, and `SAME_SITE_AUTH_HOSTS` updated (live in build 0ad1614). Kept below for reference.
 
 Google sign-in fails on iPhone Safari at **brophy-soccer-app.web.app** and
 **brophysoccer.forgedreams.ai** ("missing initial state"). It works at

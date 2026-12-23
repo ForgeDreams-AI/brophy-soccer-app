@@ -2,7 +2,7 @@
 // Every top-level declaration here is exported for the other app modules.
 import { RsvpButtons } from "./attendance";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, Apple, Bell, BellOff, Camera, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Clock, Droplet, Dumbbell, FileText, MapPin, Pin, Video, X } from "lucide-react";
+import { Activity, Apple, Bell, BellOff, Camera, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Clock, Droplet, Dumbbell, FileText, Footprints, MapPin, Pin, Video, X } from "lucide-react";
 import { deleteDoc, deleteField, doc, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { isLoading } from "../hooks/useCollection";
@@ -548,6 +548,7 @@ export const EventHero = ({ ev, chip = null, date = "", plan = null, onClick = n
 export const TrainHub = ({ onPick, info = {}, children, hide = [] }) => {
   const cards = [
     ["gym", "Workouts", Dumbbell, "Your lifts & exercises"],
+    ["touches", "Ball work", Footprints, "Touch drills to do on your own"],
     ["nutrition", "Nutrition", Apple, "Meals, recipes & water"],
     ["videos", "Videos", Video, "Film, drills & guides"],
     ["library", "Documents", FileText, "Playbooks, forms & plans"],

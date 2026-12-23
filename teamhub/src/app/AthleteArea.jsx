@@ -2,10 +2,11 @@
 // same look as Athlete OS: Brophy red gradient, mountain range, glass tiles.
 // Display only — every number comes from data the page already loads.
 import "./athlete.css";
-import { Apple, Dumbbell, FileText, Video } from "lucide-react";
+import { Apple, Dumbbell, FileText, Footprints, Video } from "lucide-react";
 
 const AREAS = {
   gym: { title: "Workouts", caption: "Train • lifts", Icon: Dumbbell },
+  touches: { title: "Ball work", caption: "Train • touch", Icon: Footprints },
   nutrition: { title: "Nutrition", caption: "Train • fuel", Icon: Apple },
   videos: { title: "Videos", caption: "Train • film", Icon: Video },
   library: { title: "Documents", caption: "Train • plans", Icon: FileText },

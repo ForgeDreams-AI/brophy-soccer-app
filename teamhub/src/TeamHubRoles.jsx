@@ -1,7 +1,7 @@
 import AthleteOS from "./app/AthleteOS";
 import AthleteArea from "./app/AthleteArea";
 import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
-import { Apple, BarChart3, Brain, Calendar as CalendarIcon, ChevronLeft, ChevronRight, ClipboardList, Dumbbell, Eye, FileText, Flag, FolderOpen, Goal, Home, Megaphone, MessageCircle, PlayCircle, Radio, Users } from "lucide-react";
+import { Apple, Footprints, BarChart3, Brain, Calendar as CalendarIcon, ChevronLeft, ChevronRight, ClipboardList, Dumbbell, Eye, FileText, Flag, FolderOpen, Goal, Home, Megaphone, MessageCircle, PlayCircle, Radio, Users } from "lucide-react";
 import { isSignInWithEmailLink, signInWithEmailLink } from "firebase/auth";
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import { auth, db, storage } from "./firebase";
@@ -26,6 +26,8 @@ import { nextEvent } from "./lib/playerHub";
 import { CoachToday, CoachSection, CountBadge, LiveDot } from "./app/CoachHub";
 import { InsightsTab, MatchTabTop, PracticeTabTop } from "./app/CoachHubViews";
 import { useCoachDev } from "./data/useCoachDev";
+import { useSkillDrills } from "./data/useSkillDrills";
+import BallWorkPage from "./app/BallWork";
 import { coachHubEnabled } from "./lib/flags";
 import { useSeasonCast } from "./components/game/Gamecast";
 import { isLockedOutRole } from "./lib/teamRoles";
@@ -641,6 +643,7 @@ export default function TeamHubRolesApp() {
   const deleteLibraryItem = (id) => deleteDoc(doc(db, "libraryItems", id));
 
   // Drills, practice plans, programs and line-ups: see data/useCoachPlans.js.
+  const skill = useSkillDrills({ user, activeTeamId, enabled: !noData });
   const coachDev = useCoachDev({ user, activeTeamId, enabled: isCoach && !noData });
   const { drills, addDrill, updateDrill, deleteDrill, practices: teamPractices, addPractice, updatePractice, deletePractice, programs, addProgram, updateProgram, sharedPrograms, loadPlans, copyProgram, deleteProgram, lineups, addLineup, updateLineup, deleteLineup } = useCoachPlans({ user, activeTeamId, noData, isCoach });
   const practices = useOlderPlans({ events, practices: teamPractices, isCoach });
@@ -1665,11 +1668,13 @@ export default function TeamHubRolesApp() {
                 <div className="px-2 pt-2"><button onClick={() => { if (isCoachHub) setTab(trainView === "videos" ? "insights" : trainView === "library" ? "team" : "practice"); setTrainView(null); setLibraryFocus(null); setVideoFocus(null); }} className="min-h-[44px] px-2 text-[15px] font-semibold text-zinc-300 hover:text-white flex items-center gap-1"><ChevronLeft className="w-5 h-5" /> {isCoachHub ? (trainView === "videos" ? "Insights" : trainView === "library" ? "Team" : "Practice") : "Train"}</button></div>
                 <AthleteArea area={trainView} {...trainAreaHero} />
                 {trainView === "gym" && <GymPage user={effUser} players={allUsers.filter((u) => u.role === "player").map((u) => ({ id: u.id || u.uid, name: u.name || u.email || "Player" }))} myWorkouts={myWorkouts} addMyWorkout={addMyWorkout} updateMyWorkout={updateMyWorkout} deleteMyWorkout={deleteMyWorkout} teamWorkouts={teamWorkouts} addTeamWorkout={addTeamWorkout} updateTeamWorkout={updateTeamWorkout} deleteTeamWorkout={deleteTeamWorkout} customExercises={customExercises} addCustomExercise={addCustomExercise} updateCustomExercise={updateCustomExercise} deleteCustomExercise={deleteCustomExercise} seedLifts={seedLifts} seedTeamWorkouts={seedTeamWorkouts} />}
+                {trainView === "touches" && <BallWorkPage key={activeTeamId} isCoach={isCoach} drills={drills} picks={skill.picks} addPick={skill.addPick} updatePick={skill.updatePick} removePick={skill.removePick} />}
                 {trainView === "nutrition" && <NutritionPage user={effUser} recipes={recipes} addRecipe={addRecipe} updateRecipe={updateRecipe} deleteRecipe={deleteRecipe} importRecipes={importRecipes} seedRecipes={seedRecipes} categories={categories} addCategory={addCategory} logged={logged} addLog={addLog} updateLog={updateLog} deleteLog={deleteLog} waterCups={waterCups} setWaterCups={setWaterCups} myNutritionGoal={myNutritionGoal} myNutritionTotals={myNutritionTotals} saveMyNutritionGoal={saveMyNutritionGoal} clearMyNutritionGoal={clearMyNutritionGoal} savedFoods={savedFoods} addSavedFood={addSavedFood} deleteSavedFood={deleteSavedFood} />}
                 {trainView === "library" && <LibraryPage key={libraryFocus?.at || 0} focus={libraryFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} items={libraryItems} activeTeamId={activeTeamId} addItem={addLibraryItem} updateItem={updateLibraryItem} deleteItem={deleteLibraryItem} />}
                 {trainView === "videos" && <VideosPage key={videoFocus?.at || 0} focus={videoFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} videos={videos} addVideo={addVideo} updateVideo={updateVideo} deleteVideo={deleteVideo} importVideos={importVideos} videoFolders={videoFolderDocs} addVideoFolder={addVideoFolder} renameVideoFolder={renameVideoFolder} deleteVideoFolder={deleteVideoFolder} />}
               </div>
             ) : <TrainHub onPick={setTrainView} hide={isHub ? ["videos", "library"] : []} info={{
+              touches: Array.isArray(skill.picks) && skill.picks.length ? `${skill.picks.length} from your coaches` : "",
               gym: teamWorkouts.length ? `${teamWorkouts.length} team workout${teamWorkouts.length === 1 ? "" : "s"} ready` : "",
               nutrition: `Water today: ${waterCups} cup${waterCups === 1 ? "" : "s"}${recipes.length ? ` · ${recipes.length} recipes` : ""}`,
               videos: videos.length ? `${videos.length} video${videos.length === 1 ? "" : "s"}` : "",
@@ -1718,6 +1723,7 @@ export default function TeamHubRolesApp() {
           {isCoachHub && !coachView && activeTab === "practice" && (
             <CoachSection eyebrowText={`${getTeamShortName(activeTeamId)} / Sessions`} title="Practice" items={[
               { id: "plans", icon: ClipboardList, title: "Practice plans & drills", sub: `${practices.length} plans · ${programs.length} programs · drill library`, onClick: () => openCoachTool("practice") },
+              { id: "touches", icon: Footprints, title: "Ball work", sub: Array.isArray(skill.picks) && skill.picks.length ? `${skill.picks.length} drills picked for players · solo touch drills` : "Pick drills players do on their own", onClick: () => { setTrainView("touches"); setTab("train"); } },
               { id: "gym", icon: Dumbbell, title: "Workouts", sub: teamWorkouts.length ? `${teamWorkouts.length} team workouts · players' lift logs` : "Team workouts and lift logs", onClick: () => { setTrainView("gym"); setTab("train"); } },
               { id: "nutrition", icon: Apple, title: "Nutrition", sub: "Recipes and meal guidance", onClick: () => { setTrainView("nutrition"); setTab("train"); } },
             ]} top={<PracticeTabTop key={activeTeamId} events={events} practices={shownPractices} drills={drills} todayKey={today} nowHM={nowHM} updatePractice={updatePractice} onOpenPlan={(id) => openCoachTool("practice", { planId: id })} onAttachPlan={() => setTab("calendar")} />} />

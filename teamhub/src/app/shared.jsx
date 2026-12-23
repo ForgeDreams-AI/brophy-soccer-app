@@ -332,7 +332,7 @@ export const COLORS = {
 export const APP_DOMAIN = "BrophySoccer.forgedreams.ai";
 export const TOUR_SEEN_KEY = "teamhub_tour_seen_v1";
 // Sub-pages of the Train hub (also valid ?tab= deep links).
-export const TRAIN_VIEWS = ["gym", "nutrition", "videos", "library"];
+export const TRAIN_VIEWS = ["gym", "touches", "nutrition", "videos", "library"];
 
 // Toast host — renders transient messages dispatched via toast(). Rendered once
 // at the app root; aria-live so screen readers announce them.

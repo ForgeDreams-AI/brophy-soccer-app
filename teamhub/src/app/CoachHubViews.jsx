@@ -141,7 +141,7 @@ function BlockSheet({ block, drill, onClose, onDur }) {
 }
 
 // Field mode: one block at a time, a big countdown, pause, next, back.
-function FieldMode({ rows, onClose }) {
+export function FieldMode({ rows, onClose }) {
   const [i, setI] = useState(0);
   const [left, setLeft] = useState(rows[0].min * 60);
   const [running, setRunning] = useState(false);

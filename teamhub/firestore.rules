@@ -332,6 +332,16 @@ service cloud.firestore {
       allow update: if coachUpdate();
       allow delete: if coachDelete();
     }
+    // skillDrills: drills from the shared library a coach picked for their
+    // squad's players to do on their own (Train → Ball work). One doc per
+    // drill per team: { teamId, drillId, note, createdAt, createdBy }.
+    // The whole team can read; only its coaches write.
+    match /skillDrills/{id} {
+      allow read:   if isMemberOf(rTeam());
+      allow create: if coachCreate() && request.resource.data.get('drillId', '') is string && request.resource.data.get('drillId', '') != '';
+      allow update: if coachUpdate() && request.resource.data.get('drillId', '') == resource.data.get('drillId', '');
+      allow delete: if coachDelete();
+    }
     match /eventAttendance/{id} {
       allow read:   if isCoachOf(rTeam());
       allow create: if coachCreate() && id == request.resource.data.eventId;
