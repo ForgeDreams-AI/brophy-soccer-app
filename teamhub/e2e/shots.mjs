@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 // Screenshot tour: every screen of the app with made-up data, photographed
 // at iPhone size (390×844 @2x) for design review.
 //
@@ -55,8 +56,10 @@ async function phone({ intro = false, tour = false, version = null, team = 'vars
       sessionStorage.setItem('pushApprovalHidden', '1')
     } catch { /* ignore */ }
   }, { today: TODAY, intro, tour, team })
-  // The intro video: hold the request so the poster frame stays up.
-  await context.route('**/brand/intro.mp4', () => {})
+  // The intro video, answered the way our hosting answers it: the whole
+  // file with a 200, never a partial (206) reply. iPhones can't stream that,
+  // which is why the app downloads the file before playing it.
+  await context.route('**/brand/intro.mp4', (route) => route.fulfill({ status: 200, contentType: 'video/mp4', body: readFileSync(new URL('../public/brand/intro.mp4', import.meta.url)) }))
   // No third-party network (YouTube thumbnails, fonts CDN, example.com links).
   await context.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, (r) => r.abort())
   if (version) await context.route('**/version.json*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ build: version }) }))
@@ -183,7 +186,8 @@ const AREAS = {
       const page = await phone({ intro: true })
       await signIn(page, 'player', { waitNav: false })
       await page.locator('video').first().waitFor({ timeout: 20000 })
-      await page.waitForTimeout(1200)
+      // It must actually play (from the downloaded copy), not get skipped.
+      await page.waitForFunction(() => { const v = document.querySelector('video'); return v && v.src.startsWith('blob:') && v.currentTime > 1 }, null, { timeout: 15000 })
       await shot(page, 'intro-video', { settleMs: 0 })
       await page.context().close()
     })

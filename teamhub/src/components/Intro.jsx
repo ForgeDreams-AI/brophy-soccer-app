@@ -10,6 +10,7 @@ import { DAY_KEY, store } from "../lib/intro";
 export default function Intro({ onDone }) {
   const ref = useRef(null);
   const [leaving, setLeaving] = useState(false);
+  const [src, setSrc] = useState(null);
   const finish = () => {
     if (leaving) return;
     store.set(DAY_KEY, teamDateKey());
@@ -18,13 +19,24 @@ export default function Intro({ onDone }) {
   };
   const finishRef = useRef(finish);
   useEffect(() => { finishRef.current = finish; });
+  // iPhones only stream a video from a server that answers partial
+  // (byte-range) requests, and our hosting answers with the whole file, so
+  // Safari gave up and the intro was skipped. Download the file first
+  // (about 0.5 MB) and play it from memory, which every phone accepts.
   useEffect(() => {
-    const v = ref.current;
-    // If the phone blocks autoplay or the video never starts, don't trap anyone.
-    const safety = setTimeout(() => finishRef.current(), 6000);
-    v?.play?.().catch(() => finishRef.current());
-    return () => clearTimeout(safety);
+    let url = null;
+    let alive = true;
+    // If the download is slow or the video never starts, don't trap anyone.
+    const safety = setTimeout(() => finishRef.current(), 8000);
+    fetch("/brand/intro.mp4")
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => { if (!alive) return; url = URL.createObjectURL(b); setSrc(url); })
+      .catch(() => finishRef.current());
+    return () => { alive = false; clearTimeout(safety); if (url) URL.revokeObjectURL(url); };
   }, []);
+  useEffect(() => {
+    if (src) ref.current?.play?.().catch(() => finishRef.current());
+  }, [src]);
   return (
     <div
       className={`fixed inset-0 z-[2147482000] bg-black transition-opacity duration-300 ${leaving ? "opacity-0" : "opacity-100"}`}
@@ -34,7 +46,7 @@ export default function Intro({ onDone }) {
       <video
         ref={ref}
         className="w-full h-full object-cover"
-        src="/brand/intro.mp4"
+        src={src || undefined}
         poster="/brand/intro-poster.jpg"
         muted
         playsInline
