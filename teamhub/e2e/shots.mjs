@@ -129,16 +129,29 @@ const navTab = (page, label) => page.locator('nav button:visible').filter({ hasT
 const text = (scope, t) => scope.getByText(t, { exact: typeof t === 'string' }).first()
 const back = async (page) => { await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300) }
 const sheet = (page) => page.getByRole('dialog').last()
+// Coach Hub (v2.3): each old Coach Center tile now lives on a tab.
+const COACH_TILE = { Practice: ['Practice', 'Practice plans'], 'Game Day': ['Match', 'Line-up builder'], 'Game Stats': ['Match', 'Track a game'], Intelligence: ['Insights', 'Intelligence'], Roster: ['Team', 'Roster'], Calendar: ['Team', 'Calendar'], Documents: ['Team', 'Forms'], Announcements: ['Team', 'Announcements'] }
+const COACH_TRAIN = { Workouts: ['Practice', 'Workouts'], Nutrition: ['Practice', 'Nutrition'], Videos: ['Insights', 'Film room'], Documents: ['Team', 'Library'] }
+async function coachCalendar(page) { await navTab(page, 'Team'); await settle(page, 300); await page.getByRole('button', { name: /^Calendar/ }).first().click(); await settle(page) }
+async function coachChat(page) { await page.getByRole('button', { name: /^Team chat/ }).first().click(); await settle(page) }
 async function openCoach(page, tile) {
   await fresh(page)
-  await navTab(page, 'Coach')
+  const [t, row] = COACH_TILE[tile] || ['Today', tile]
+  await navTab(page, t)
   await settle(page, 300)
-  await page.getByRole('button', { name: new RegExp(`^${tile}`) }).first().click()
+  await page.getByRole('button', { name: new RegExp(`^${row}`) }).first().click()
   await settle(page)
 }
 async function openTrain(page, card) {
   await fresh(page)
-  await navTab(page, 'Train')
+  const coach = await page.locator('nav button:visible').filter({ hasText: /^Insights$/ }).count()
+  if (coach && card) {
+    const [t, row] = COACH_TRAIN[card]
+    await navTab(page, t); await settle(page, 300)
+    await page.getByRole('button', { name: new RegExp(`^${row}`) }).first().click(); await settle(page)
+    return
+  }
+  await navTab(page, coach ? 'Practice' : 'Train')
   await settle(page, 300)
   if (card) { await page.getByRole('button', { name: new RegExp(`^${card}`) }).first().click(); await settle(page) }
 }
@@ -234,7 +247,7 @@ const AREAS = {
   async calendar(shot, A) {
     const page = await phone()
     await signIn(page, 'coach')
-    await navTab(page, 'Schedule')
+    await coachCalendar(page)
     await step(A, 'month', async () => {
       await settle(page)
       await shot(page, 'schedule')
@@ -381,7 +394,7 @@ const AREAS = {
     await page.context().close()
     await step(A, 'coach-inbox', async () => {
       const c = await phone()
-      await signIn(c, 'coach'); await navTab(c, 'Chat'); await shot(c, 'coach-chat-list')
+      await signIn(c, 'coach'); await coachChat(c); await shot(c, 'coach-chat-list')
       await c.getByText('Cruz Wie').first().click().catch(() => {}); await shot(c, 'coach-dm')
       await c.context().close()
     })
@@ -390,7 +403,9 @@ const AREAS = {
   async coach(shot, A) {
     const page = await phone()
     await signIn(page, 'coach')
-    await step(A, 'tiles', async () => { await navTab(page, 'Coach'); await shot(page, 'coach-center') })
+    // Coach Hub tabs (v2.3).
+    await step(A, 'today', async () => { await shot(page, 'coach-today'); await shot(page, 'coach-today-full', { fullPage: true }) })
+    for (const t of ['Practice', 'Match', 'Insights', 'Team']) await step(A, `tab-${t}`, async () => { await navTab(page, t); await settle(page, 300); await shot(page, `coach-${t.toLowerCase()}`) })
     await step(A, 'roster', async () => { await openCoach(page, 'Roster'); await shot(page, 'roster'); await shot(page, 'roster-full', { fullPage: true }) })
     await step(A, 'invites', async () => {
       const inv = page.getByText(/Invite links?|Invites/).first()
@@ -533,8 +548,8 @@ const AREAS = {
     const page = await phone({ team: 'jva' })
     await signIn(page, 'coach')
     await step(A, 'home', async () => { await shot(page, 'empty-coach-home') })
-    await step(A, 'schedule', async () => { await navTab(page, 'Schedule'); await shot(page, 'empty-schedule') })
-    await step(A, 'chat', async () => { await navTab(page, 'Chat'); await shot(page, 'empty-chat'); await text(page, 'Team').click().catch(() => {}); await shot(page, 'empty-team-channel') })
+    await step(A, 'schedule', async () => { await coachCalendar(page); await shot(page, 'empty-schedule') })
+    await step(A, 'chat', async () => { await coachChat(page); await shot(page, 'empty-chat'); await text(page, 'Team').click().catch(() => {}); await shot(page, 'empty-team-channel') })
     await step(A, 'stats', async () => { await openCoach(page, 'Game Stats'); await shot(page, 'empty-game-stats') })
     await step(A, 'practice', async () => { await openCoach(page, 'Practice'); await page.getByRole('button', { name: /^Library$/ }).nth(1).click(); await shot(page, 'empty-practices') })
     await step(A, 'announcements', async () => { await openCoach(page, 'Announcements'); await shot(page, 'empty-announcements') })

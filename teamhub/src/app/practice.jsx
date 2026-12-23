@@ -1288,9 +1288,10 @@ export const AssignProgramModal = ({ program, practices, importEvents, onClose }
   );
 };
 
-export const PracticePage = ({ user, drills, addDrill, updateDrill, deleteDrill, practices, addPractice, updatePractice, deletePractice, programs, sharedPrograms = [], copyProgram: copyProgramTo, loadPlans, addProgram, updateProgram, deleteProgram, importEvents, events = [] }) => {
+// openPlanId: open straight to that practice plan (Coach Hub Today).
+export const PracticePage = ({ openPlanId = null, user, drills, addDrill, updateDrill, deleteDrill, practices, addPractice, updatePractice, deletePractice, programs, sharedPrograms = [], copyProgram: copyProgramTo, loadPlans, addProgram, updateProgram, deleteProgram, importEvents, events = [] }) => {
   const isAdmin = user.role === "admin";
-  const [nav, setNav] = useState({ section: "home", mode: null, openId: null });
+  const [nav, setNav] = useState(() => (openPlanId ? { section: "practices", mode: "library", openId: openPlanId } : { section: "home", mode: null, openId: null }));
   const [assignTarget, setAssignTarget] = useState(null);
   const go = (section, mode, openId = null) => setNav({ section, mode, openId });
   const home = () => setNav({ section: "home", mode: null, openId: null });

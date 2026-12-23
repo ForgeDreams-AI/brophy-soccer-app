@@ -1,7 +1,7 @@
 // Split out of TeamHubRoles.jsx (F81). Area: shared.
 // Every top-level declaration here is exported for the other app modules.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Activity, AlertCircle, ArrowRight, Check, CornerDownRight, Crosshair, Dumbbell, ExternalLink, Flag, Flame, Footprints, Goal, Info, LayoutGrid, Lock, Mail, RefreshCw, Repeat, ScanLine, Shield, Shuffle, Snowflake, Star, StretchHorizontal, Swords, Target, Video, Wind, X, Zap } from "lucide-react";
+import { Activity, MessageCircle, AlertCircle, ArrowRight, Check, CornerDownRight, Crosshair, Dumbbell, ExternalLink, Flag, Flame, Footprints, Goal, Info, LayoutGrid, Lock, Mail, RefreshCw, Repeat, ScanLine, Shield, Shuffle, Snowflake, Star, StretchHorizontal, Swords, Target, Video, Wind, X, Zap } from "lucide-react";
 import { GoogleAuthProvider, sendSignInLinkToEmail, signInWithPopup, signOut } from "firebase/auth";
 import { writeBatch } from "firebase/firestore";
 import { auth, db, storage } from "../firebase";
@@ -758,7 +758,8 @@ export const Avatar = ({ photoURL, initials = "", size = 36, bg = COLORS.primary
 // the right; the photo opens Settings.
 // jersey: Player Hub players get their number (or initials) in a red jersey
 // button that opens their profile instead of the photo.
-export const Header = ({ title, user, onAvatarClick, refreshing = false, stale = false, jersey = null }) => (
+// onChat: Coach Hub header shortcut to team chat, with the unread count.
+export const Header = ({ title, user, onAvatarClick, refreshing = false, stale = false, jersey = null, onChat = null, chatUnread = 0 }) => (
   <header className="sticky top-0 z-30 bg-ink-900 border-b border-line px-4 h-14 flex items-center justify-between gap-3">
     <div className="flex items-center gap-2.5 min-w-0">
       <img src="/brand/logo-white.png" alt="" className="w-8 h-8 object-contain flex-shrink-0 lg:hidden" />
@@ -773,6 +774,12 @@ export const Header = ({ title, user, onAvatarClick, refreshing = false, stale =
       )}
       {/* Refresh and "View as player" live in the profile menu (tap the photo). */}
       {refreshing && <RefreshCw className="w-[18px] h-[18px] animate-spin text-zinc-400" aria-label="Refreshing" />}
+      {onChat && (
+        <button onClick={onChat} aria-label={chatUnread ? `Team chat, ${chatUnread} unread` : "Team chat"} className="press relative w-11 h-11 rounded-full flex items-center justify-center text-zinc-300 hover:text-white">
+          <MessageCircle className="w-[22px] h-[22px]" aria-hidden="true" />
+          {chatUnread > 0 && <span className="absolute top-1 right-0.5 text-[11px] font-bold text-white rounded-full px-1 min-w-[18px] h-[18px] flex items-center justify-center leading-none bg-brand-bright border-2 border-ink-900 tabular-nums" aria-hidden="true">{chatUnread > 99 ? "99+" : chatUnread}</span>}
+        </button>
+      )}
       {jersey != null ? (
         <button onClick={onAvatarClick} aria-label="Open player profile" className="press w-11 h-11 -mr-1.5 rounded-full flex items-center justify-center bg-brand border border-white/15 font-display text-[19px] text-white pt-0.5 tabular-nums">
           {jersey || user.initials || "?"}

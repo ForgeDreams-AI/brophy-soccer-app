@@ -573,7 +573,8 @@ export const TrainHub = ({ onPick, info = {}, children, hide = [] }) => {
 /* ─── HOME ─── */
 // Coach Home. (Players get PlayerTodayPage — this component is only mounted
 // for coaches; see the tab router in TeamHubRolesApp.)
-export const HomePage = ({ user, practices = [], announcements = [], events = [], wellness: wellnessAll = [], wellnessHistory = [], wellnessLoading = false, invites = [], groups = [], addGroup, updateGroupMembers, deleteGroup, allUsers = [], pushNotifications = [], addPushNotification, deletePushNotification, sendPushNotificationNow, activeTeamId, todayQuote, addQuote }) => {
+// hideGreeting: the Coach Hub Today screen already shows the day and squad.
+export const HomePage = ({ hideGreeting = false, user, practices = [], announcements = [], events = [], wellness: wellnessAll = [], wellnessHistory = [], wellnessLoading = false, invites = [], groups = [], addGroup, updateGroupMembers, deleteGroup, allUsers = [], pushNotifications = [], addPushNotification, deletePushNotification, sendPushNotificationNow, activeTeamId, todayQuote, addQuote }) => {
   const nameByEmail = useMemo(() => Object.fromEntries((allUsers || []).filter((u) => u.email).map((u) => [u.email, u.name])), [allUsers]);
   const uidByEmail = useMemo(() => Object.fromEntries((allUsers || []).filter((u) => u.email).map((u) => [u.email.toLowerCase(), u.id])), [allUsers]);
   const emailByUid = useMemo(() => Object.fromEntries((allUsers || []).filter((u) => u.email).map((u) => [u.id, u.email])), [allUsers]);
@@ -622,7 +623,7 @@ export const HomePage = ({ user, practices = [], announcements = [], events = []
   );
   const METRICS = [["energy", "Energy", "#34d399"], ["soreness", "Soreness", "#e0202f"], ["tiredness", "Tiredness", "#e4e4e7"]];
 
-  const greeting = <PageGreeting lead="Welcome," name={(user.name || "Coach").split(" ")[0]} teamName={getTeam(activeTeamId).name} />;
+  const greeting = hideGreeting ? null : <PageGreeting lead="Welcome," name={(user.name || "Coach").split(" ")[0]} teamName={getTeam(activeTeamId).name} />;
 
   // Today first: today's session (with its practice plan + drill count) —
   // otherwise the next upcoming event. This is the big card at the top.
