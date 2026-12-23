@@ -160,6 +160,14 @@ export async function seed() {
     diagramData: i < 6 ? board(i % 2) : null,
     createdAt: ts(now - (30 - i) * DAY), createdByUid: uid.coach, createdByName: ACCOUNTS.coach.name,
   }))
+  // A solo technique drill, picked for players' Ball work.
+  put('drillLibrary/wallcombo', {
+    name: 'Wall Pass Combinations', cat: 'Technique Drills', dur: '10', kind: 'drill', tags: ['Technique'], players: '1–2', equipment: 'Ball, wall',
+    howTo: 'Two-touch off the wall: control across your body, pass with the other foot.\nThen one-touch, alternating feet.\nFinish with 20 passes weak foot only.',
+    desc: 'Solo passing and first-touch work against a wall.', objectives: ['Clean first touch', 'Both feet'], cues: ['Open hips before the ball arrives', 'Lock the ankle'], info: '', videoUrl: '', photos: [],
+    createdAt: ts(now - 3 * DAY), createdByUid: uid.coach, createdByName: ACCOUNTS.coach.name,
+  })
+  put(`skillDrills/${T}_wallcombo`, { teamId: T, drillId: 'wallcombo', note: '3 rounds, weak foot last', createdAt: ts(now - 2 * DAY), createdBy: uid.coach, createdByName: ACCOUNTS.coach.name })
   const blk = (id, phase, notes = '') => { const d = DRILLS.find((x) => x[0] === id); return { drillId: id, name: d[1], cat: d[2], dur: d[3], phase, notes } }
 
   // ── Practice plans ──

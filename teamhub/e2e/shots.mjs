@@ -406,6 +406,12 @@ const AREAS = {
     // Coach Hub tabs (v2.3).
     await step(A, 'today', async () => { await shot(page, 'coach-today'); await shot(page, 'coach-today-full', { fullPage: true }) })
     for (const t of ['Practice', 'Match', 'Insights', 'Team']) await step(A, `tab-${t}`, async () => { await navTab(page, t); await settle(page, 300); await shot(page, `coach-${t.toLowerCase()}`) })
+    await step(A, 'ball-work-coach', async () => {
+      await navTab(page, 'Practice'); await settle(page, 300); await page.getByText('Ball work', { exact: true }).first().click(); await settle(page, 600); await shot(page, 'coach-ball-work')
+      await page.getByRole('button', { name: 'Add drill' }).click(); await settle(page, 300); await shot(page, 'coach-ball-work-add')
+      await page.getByRole('button', { name: 'Close' }).first().click()
+      await back(page)
+    })
     await step(A, 'practice-session', async () => {
       await navTab(page, 'Practice'); await settle(page, 300); await shot(page, 'coach-practice-full', { fullPage: true })
       const blk = page.locator('main button').filter({ hasText: /minutes$/ }).first()
@@ -566,6 +572,13 @@ const AREAS = {
       await step(A, `profile${tag}`, async () => { await page.getByRole('button', { name: 'Open player profile' }).click(); await settle(page, 600); await shot(page, `profile${tag}`); if (!tag) { await sheet(page).getByRole('button', { name: 'Previous 5' }).click(); await shot(page, 'profile-previous5') } await back(page) })
       if (tag) { await page.context().close(); continue }
       await step(A, 'train', async () => { await navTab(page, 'Train'); await settle(page, 600); await shot(page, 'train'); await shot(page, 'train-full', { fullPage: true }) })
+      await step(A, 'ball-work', async () => {
+        await page.getByRole('button', { name: /Ball work/ }).first().click(); await settle(page, 600); await shot(page, 'ball-work'); await shot(page, 'ball-work-full', { fullPage: true })
+        await page.getByRole('button', { name: /^Wall Pass Combinations/ }).click(); await settle(page, 300); await shot(page, 'ball-work-coach-drill'); await page.getByRole('button', { name: 'Close' }).first().click()
+        await page.getByRole('button', { name: /^Toe taps/ }).click(); await settle(page, 300); await shot(page, 'ball-work-drill'); await page.getByRole('button', { name: 'Close' }).first().click()
+        await page.getByRole('button', { name: 'Start session' }).click(); await settle(page, 300); await shot(page, 'ball-work-session'); await page.getByRole('button', { name: 'Done' }).click()
+        await back(page)
+      })
       await step(A, 'team', async () => { await navTab(page, 'Team'); await settle(page, 400); await shot(page, 'team-room'); await shot(page, 'team-room-full', { fullPage: true }) })
       await step(A, 'team-film', async () => { await page.getByRole('button', { name: /Film room/ }).first().click(); await settle(page, 400); await shot(page, 'team-film') })
       await step(A, 'checkin', async () => { await navTab(page, 'Home'); await settle(page, 300); await text(page, 'Wellness check-in').scrollIntoViewIfNeeded(); await shot(page, 'checkin') })

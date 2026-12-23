@@ -625,3 +625,19 @@ describe('Coach Hub: development items, private notes, film notes (v2.3)', () =>
     }
   })
 })
+
+describe('skill drills shared with players', () => {
+  const pick = (over = {}) => ({ teamId: 'varsity', drillId: 'dr1', note: 'Weak foot only', ...over })
+  test('coaches pick for their squad; the squad reads; nobody else', async () => {
+    await assertSucceeds(setDoc(doc(as(env, 'coachV').firestore(), 'skillDrills/varsity_dr1'), pick()))
+    await assertSucceeds(updateDoc(doc(as(env, 'coachV').firestore(), 'skillDrills/varsity_dr1'), { note: 'Both feet' }))
+    await assertFails(updateDoc(doc(as(env, 'coachV').firestore(), 'skillDrills/varsity_dr1'), { drillId: 'dr2' }))
+    await assertFails(setDoc(doc(as(env, 'coachV').firestore(), 'skillDrills/x'), pick({ drillId: '' })))
+    await assertFails(setDoc(doc(as(env, 'coachJ').firestore(), 'skillDrills/y'), pick()))
+    await assertFails(setDoc(doc(as(env, 'p1').firestore(), 'skillDrills/z'), pick()))
+    await assertSucceeds(getDocs(query(collection(as(env, 'p1').firestore(), 'skillDrills'), where('teamId', '==', 'varsity'))))
+    await assertFails(getDocs(query(collection(as(env, 'coachJ').firestore(), 'skillDrills'), where('teamId', '==', 'varsity'))))
+    await assertFails(deleteDoc(doc(as(env, 'p1').firestore(), 'skillDrills/varsity_dr1')))
+    await assertSucceeds(deleteDoc(doc(as(env, 'coachV').firestore(), 'skillDrills/varsity_dr1')))
+  })
+})
