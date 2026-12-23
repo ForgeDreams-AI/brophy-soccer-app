@@ -1181,7 +1181,9 @@ export const DocumentsPage = ({ user, documents = [], rosterCount = 0, roster = 
 // tiles, one per area — tap a tile, you're in that area. Everything here is
 // per-team (Fix 1 model); the org admin switches teams with the one team
 // switcher in the header, a single-team coach sees only theirs.
-export const CoachCenterPage = ({ initialView = null, liveGameCount = 0, practiceProps, gameDayProps, gameStatsProps, rosterProps, calendarProps, documentsProps, announcementsProps }) => {
+// onExit / exitLabel: in the Coach Hub each tool opens from a tab page, and
+// Back returns there instead of to the tile grid.
+export const CoachCenterPage = ({ initialView = null, onExit = null, exitLabel = "Coach Center", liveGameCount = 0, practiceProps, gameDayProps, gameStatsProps, rosterProps, calendarProps, documentsProps, announcementsProps }) => {
   const [view, setView] = useState(initialView); // null | practice | gameday | roster | calendar | documents | announcements
   const [gameOpen, setGameOpen] = useState(false);
   const practices = practiceProps?.practices || [];
@@ -1220,7 +1222,7 @@ export const CoachCenterPage = ({ initialView = null, liveGameCount = 0, practic
     return (
       <div>
         <div className="px-4 pt-2">
-          {!(view === "stats" && gameOpen) && <button onClick={() => setView(null)} className="press min-h-11 -ml-1 pr-2 text-sm font-semibold text-zinc-300 hover:text-white flex items-center gap-1"><ChevronLeft className="w-5 h-5" /> Coach Center</button>}
+          {!(view === "stats" && gameOpen) && <button onClick={() => (onExit ? onExit() : setView(null))} className="press min-h-11 -ml-1 pr-2 text-sm font-semibold text-zinc-300 hover:text-white flex items-center gap-1"><ChevronLeft className="w-5 h-5" /> {exitLabel}</button>}
         </div>
         {view === "practice" && <PracticePage {...practiceProps} />}
         {view === "gameday" && <GameDayPage {...gameDayProps} />}

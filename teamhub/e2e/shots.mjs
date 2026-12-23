@@ -36,6 +36,7 @@ const args = process.argv.slice(2)
 const onlyArg = args.includes('--only') ? args[args.indexOf('--only') + 1] || '' : ''
 const only = onlyArg ? onlyArg.split(',').map((s) => s.trim()).filter(Boolean) : null
 
+let PLAYER_UID = ''
 let TODAY = ''
 const written = []
 const failures = []
@@ -44,8 +45,8 @@ let browser
 // ── helpers ─────────────────────────────────────────────────────────────────
 // A fresh phone. By default the intro, the welcome tour and the push prompts
 // are marked as already seen, so each screen shows only itself.
-async function phone({ intro = false, tour = false, version = null, team = 'varsity' } = {}) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark', reducedMotion: 'no-preference', timezoneId: 'America/Phoenix', locale: 'en-US' })
+async function phone({ intro = false, tour = false, version = null, team = 'varsity', width = 390 } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark', reducedMotion: 'no-preference', timezoneId: 'America/Phoenix', locale: 'en-US' })
   await context.addInitScript(({ today, intro, tour, team }) => {
     try {
       if (!intro) localStorage.setItem('brophy_intro_day', today)
@@ -128,16 +129,29 @@ const navTab = (page, label) => page.locator('nav button:visible').filter({ hasT
 const text = (scope, t) => scope.getByText(t, { exact: typeof t === 'string' }).first()
 const back = async (page) => { await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300) }
 const sheet = (page) => page.getByRole('dialog').last()
+// Coach Hub (v2.3): each old Coach Center tile now lives on a tab.
+const COACH_TILE = { Practice: ['Practice', 'Practice plans'], 'Game Day': ['Match', 'Line-up builder'], 'Game Stats': ['Match', 'Track a game'], Intelligence: ['Insights', 'Intelligence'], Roster: ['Team', 'Roster'], Calendar: ['Team', 'Calendar'], Documents: ['Team', 'Forms'], Announcements: ['Team', 'Announcements'] }
+const COACH_TRAIN = { Workouts: ['Practice', 'Workouts'], Nutrition: ['Practice', 'Nutrition'], Videos: ['Insights', 'Film room'], Documents: ['Team', 'Library'] }
+async function coachCalendar(page) { await navTab(page, 'Team'); await settle(page, 300); await page.getByRole('button', { name: /^Calendar/ }).first().click(); await settle(page) }
+async function coachChat(page) { await page.getByRole('button', { name: /^Team chat/ }).first().click(); await settle(page) }
 async function openCoach(page, tile) {
   await fresh(page)
-  await navTab(page, 'Coach')
+  const [t, row] = COACH_TILE[tile] || ['Today', tile]
+  await navTab(page, t)
   await settle(page, 300)
-  await page.getByRole('button', { name: new RegExp(`^${tile}`) }).first().click()
+  await page.getByRole('button', { name: new RegExp(`^${row}`) }).first().click()
   await settle(page)
 }
 async function openTrain(page, card) {
   await fresh(page)
-  await navTab(page, 'Train')
+  const coach = await page.locator('nav button:visible').filter({ hasText: /^Insights$/ }).count()
+  if (coach && card) {
+    const [t, row] = COACH_TRAIN[card]
+    await navTab(page, t); await settle(page, 300)
+    await page.getByRole('button', { name: new RegExp(`^${row}`) }).first().click(); await settle(page)
+    return
+  }
+  await navTab(page, coach ? 'Practice' : 'Train')
   await settle(page, 300)
   if (card) { await page.getByRole('button', { name: new RegExp(`^${card}`) }).first().click(); await settle(page) }
 }
@@ -233,7 +247,7 @@ const AREAS = {
   async calendar(shot, A) {
     const page = await phone()
     await signIn(page, 'coach')
-    await navTab(page, 'Schedule')
+    await coachCalendar(page)
     await step(A, 'month', async () => {
       await settle(page)
       await shot(page, 'schedule')
@@ -352,10 +366,10 @@ const AREAS = {
   async chat(shot, A) {
     const page = await phone()
     await signIn(page, 'player')
-    await navTab(page, 'Chat')
+    await navTab(page, 'Team')
     await step(A, 'list', async () => { await shot(page, 'channels') })
     await step(A, 'team-channel', async () => {
-      await text(page, 'Team').click(); await shot(page, 'team-channel')
+      await page.locator('main').getByText('Team', { exact: true }).first().click(); await shot(page, 'team-channel')
     })
     await step(A, 'poll', async () => {
       await page.getByText('Team dinner before the tournament?').first().scrollIntoViewIfNeeded()
@@ -370,17 +384,17 @@ const AREAS = {
       await back(page)
     })
     await step(A, 'captains', async () => {
-      await fresh(page); await navTab(page, 'Chat'); await settle(page, 300)
+      await fresh(page); await navTab(page, 'Team'); await settle(page, 300)
       await text(page, 'Captains').click(); await shot(page, 'group-channel')
     })
     await step(A, 'dm', async () => {
-      await fresh(page); await navTab(page, 'Chat'); await settle(page, 300)
+      await fresh(page); await navTab(page, 'Team'); await settle(page, 300)
       await page.getByText(/Ryan Whitfield|Coach/).first().click(); await shot(page, 'dm-thread')
     })
     await page.context().close()
     await step(A, 'coach-inbox', async () => {
       const c = await phone()
-      await signIn(c, 'coach'); await navTab(c, 'Chat'); await shot(c, 'coach-chat-list')
+      await signIn(c, 'coach'); await coachChat(c); await shot(c, 'coach-chat-list')
       await c.getByText('Cruz Wie').first().click().catch(() => {}); await shot(c, 'coach-dm')
       await c.context().close()
     })
@@ -389,7 +403,39 @@ const AREAS = {
   async coach(shot, A) {
     const page = await phone()
     await signIn(page, 'coach')
-    await step(A, 'tiles', async () => { await navTab(page, 'Coach'); await shot(page, 'coach-center') })
+    // Coach Hub tabs (v2.3).
+    await step(A, 'today', async () => { await shot(page, 'coach-today'); await shot(page, 'coach-today-full', { fullPage: true }) })
+    for (const t of ['Practice', 'Match', 'Insights', 'Team']) await step(A, `tab-${t}`, async () => { await navTab(page, t); await settle(page, 300); await shot(page, `coach-${t.toLowerCase()}`) })
+    await step(A, 'practice-session', async () => {
+      await navTab(page, 'Practice'); await settle(page, 300); await shot(page, 'coach-practice-full', { fullPage: true })
+      const blk = page.locator('main button').filter({ hasText: /minutes$/ }).first()
+      if (await blk.count()) { await blk.click(); await settle(page, 200); await shot(page, 'coach-block'); await page.getByRole('button', { name: 'Close' }).first().click() }
+      const fm = page.getByRole('button', { name: /Field mode/ })
+      if (await fm.count()) { await fm.click(); await settle(page, 200); await shot(page, 'coach-field-mode'); await page.getByRole('button', { name: 'Done' }).click() }
+    })
+    await step(A, 'insights-detail', async () => {
+      await navTab(page, 'Insights'); await settle(page, 600); await shot(page, 'coach-insights-full', { fullPage: true })
+      const m = page.locator('main button').filter({ hasText: 'Shots on target' }).first()
+      if (await m.count()) { await m.click(); await settle(page, 200); await shot(page, 'coach-insight-formula'); await page.getByRole('button', { name: 'Close' }).first().click() }
+      await page.getByText('Player files', { exact: true }).first().click(); await settle(page, 300); await shot(page, 'coach-player-files')
+      await page.locator('main li button').first().click(); await settle(page, 400); await shot(page, 'coach-player-file')
+      await page.getByLabel('Focus').fill('Scan before receiving'); await page.getByRole('button', { name: 'Save draft' }).click(); await settle(page, 500)
+      await page.getByRole('button', { name: 'Publish…' }).first().click(); await settle(page, 200); await shot(page, 'coach-publish-confirm')
+      await page.getByRole('button', { name: 'Publish', exact: true }).click(); await settle(page, 500)
+      await shot(page, 'coach-player-file-full', { fullPage: true })
+      await page.getByRole('button', { name: 'Close' }).first().click()
+      await page.getByRole('button', { name: /Insights/ }).first().click(); await settle(page, 300)
+      await page.getByText('Film notes', { exact: true }).first().click(); await settle(page, 300)
+      await page.getByLabel('Match minute').fill('34'); await page.getByLabel('Topic').fill('Press trigger on their 6'); await page.getByLabel('Coaching cue').fill('Curve the run, cut the pass back')
+      await page.getByRole('button', { name: 'Add note' }).click(); await settle(page, 500); await shot(page, 'coach-film-notes')
+      await page.getByRole('button', { name: /Insights/ }).first().click()
+    })
+    for (const w of [320, 430, 1280]) await step(A, `widths-${w}`, async () => {
+      const p2 = await phone({ width: w }); await signIn(p2, 'coach')
+      await shot(p2, `coach-today-${w}`)
+      for (const t of ['Practice', 'Insights']) { await navTab(p2, t); await settle(p2, 500); await shot(p2, `coach-${t.toLowerCase()}-${w}`) }
+      await p2.context().close()
+    })
     await step(A, 'roster', async () => { await openCoach(page, 'Roster'); await shot(page, 'roster'); await shot(page, 'roster-full', { fullPage: true }) })
     await step(A, 'invites', async () => {
       const inv = page.getByText(/Invite links?|Invites/).first()
@@ -506,13 +552,34 @@ const AREAS = {
     await page.context().close()
   },
 
+  // Player Hub (v2.2): the five player tabs, the jersey profile and the
+  // check-in, at the narrowest, common and widest phone widths.
+  async hub(shot, A) {
+    const focus = (page) => page.evaluate((uid) => localStorage.setItem(`brophy:athlete:v1:${encodeURIComponent(uid)}:plan`, JSON.stringify({ name: 'Start every league game', date: '2027-02-20', weekly: 3, target: 8, notes: [{ id: 'n1', title: 'Scan before you receive', body: 'Two looks over the shoulder before the ball arrives.', tags: '', pin: true, updated: '2026-12-20' }] })), PLAYER_UID)
+    for (const width of [390, 320, 430]) {
+      const tag = width === 390 ? '' : `-${width}`
+      const page = await phone({ width })
+      await signIn(page, 'player')
+      await focus(page); await fresh(page)
+      await step(A, `home${tag}`, async () => { await text(page, 'Up next').waitFor({ timeout: 15000 }).catch(() => {}); await shot(page, `home${tag}`); if (!tag) await shot(page, 'home-full', { fullPage: true }) })
+      await step(A, `performance${tag}`, async () => { await navTab(page, 'Performance'); await settle(page, 600); await shot(page, `performance${tag}`); if (!tag) await shot(page, 'performance-full', { fullPage: true }) })
+      await step(A, `profile${tag}`, async () => { await page.getByRole('button', { name: 'Open player profile' }).click(); await settle(page, 600); await shot(page, `profile${tag}`); if (!tag) { await sheet(page).getByRole('button', { name: 'Previous 5' }).click(); await shot(page, 'profile-previous5') } await back(page) })
+      if (tag) { await page.context().close(); continue }
+      await step(A, 'train', async () => { await navTab(page, 'Train'); await settle(page, 600); await shot(page, 'train'); await shot(page, 'train-full', { fullPage: true }) })
+      await step(A, 'team', async () => { await navTab(page, 'Team'); await settle(page, 400); await shot(page, 'team-room'); await shot(page, 'team-room-full', { fullPage: true }) })
+      await step(A, 'team-film', async () => { await page.getByRole('button', { name: /Film room/ }).first().click(); await settle(page, 400); await shot(page, 'team-film') })
+      await step(A, 'checkin', async () => { await navTab(page, 'Home'); await settle(page, 300); await text(page, 'Wellness check-in').scrollIntoViewIfNeeded(); await shot(page, 'checkin') })
+      await page.context().close()
+    }
+  },
+
   async empty(shot, A) {
     // JV A has no events, plans, games or chat: the coach switches to it.
     const page = await phone({ team: 'jva' })
     await signIn(page, 'coach')
     await step(A, 'home', async () => { await shot(page, 'empty-coach-home') })
-    await step(A, 'schedule', async () => { await navTab(page, 'Schedule'); await shot(page, 'empty-schedule') })
-    await step(A, 'chat', async () => { await navTab(page, 'Chat'); await shot(page, 'empty-chat'); await text(page, 'Team').click().catch(() => {}); await shot(page, 'empty-team-channel') })
+    await step(A, 'schedule', async () => { await coachCalendar(page); await shot(page, 'empty-schedule') })
+    await step(A, 'chat', async () => { await coachChat(page); await shot(page, 'empty-chat'); await text(page, 'Team').click().catch(() => {}); await shot(page, 'empty-team-channel') })
     await step(A, 'stats', async () => { await openCoach(page, 'Game Stats'); await shot(page, 'empty-game-stats') })
     await step(A, 'practice', async () => { await openCoach(page, 'Practice'); await page.getByRole('button', { name: /^Library$/ }).nth(1).click(); await shot(page, 'empty-practices') })
     await step(A, 'announcements', async () => { await openCoach(page, 'Announcements'); await shot(page, 'empty-announcements') })
@@ -551,6 +618,7 @@ let code = 0
 try {
   const s = await seed()
   TODAY = s.today
+  PLAYER_UID = s.uid.player
   console.log(`seeded ${s.docCount} docs (today ${TODAY})`)
   await server.listen()
   browser = await chromium.launch()

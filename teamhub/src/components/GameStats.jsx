@@ -33,6 +33,9 @@ import { possessionByHalf, statSections, momentum, playerRatings, topRated, even
 import { FORMATIONS, formationSlots, slotsFromLineup, assignStarters, slotTimeline, arrangementAt } from "../lib/formations";
 import { groupByPosition, notJoinedPlayers, sheetAliases, jerseyFor } from "../data/rosterPositions";
 import { newShareId } from "../lib/gamecast";
+import { PitchCard } from "./PitchCard";
+import { POSITION_NAMES } from "../lib/playerHub";
+import { useMyGames } from "../hooks/useMyGames";
 import {
   PLAYER_ACTIONS, ACTION_LABEL, isShot, clockMs, fmtClock, minuteOf,
   playerProfile, possessionTotals, switchPossession, isAbandoned, pausePossession, resumePossession, ballOwner, takeBall, lastPasserTo, score, onFieldNow, playerLines, teamTotals, seasonLines, record, applyAliases, trackerStatus, TRACKER_HEARTBEAT_MS,
@@ -2687,14 +2690,10 @@ export default function GameStatsPage({ user, activeTeamId, allUsers = [], lineu
 // ─── Player Home: latest game report ───────────────────────────────────────
 // Shows the most recent finished game with the player's own line; tap to
 // open the full report (their row highlighted) and their season stats.
-export function LatestGameCard({ user, activeTeamId, allUsers = [], positionsByUid, isStatKeeper = false, statKeepers = null, lineups = [] }) {
-  const gamesRaw = useCollection(activeTeamId ? "games" : null, where("teamId", "==", activeTeamId), orderBy("date", "desc"));
-  const allEventsRaw = useCollection(activeTeamId ? "gameEvents" : null, where("teamId", "==", activeTeamId));
-  // Stats recorded before this player joined the app (under their sheet
-  // name) count as theirs.
-  const uid = user?.uid, uname = user?.name, uemail = user?.email;
-  const myAlias = useMemo(() => (uid ? sheetAliases(groupByPosition([{ id: uid, name: uname, email: uemail }], activeTeamId).groups) : {}), [uid, uname, uemail, activeTeamId]);
-  const { games, events: allEvents } = useMemo(() => applyAliases(gamesRaw, allEventsRaw, myAlias), [gamesRaw, allEventsRaw, myAlias]);
+// mode: "card" (compact row), "hero" (Performance tab's red pitch card) or
+// "keeper" (only the stat keeper's Record button, for Home).
+export function LatestGameCard({ user, activeTeamId, allUsers = [], positionsByUid, isStatKeeper = false, statKeepers = null, lineups = [], mode = "card" }) {
+  const { games, events: allEvents, loading } = useMyGames(user, activeTeamId);
   const [open, setOpen] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -2740,12 +2739,52 @@ export function LatestGameCard({ user, activeTeamId, allUsers = [], positionsByU
     </div>,
     document.body,
   );
-  if (!game) return <div className="px-5 pt-4 -mb-1">{keeperButton}{recordOverlay}</div>;
+  if (mode === "keeper") return isStatKeeper ? <div className="px-4 pt-4 -mb-1">{keeperButton}{recordOverlay}</div> : null;
+  if (!game) {
+    if (mode !== "hero") return <div className="px-5 pt-4 -mb-1">{keeperButton}{recordOverlay}</div>;
+    return (
+      <div className="space-y-2">
+        {keeperButton}{recordOverlay}
+        <div className="rounded-[19px] border border-line bg-ink-850 p-5">
+          <p className="text-[12px] font-bold tracking-[0.14em] uppercase text-brand-text">Last match</p>
+          <p className="font-display text-[28px] text-white mt-1">{loading ? "Loading…" : "No finished games yet"}</p>
+          {!loading && <p className="text-[14px] text-zinc-400 mt-1">Your match report shows up here after the stat keeper ends a game.</p>}
+        </div>
+      </div>
+    );
+  }
   const events = allEvents.filter((e) => e.gameId === game.id);
   const sc = score(events);
   const me = playerLines(game, events)[user.uid];
   const mine = me ? [me.goal && `${me.goal} goal${me.goal > 1 ? "s" : ""}`, me.assist && `${me.assist} assist${me.assist > 1 ? "s" : ""}`, me.shots && `${me.shots} shot${me.shots > 1 ? "s" : ""}`, me.save && `${me.save} save${me.save > 1 ? "s" : ""}`, me.minutes && `${me.minutes} min`].filter(Boolean).join(" · ") : "";
   const res = resultLetter(sc, game);
+  const reportOverlay = open && createPortal(
+    <div className="fixed inset-0 z-[60] bg-ink-950 overflow-y-auto animate-fade-in" role="dialog" aria-label="Game report" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+      <div className="sticky top-0 z-10 bg-ink-900/95 backdrop-blur border-b border-line px-4 h-14 flex items-center justify-between">
+        <span className="font-display text-[22px] text-white">Game report</span>
+        <button onClick={() => setOpen(false)} aria-label="Close" className="press w-11 h-11 -mr-1 rounded-full bg-ink-800 border border-line text-zinc-300 flex items-center justify-center"><X className="w-5 h-5" /></button>
+      </div>
+      <div className="max-w-md mx-auto">
+        <GameStatsPage user={user} activeTeamId={activeTeamId} allUsers={allUsers} positionsByUid={positionsByUid} startGameId={game.id} />
+      </div>
+    </div>,
+    document.body,
+  );
+  if (mode === "hero") {
+    const weekday = game.date ? new Date(`${game.date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }) : "";
+    const opp = (game.opponent || "Opponent").toUpperCase();
+    const pos = positionsByUid?.[user.uid] || "";
+    const detail = [me?.minutes ? `${me.minutes} minutes` : "", POSITION_NAMES[pos] || ""].filter(Boolean).join(" · ");
+    return (
+      <div className="space-y-2">
+        {keeperButton}{recordOverlay}
+        <PitchCard eyebrow={`Last match${weekday ? ` / ${weekday}` : ""}`} title={`Brophy ${sc.us} – ${sc.them} ${opp}`} sub={detail || (mine ? `You: ${mine}` : "")} action="Match breakdown" onAction={() => setOpen(true)} badge={res} />
+        {myStatsButton}
+        {statsOverlay}
+        {reportOverlay}
+      </div>
+    );
+  }
   return (
     <div className="px-5 pt-4 -mb-1">
       {keeperButton}
@@ -2761,18 +2800,7 @@ export function LatestGameCard({ user, activeTeamId, allUsers = [], positionsByU
       </button>
       {myStatsButton}
       {statsOverlay}
-      {open && createPortal(
-        <div className="fixed inset-0 z-[60] bg-ink-950 overflow-y-auto animate-fade-in" role="dialog" aria-label="Game report" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-          <div className="sticky top-0 z-10 bg-ink-900/95 backdrop-blur border-b border-line px-4 h-14 flex items-center justify-between">
-            <span className="font-display text-[22px] text-white">Game report</span>
-            <button onClick={() => setOpen(false)} aria-label="Close" className="press w-11 h-11 -mr-1 rounded-full bg-ink-800 border border-line text-zinc-300 flex items-center justify-center"><X className="w-5 h-5" /></button>
-          </div>
-          <div className="max-w-md mx-auto">
-            <GameStatsPage user={user} activeTeamId={activeTeamId} allUsers={allUsers} positionsByUid={positionsByUid} startGameId={game.id} />
-          </div>
-        </div>,
-        document.body,
-      )}
+      {reportOverlay}
     </div>
   );
 }

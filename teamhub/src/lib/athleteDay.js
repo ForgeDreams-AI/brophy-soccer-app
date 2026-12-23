@@ -57,3 +57,16 @@ export function fuelByDay(logs,rows,days) {
     return rows?.[date]?.protein ?? (logged.length ? logged.reduce((a,l)=>a+Number(l.p),0) : null);
   });
 }
+
+// Fill today's energy and soreness from the team wellness check-in when the
+// player hasn't logged them in Athlete OS. Both scales run 1–5; team energy
+// has 5 = "Full tank" (same direction), but team soreness has 5 = "Feeling
+// great", the reverse of Athlete OS (5 = very sore), so it is flipped.
+// `from` lists the inputs that came from the check-in, so the tile can say so.
+export function withCheckin(row = {}, checkin = null) {
+  const out = { ...row, from: [] };
+  const e = Number(checkin?.energy), s = Number(checkin?.soreness);
+  if (!out.energy && e >= 1 && e <= 5) { out.energy = e; out.from.push("energy"); }
+  if (!out.sore && s >= 1 && s <= 5) { out.sore = 6 - s; out.from.push("sore"); }
+  return out;
+}

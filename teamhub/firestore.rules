@@ -304,6 +304,34 @@ service cloud.firestore {
     // Who actually showed up: one doc per event (id = eventId),
     // { teamId, eventId, date, title, present: [uid], absent: [uid] }.
     // Coach of the team only.
+    // ── Coach Hub (v2.3): player development and film notes ──────────────
+    // devItems: a coach's development goal for one player. A player sees
+    // only their own, and only once a coach publishes it (draft, reviewed
+    // and archived items stay with staff). Player queries must filter on
+    // uid == their uid and status == 'published'.
+    function devStatusOk() { return request.resource.data.get('status', '') in ['draft', 'reviewed', 'published', 'archived']; }
+    match /devItems/{id} {
+      allow read:   if isCoachOf(rTeam()) || (isOwner(resource.data.get('uid', '')) && resource.data.get('status', '') == 'published' && isMemberOf(rTeam()));
+      allow create: if coachCreate() && devStatusOk() && request.resource.data.get('uid', '') is string && request.resource.data.get('uid', '') != '';
+      allow update: if coachUpdate() && devStatusOk() && request.resource.data.get('uid', '') == resource.data.get('uid', '');
+      allow delete: if coachDelete();
+    }
+    // devPrivate: staff-only notes about a player. Never readable by the
+    // player, so nothing private ever rides along with a published item.
+    match /devPrivate/{id} {
+      allow read:   if isCoachOf(rTeam());
+      allow create: if coachCreate();
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
+    }
+    // filmNotes: staff film review notes (game, minute, player, topic, cue,
+    // optional video link a coach pasted). Coaches only.
+    match /filmNotes/{id} {
+      allow read:   if isCoachOf(rTeam());
+      allow create: if coachCreate();
+      allow update: if coachUpdate();
+      allow delete: if coachDelete();
+    }
     match /eventAttendance/{id} {
       allow read:   if isCoachOf(rTeam());
       allow create: if coachCreate() && id == request.resource.data.eventId;

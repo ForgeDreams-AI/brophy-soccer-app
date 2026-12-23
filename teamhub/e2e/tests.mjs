@@ -10,9 +10,9 @@ export const tests = {
     // Detailed shot entry (spot sheet + assist picker); quick mode is the
     // default and records a shot in one tap.
     await page.evaluate(() => localStorage.setItem('brophy_track_detail', '1'))
-    await tab(page, 'coach')
-    await page.getByText('Game Stats').first().click()
-    await page.getByText('New game').click()
+    await tab(page, 'match')
+    await page.getByText('Track a game').first().click()
+    await page.getByText('New game', { exact: true }).click()
     await page.getByPlaceholder(/Opponent/).fill('E2E FC')
     for (const name of STARTERS) await page.getByRole('button', { name, exact: false }).first().click()
     await page.getByRole('button', { name: 'Start tracking' }).click()
@@ -71,9 +71,9 @@ export const tests = {
 
   'intelligence: quick-mode drill, then the coach-only Intelligence views': async ({ page, signIn }) => {
     await signIn('coach@e2e.test')
-    await tab(page, 'coach')
-    await page.getByText('Game Stats').first().click()
-    await page.getByText('New game').click()
+    await tab(page, 'match')
+    await page.getByText('Track a game').first().click()
+    await page.getByText('New game', { exact: true }).click()
     await page.getByPlaceholder(/Opponent/).fill('Intel FC')
     for (const name of STARTERS) await page.getByRole('button', { name, exact: false }).first().click()
     await page.getByRole('button', { name: 'Start tracking' }).click()
@@ -96,9 +96,8 @@ export const tests = {
     await tracker.getByRole('button', { name: 'End game' }).click()
     await sheet().getByRole('button', { name: /end the game/i }).first().click()
     await see(page, 'Intel FC')
-    // Coach Center → Intelligence.
-    await page.getByRole('button', { name: /Game Stats/ }).first().click()
-    await page.getByRole('button', { name: /Coach Center/ }).first().click()
+    // Insights → Intelligence (Coach Hub).
+    await tab(page, 'insights')
     await page.getByText('Intelligence', { exact: true }).first().click()
     await see(page, 'Intel FC')
     await see(page, 'What stood out')
@@ -118,9 +117,10 @@ export const tests = {
 
   'chat: a coach message reaches a player': async ({ page, signIn }) => {
     await signIn('coach@e2e.test')
-    await tab(page, 'chat')
+    // Header shortcut to team chat (Coach Hub).
+    await page.getByRole('button', { name: /^Team chat/ }).first().click()
     const text = `e2e hello ${Date.now()}`
-    await page.getByText('Team', { exact: true }).click()
+    await page.locator('main').getByText('Team', { exact: true }).first().click()
     const box = page.getByLabel('Message', { exact: true })
     await box.fill(text)
     await box.press('Enter')
@@ -133,15 +133,17 @@ export const tests = {
     await p2.evaluate(() => window.__e2eSignIn('player1@e2e.test', 'e2e-password'))
     await p2.getByText('Skip the tour').click({ timeout: 20000 }).catch(() => {})
     await p2.getByText('Not now').click({ timeout: 20000 }).catch(() => {})
-    await p2.locator('button').filter({ hasText: /^\d*\s*chat\s*\d*$/i }).last().click() // carries an unread badge
-    await p2.getByText('Team', { exact: true }).click()
+    // Players find chat in the Team tab (Player Hub); it carries the unread badge.
+    await p2.locator('nav button').filter({ hasText: /^\d*\s*team\s*\d*$/i }).last().click()
+    await p2.locator('main').getByText('Team', { exact: true }).first().click()
     await p2.getByText(text).first().waitFor({ timeout: 15000 })
     await other.close()
   },
 
   'events: coach adds a repeating event, a player answers, the coach sees it': async ({ page, signIn }) => {
     await signIn('coach@e2e.test')
-    await tab(page, 'schedule')
+    await tab(page, 'team')
+    await page.getByText('Calendar', { exact: true }).first().click()
     await page.getByRole('button', { name: /Add/ }).first().click()
     await page.getByPlaceholder('Event title').fill('E2E Practice')
     await page.getByLabel('Repeat every week').check()
@@ -175,8 +177,8 @@ export const tests = {
 
   'lifting: log a workout and see it in the lift log': async ({ page, signIn }) => {
     await signIn('coach@e2e.test')
-    await tab(page, 'train')
-    await page.getByText('Workouts', { exact: true }).click()
+    await tab(page, 'practice')
+    await page.getByText('Workouts', { exact: true }).first().click()
     await page.getByRole('button', { name: 'Team Workouts' }).click()
     await page.getByRole('button', { name: /Starter set/ }).click()
     await page.locator('button').filter({ hasText: /exercises?/ }).first().click({ timeout: 20000 })

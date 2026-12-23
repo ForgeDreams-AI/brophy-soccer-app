@@ -589,3 +589,39 @@ describe('drill suggestions are coach-only (audit 2026-12-19)', () => {
     await assertSucceeds(setDoc(doc(as(env, 'p1').firestore(), 'drillSuggestions/s3'), { ...sug, suggestedByUid: 'p1' }))
   })
 })
+
+describe('Coach Hub: development items, private notes, film notes (v2.3)', () => {
+  const item = (over = {}) => ({ teamId: 'varsity', uid: 'p1', title: 'Scan before receiving', detail: '', status: 'draft', ...over })
+  const mine = (uid, status = 'published') => getDocs(query(collection(as(env, uid).firestore(), 'devItems'), where('teamId', '==', 'varsity'), where('uid', '==', uid), where('status', '==', status)))
+  test('coaches write and read their team\'s items; other teams and players cannot write', async () => {
+    await assertSucceeds(setDoc(doc(as(env, 'coachV').firestore(), 'devItems/d1'), item()))
+    await assertSucceeds(updateDoc(doc(as(env, 'coachV').firestore(), 'devItems/d1'), { status: 'published' }))
+    await assertSucceeds(getDocs(query(collection(as(env, 'coachV').firestore(), 'devItems'), where('teamId', '==', 'varsity'))))
+    await assertFails(setDoc(doc(as(env, 'coachJ').firestore(), 'devItems/d2'), item()))
+    await assertFails(setDoc(doc(as(env, 'p1').firestore(), 'devItems/d3'), item({ status: 'published' })))
+    await assertFails(setDoc(doc(as(env, 'coachV').firestore(), 'devItems/d4'), item({ status: 'secret' })))
+    await assertFails(setDoc(doc(as(env, 'coachV').firestore(), 'devItems/d5'), item({ uid: '' })))
+    await assertFails(updateDoc(doc(as(env, 'coachV').firestore(), 'devItems/d1'), { uid: 'p2' }))
+    await assertFails(getDocs(query(collection(as(env, 'coachJ').firestore(), 'devItems'), where('teamId', '==', 'varsity'))))
+  })
+  test('a player sees only their own published items', async () => {
+    await seed(env, 'devItems/pub', item({ status: 'published' }))
+    await seed(env, 'devItems/draft', item({ status: 'draft' }))
+    await seed(env, 'devItems/other', item({ uid: 'p2', status: 'published' }))
+    await assertSucceeds(mine('p1'))
+    await assertSucceeds(getDoc(doc(as(env, 'p1').firestore(), 'devItems/pub')))
+    await assertFails(getDoc(doc(as(env, 'p1').firestore(), 'devItems/draft')))
+    await assertFails(getDoc(doc(as(env, 'p1').firestore(), 'devItems/other')))
+    await assertFails(mine('p1', 'draft'))
+    await assertFails(getDocs(query(collection(as(env, 'p1').firestore(), 'devItems'), where('teamId', '==', 'varsity'))))
+  })
+  test('private notes and film notes are staff only', async () => {
+    for (const c of ['devPrivate', 'filmNotes']) {
+      await assertSucceeds(setDoc(doc(as(env, 'coachV').firestore(), `${c}/n1`), { teamId: 'varsity', uid: 'p1', text: 'note' }))
+      await assertSucceeds(getDoc(doc(as(env, 'coachV').firestore(), `${c}/n1`)))
+      await assertFails(getDoc(doc(as(env, 'p1').firestore(), `${c}/n1`)))
+      await assertFails(setDoc(doc(as(env, 'p1').firestore(), `${c}/n2`), { teamId: 'varsity', uid: 'p1', text: 'x' }))
+      await assertFails(getDoc(doc(as(env, 'coachJ').firestore(), `${c}/n1`)))
+    }
+  })
+})
