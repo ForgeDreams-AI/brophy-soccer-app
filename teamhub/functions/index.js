@@ -410,7 +410,8 @@ exports.onMessageCreated = onDocumentCreated("messages/{id}", async (event) => {
     body: chatLine({ sender, body, isGroup: true }),
     line: chatLine({ sender, body, isGroup: true }),
     group: chatName,
-    link: "/?tab=messages",
+    // Opens this chat directly (the app reads ?chat=).
+    link: `/?tab=messages&chat=${encodeURIComponent(data.channel || "team")}`,
     tag: `chat-${chatKey}`,
     category: "chat",
     chatKey,
@@ -502,7 +503,8 @@ exports.onDMCreated = onDocumentCreated("dms/{id}", async (event) => {
     body,
     line: body,
     group: data.senderName || "Direct message",
-    link: "/?tab=messages",
+    // Opens this DM thread directly (the app reads ?dm=).
+    link: `/?tab=messages&dm=${encodeURIComponent(data.threadId || "")}`,
     tag: `dm-${data.threadId}`,
     category: "dms",
     chatKey: chatKeyForDM(data),

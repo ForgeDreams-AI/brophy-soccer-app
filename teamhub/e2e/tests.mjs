@@ -133,8 +133,9 @@ export const tests = {
     await p2.evaluate(() => window.__e2eSignIn('player1@e2e.test', 'e2e-password'))
     await p2.getByText('Skip the tour').click({ timeout: 20000 }).catch(() => {})
     await p2.getByText('Not now').click({ timeout: 20000 }).catch(() => {})
-    await p2.locator('button').filter({ hasText: /^\d*\s*chat\s*\d*$/i }).last().click() // carries an unread badge
-    await p2.getByText('Team', { exact: true }).click()
+    // Players find chat in the Team tab (Player Hub); it carries the unread badge.
+    await p2.locator('nav button').filter({ hasText: /^\d*\s*team\s*\d*$/i }).last().click()
+    await p2.locator('main').getByText('Team', { exact: true }).first().click()
     await p2.getByText(text).first().waitFor({ timeout: 15000 })
     await other.close()
   },

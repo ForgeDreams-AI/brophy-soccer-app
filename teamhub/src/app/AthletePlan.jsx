@@ -1,6 +1,7 @@
-import {Activity,Moon,Dumbbell,Utensils,Target} from "lucide-react";
+import {Activity,Moon,Dumbbell,Droplet,Target} from "lucide-react";
 import {useState} from "react";
-import {pastDays,mean,readiness,fuelByDay,loadFor} from "../lib/athleteDay";
+import {pastDays,mean,readiness,fuelByDay,loadFor,withCheckin} from "../lib/athleteDay";
+import {WATER_CUPS_GOAL} from "./shared";
 const box="rounded-xl bg-ink-900 p-3 space-y-2 text-sm";
 const btn="min-h-[44px] rounded-xl border border-line px-3 text-sm font-semibold";
 const input="block w-full rounded-lg bg-ink-800 p-3 text-base";
@@ -24,9 +25,12 @@ export function usePlan(key) {
  }
  return [plan,save];
 }
-export function Snapshot({rows,today,plan,lifts=[],foods=[],proteinTarget,onPick}) {
+export function Snapshot({rows,today,plan,lifts=[],checkin=null,water=0,onPick,onLog}) {
  const target=plan?.target || 8;
- const {score,factors}=readiness(rows,today,target);
+ // Energy and soreness fall back to today's team check-in (see withCheckin).
+ const todayRow=withCheckin(rows[today],checkin);
+ const {score,factors}=readiness({...rows,[today]:todayRow},today,target);
+ const inputs=[todayRow.sleep!=null?`Sleep ${todayRow.sleep} h`:"",todayRow.energy?`Energy ${todayRow.energy}`:"",todayRow.sore?`Soreness ${todayRow.sore}`:""].filter(Boolean).join(" · ");
  const short=pastDays(today,3).every(d=>rows[d]?.sleep<target);
  const yesterday=rows[pastDays(today)[1]];
  const band=score==null?"Check in":score>=80?"High":score>=60?"Steady":score>=40?"Mixed":"Low";
@@ -38,18 +42,17 @@ export function Snapshot({rows,today,plan,lifts=[],foods=[],proteinTarget,onPick
  const d=pastDays(today).reverse();
  const sleep=rows[today]?.sleep;
  const total=lifts.filter(l=>d.includes(l.date)).length;
- const grams=fuelByDay(foods,rows,[today])[0];
  const left=plan?.date?Math.ceil((Date.parse(plan.date)-Date.parse(today))/86400000):null;
  const jump=id=>{const el=document.getElementById(id);if(el){el.open=true;el.scrollIntoView({block:"start"});}};
  return <>
  <div><h3 className="text-[26px] leading-tight font-semibold tracking-tight">{score==null?"How are you feeling?":rows[today]?.match?"Match day.":"Your daily overview"}</h3>
  <p className="text-sm mt-1 leading-5 text-white">{hint}</p></div>
  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
- <button className="metric glass" onClick={()=>jump("os-method")}>
+ <button className="metric glass" onClick={onLog} aria-label={`Readiness ${score??"not set"}. Open today's self-report`}>
  <span className="caption"><Activity size={14}/> Readiness</span>
  <span className="self-center relative grid place-items-center h-24 w-24">
  <svg aria-hidden="true" viewBox="0 0 100 100" className="absolute inset-0 -rotate-90"><circle cx="50" cy="50" r="45" fill="none" stroke="#ffffff26" strokeWidth="5"/><circle cx="50" cy="50" r="45" fill="none" stroke="#ff5966" strokeWidth="5" strokeLinecap="round" pathLength="100" strokeDasharray={(score??0)+" 100"}/></svg>
- <span className="big">{score??"—"}</span></span><small className="self-center">{band} · estimate</small></button>
+ <span className="big">{score??"—"}</span></span><small className="self-center">{band} · estimate</small>{inputs&&<small className="self-center text-center">{inputs}{todayRow.from.length?" · from team check-in":""}</small>}</button>
  <button className="metric glass" onClick={()=>jump("os-recovery")}><span className="caption"><Moon size={14}/> Sleep</span>
  <span className="big">{sleep??"—"} <small>hours</small></span>
  <span className="h-14 flex items-end gap-1">{d.map(day=><span key={day} className="flex-1 rounded-t bg-white/60 last:bg-[#ff5966]" style={{height:Math.min(100, (rows[day]?.sleep||0)*8)+"%"}}/>)}</span>
@@ -57,10 +60,10 @@ export function Snapshot({rows,today,plan,lifts=[],foods=[],proteinTarget,onPick
  <button className="metric glass" onClick={()=>onPick("gym")}><span className="caption"><Dumbbell size={14}/> Training</span>
  <span className="big">{lifts.loading?"—":total}{plan?.weekly?" / "+plan.weekly:""} <small>lifts</small></span>
  <span className="flex gap-1">{d.map(day=><span key={day} className={"flex-1 rounded h-2 "+(lifts.some(l=>l.date===day)?"bg-[#ff5966]":"bg-white/25")}/>)}</span><small>Last 7 days</small></button>
- <button className="metric glass" onClick={()=>onPick("nutrition")}><span className="caption"><Utensils size={14}/> Protein</span>
- <span className="big">{fmt(grams)} <small>g today</small></span>
- {proteinTarget>0 && <span className="rounded h-2 bg-white/25"><span className="block h-full rounded bg-[#ff5966]" style={{width:Math.min(100,100*(grams||0)/proteinTarget)+"%"}}/></span>}
- <small>{proteinTarget>0?"Goal "+proteinTarget+" g":"Open nutrition"}</small></button>
+ <button className="metric glass" onClick={()=>onPick("nutrition")}><span className="caption"><Droplet size={14}/> Hydration</span>
+ <span className="big">{water} <small>cups today</small></span>
+ <span className="rounded h-2 bg-white/25"><span className="block h-full rounded bg-[#ff5966]" style={{width:Math.min(100,100*water/WATER_CUPS_GOAL)+"%"}}/></span>
+ <small>Goal {WATER_CUPS_GOAL} cups</small></button>
  </div>
  <button className="glass w-full p-3 flex items-center justify-between gap-2 text-left" onClick={()=>jump("os-goal")}><span className="min-w-0"><span className="caption"><Target size={14}/> Goal</span><span className="block truncate mt-1">{plan?.name||"Set your next goal"}</span></span><span className="shrink-0 text-[#ff7d87]">{left==null?"Add":left<0?"Review":left+" days"}</span></button>
  {plan?.notes.filter(n=>n.pin).map(n=><p className="text-sm break-words" key={n.id}>Focus · {n.title}</p>)}

@@ -9,7 +9,7 @@ function summary(row) {
   return fields.filter(([key]) => row[key] != null)
     .map(([key,label,unit]) => label + " " + row[key] + " " + unit).join(" · ");
 }
-export default function AthleteOS({ uid, today, wellness, food, water, onPick, lifts, foods, proteinTarget }) {
+export default function AthleteOS({ uid, today, wellness, checkin = null, food, water, onPick, lifts, foods, proteinTarget }) {
   const key = athleteKey(uid);
   const [plan,savePlan]=usePlan(key+":plan");
   const [rows,setRows] = useState(() => {
@@ -64,7 +64,7 @@ export default function AthleteOS({ uid, today, wellness, food, water, onPick, l
       <h2 className="font-display text-[28px]">Athlete OS</h2>
       <span className="text-xs font-bold text-white">TRAIN • TODAY</span>
     </div>
-    {!draft && rows && <Snapshot rows={rows} today={today} plan={plan} lifts={lifts} foods={foods} proteinTarget={proteinTarget} onPick={onPick}/>}
+    {!draft && rows && <Snapshot rows={rows} today={today} plan={plan} lifts={lifts} checkin={checkin} water={water||0} onPick={onPick} onLog={() => { notify(""); select(today); edit(rows[today] || {}); }}/>}
     <button className="text-sm text-zinc-300" onClick={()=>onPick("nutrition")}>{food?"Food logged":"Log food"} · {water?water+" cups":"Log water"} · Open nutrition</button>
     <p className="text-xs text-zinc-300">Team wellness • {wellness ? "Checked in" : "Check in on Home"}</p>
     <div className="border-t border-line pt-3">

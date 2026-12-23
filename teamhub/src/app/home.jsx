@@ -293,7 +293,7 @@ export const PushPrompt = ({ user }) => {
   );
 };
 
-export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin, setCheckin, submitWellness, wellnessLoggedToday, myWellness = null, loggedToday, waterCups = 0, setWaterCups, documents = [], signDocument, onOpenTrain, onOpenSchedule, practices = [], activeTeamId, todayQuote, addQuote, nutritionTarget, nutritionTotals = { cal: 0, protein: 0 }, profilePrompt, onOpenProfile, onUploadPhoto }) => {
+export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin, setCheckin, submitWellness, wellnessLoggedToday, myWellness = null, loggedToday, waterCups = 0, setWaterCups, documents = [], signDocument, onOpenTrain, onOpenSchedule, practices = [], activeTeamId, todayQuote, addQuote, nutritionTarget, nutritionTotals = { cal: 0, protein: 0 }, profilePrompt, onOpenProfile, onUploadPhoto , hub = null}) => {
   const promptTs = profilePrompt?.requestedAt;
   // Compared on every render: the prompt's timestamp arrives after the first
   // paint, so a value read once at mount would never match.
@@ -345,20 +345,26 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
 
   return (
     <div className="px-4 pt-5 pb-6 space-y-6">
-      <PageGreeting lead="Hey," name={firstName} teamName={teamName} />
+      {hub ? (
+        <div>
+          <p className="text-[12px] font-bold tracking-[0.14em] uppercase text-brand-text">{new Date().toLocaleDateString("en-US", { weekday: "long", timeZone: TEAM_TZ })} / {teamName}{hub.jersey ? ` • #${hub.jersey}` : ""}</p>
+          <h2 className="font-display text-[40px] leading-none text-white mt-1.5">{firstName ? `Hey, ${firstName}.` : "Hey."}</h2>
+        </div>
+      ) : <PageGreeting lead="Hey," name={firstName} teamName={teamName} />}
 
       {showPhotoNudge && (
-        <div className="rounded-2xl bg-ink-850 border border-brand/40 p-3.5 pl-4">
-          <div className="flex items-center gap-3">
+        <div className="relative rounded-2xl bg-ink-850 border border-brand/40 p-3.5 pl-4 pr-12">
+          {/* Wraps the button under the text on narrow phones (320 px). */}
+          <div className="flex flex-wrap items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-brand/20 flex items-center justify-center flex-shrink-0">
               <Camera className="w-[18px] h-[18px] text-brand-text" />
             </div>
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-[150px]">
               <div className="text-[15px] font-semibold text-white">Add your face photo</div>
               <div className="text-[13px] text-zinc-400 leading-snug">So your coach can put you on the game day roster.</div>
             </div>
             <button onClick={() => photoInputRef.current?.click()} disabled={photoBusy} className="press min-h-[44px] px-4 rounded-xl bg-brand text-[13px] font-semibold text-white flex-shrink-0 disabled:opacity-50">{photoBusy ? "Adding…" : "Add photo"}</button>
-            <button onClick={() => setPhotoDismissed(true)} className="w-11 h-11 -mr-2 flex items-center justify-center text-zinc-400 hover:text-white flex-shrink-0" aria-label="Not now"><X className="w-[18px] h-[18px]" /></button>
+            <button onClick={() => setPhotoDismissed(true)} className="absolute top-1.5 right-1.5 w-11 h-11 flex items-center justify-center text-zinc-400 hover:text-white" aria-label="Not now"><X className="w-[18px] h-[18px]" /></button>
             <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; handlePhotoFile(f); }} />
           </div>
           {photoErr && <p className="text-[13px] text-red-400 leading-snug mt-2">{photoErr}</p>}
@@ -376,8 +382,8 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
         </div>
       )}
 
-      {/* HERO — today's session */}
-      <section>
+      {/* HERO — today's session (Player Hub: the next event, any day) */}
+      {hub ? hub.upNext : <section>
         <SectionHeader title="Today" />
         {hero ? (
           <EventHero ev={hero} plan={heroPlan} onClick={onOpenSchedule} />
@@ -394,7 +400,10 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
         {laterToday.length > 0 && (
           <p className="text-[13px] text-zinc-400 mt-3 px-1">Also today: <span className="text-zinc-200">{laterToday.map((e) => `${e.title}${e.start ? ` ${formatHourTime(e.start)}` : ""}`).join(" · ")}</span></p>
         )}
-      </section>
+      </section>}
+      {hub?.event && hub.event.teamId && !hub.event.isPrivate && (
+        <div className="-mt-3 bg-ink-850 rounded-2xl p-3 border border-line"><RsvpButtons ev={hub.event} user={user} /></div>
+      )}
 
       {/* WELLNESS CHECK-IN — the main daily action. Three quick 1–5 taps
           (high = ready to go) and a decisive verdict back: Ready / Modified /
@@ -438,9 +447,11 @@ export const PlayerTodayPage = ({ user, events = [], announcements = [], checkin
         )}
       </section>
 
+      {hub?.afterCheckin}
+
       {/* NEWS — coach announcements, pinned first */}
       <section>
-        <SectionHeader title="News" />
+        <SectionHeader title={hub ? "Team updates" : "News"} />
         {isLoading(announcements) ? <LoadingNote /> : sortedAnnouncements.length === 0 ? (
           <EmptyState>No news from your coach yet.</EmptyState>
         ) : (
@@ -533,7 +544,8 @@ export const EventHero = ({ ev, chip = null, date = "", plan = null, onClick = n
   );
 };
 
-export const TrainHub = ({ onPick, info = {}, children }) => {
+// hide: card ids to leave out (players find Videos and Documents in Team).
+export const TrainHub = ({ onPick, info = {}, children, hide = [] }) => {
   const cards = [
     ["gym", "Workouts", Dumbbell, "Your lifts & exercises"],
     ["nutrition", "Nutrition", Apple, "Meals, recipes & water"],
@@ -543,7 +555,7 @@ export const TrainHub = ({ onPick, info = {}, children }) => {
   return (
     <div className="px-4 pt-5 pb-6 space-y-3">
       {children}
-      {cards.map(([id, label, Icon, sub]) => (
+      {cards.filter(([id]) => !hide.includes(id)).map(([id, label, Icon, sub]) => (
         <button key={id} onClick={() => onPick(id)} className="press w-full bg-ink-850 rounded-2xl p-4 border border-line hover:bg-ink-800 flex items-center gap-4 text-left">
           <div className="w-12 h-12 rounded-xl bg-brand/20 flex items-center justify-center flex-shrink-0"><Icon className="w-[22px] h-[22px] text-brand-text" /></div>
           <div className="flex-1 min-w-0">

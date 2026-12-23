@@ -1005,7 +1005,7 @@ const AttIcon = ({ type }) => type === "image" ? <ImageIcon className="w-4 h-4" 
 // First name for compact labels; tolerates a message with no sender.
 const firstName = (name) => String(name || "Member").split(" ")[0];
 
-export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeamId, isOrgAdmin = false, hasOlderMessages = false, onLoadOlder, messages, addMessage, togglePinMessage, deleteMessage, markMessagesRead, voteOnPoll, reactToMessage, rosterCount = 0, chatGroups = [], addChatGroup, deleteChatGroup, updateChatGroup, onPinChannel, groups = [], invites = [], allUsers = [], announcements = [], addAnnouncement, deleteAnnouncement, dms = [], addDM, markDMsRead, scheduled = [], addScheduled, deleteScheduled }) => {
+export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeamId, isOrgAdmin = false, hasOlderMessages = false, onLoadOlder, messages, addMessage, togglePinMessage, deleteMessage, markMessagesRead, voteOnPoll, reactToMessage, rosterCount = 0, chatGroups = [], addChatGroup, deleteChatGroup, updateChatGroup, onPinChannel, groups = [], invites = [], allUsers = [], announcements = [], addAnnouncement, deleteAnnouncement, dms = [], addDM, markDMsRead, scheduled = [], addScheduled, deleteScheduled, initialChannel = null, listTitle = "Messages", listEyebrow = "", listFooter = null }) => {
   const isAdmin = user.role === "admin";
   const [input, setInput] = useState("");
   const [showPinned, setShowPinned] = useState(true);
@@ -1017,7 +1017,9 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
   const [pollOpen, setPollOpen] = useState(false);
   const [pollDraft, setPollDraft] = useState({ question: "", options: ["", ""] });
   const [uploading, setUploading] = useState(false);
-  const [activeChannel, setActiveChannel] = useState(null);
+  // initialChannel: a conversation to open straight away (a push
+  // notification's ?chat= link). "coach-dm" is a player's own thread.
+  const [activeChannel, setActiveChannel] = useState(initialChannel);
   const [channelModal, setChannelModal] = useState(false);
   const [scheduledModal, setScheduledModal] = useState(false);
   const [viewer, setViewer] = useState(null); // { title, groups } — coach seen/voted breakdown
@@ -1639,7 +1641,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
     return (
       <div className="flex flex-col flex-1 min-h-0">
         <div className="px-4 pt-4 pb-3 border-b border-line bg-ink-900 flex items-end justify-between gap-3 shrink-0">
-          <div className="min-w-0"><h3 className="font-display text-[32px] leading-none text-white">Messages</h3><p className="text-[13px] text-zinc-400 mt-1 truncate">{getTeam(activeTeamId).shortName}{rosterCount > 0 ? ` · ${rosterCount} on roster` : ""}</p></div>
+          <div className="min-w-0">{listEyebrow && <p className="text-[12px] font-bold tracking-[0.14em] uppercase text-brand-text mb-1">{listEyebrow}</p>}<h3 className="font-display text-[32px] leading-none text-white">{listTitle}</h3><p className="text-[13px] text-zinc-400 mt-1 truncate">{getTeam(activeTeamId).shortName}{rosterCount > 0 ? ` · ${rosterCount} on roster` : ""}</p></div>
           {isAdmin && (
             <div className="flex items-center gap-2">
               <button onClick={() => setScheduledModal(true)} title="Scheduled reminders & polls" className="text-[13px] font-semibold h-11 px-3.5 rounded-full flex items-center gap-1.5 bg-ink-800 border border-line text-zinc-100 press">
@@ -1685,6 +1687,7 @@ export const MessagesPage = ({ onOpenDocument, renameChatGroup, user, activeTeam
               )}
             </>
           )}
+          {listFooter}
         </div>
         {channelModal && (
           <ChannelModal chatGroups={chatGroups} groups={groups} roster={teamPeople} nameByEmail={nameByEmail} onCreate={addChatGroup} onDelete={deleteChatGroup} onUpdate={updateChatGroup} onClose={() => setChannelModal(false)} />

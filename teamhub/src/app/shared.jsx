@@ -756,7 +756,9 @@ export const Avatar = ({ photoURL, initials = "", size = 36, bg = COLORS.primary
 // Top bar on phones and tablets: crest, a red slash, the screen name in
 // display type. Status (reconnecting / refreshing) and the profile photo on
 // the right; the photo opens Settings.
-export const Header = ({ title, user, onAvatarClick, refreshing = false, stale = false }) => (
+// jersey: Player Hub players get their number (or initials) in a red jersey
+// button that opens their profile instead of the photo.
+export const Header = ({ title, user, onAvatarClick, refreshing = false, stale = false, jersey = null }) => (
   <header className="sticky top-0 z-30 bg-ink-900 border-b border-line px-4 h-14 flex items-center justify-between gap-3">
     <div className="flex items-center gap-2.5 min-w-0">
       <img src="/brand/logo-white.png" alt="" className="w-8 h-8 object-contain flex-shrink-0 lg:hidden" />
@@ -771,9 +773,15 @@ export const Header = ({ title, user, onAvatarClick, refreshing = false, stale =
       )}
       {/* Refresh and "View as player" live in the profile menu (tap the photo). */}
       {refreshing && <RefreshCw className="w-[18px] h-[18px] animate-spin text-zinc-400" aria-label="Refreshing" />}
-      <button onClick={onAvatarClick} aria-label="Open settings" className="press w-11 h-11 -mr-1.5 rounded-full flex items-center justify-center">
-        <Avatar photoURL={user.photoURL} initials={user.initials} size={34} className="ring-1 ring-line-strong" />
-      </button>
+      {jersey != null ? (
+        <button onClick={onAvatarClick} aria-label="Open player profile" className="press w-11 h-11 -mr-1.5 rounded-full flex items-center justify-center bg-brand border border-white/15 font-display text-[19px] text-white pt-0.5 tabular-nums">
+          {jersey || user.initials || "?"}
+        </button>
+      ) : (
+        <button onClick={onAvatarClick} aria-label="Open settings" className="press w-11 h-11 -mr-1.5 rounded-full flex items-center justify-center">
+          <Avatar photoURL={user.photoURL} initials={user.initials} size={34} className="ring-1 ring-line-strong" />
+        </button>
+      )}
     </div>
   </header>
 );

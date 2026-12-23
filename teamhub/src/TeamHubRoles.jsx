@@ -1,7 +1,7 @@
 import AthleteOS from "./app/AthleteOS";
 import AthleteArea from "./app/AthleteArea";
 import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ClipboardList, Dumbbell, Eye, Home, MessageCircle } from "lucide-react";
+import { BarChart3, Calendar as CalendarIcon, ChevronLeft, ChevronRight, ClipboardList, Dumbbell, Eye, Home, MessageCircle, Users } from "lucide-react";
 import { isSignInWithEmailLink, signInWithEmailLink } from "firebase/auth";
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import { auth, db, storage } from "./firebase";
@@ -20,6 +20,9 @@ import { useFirestoreResync, useFirestoreStale } from "./hooks/useFirestoreResyn
 import { UpdateBanner } from "./components/UpdateUI";
 import { SkelPage } from "./components/Skeleton";
 import { LatestGameCard } from "./components/GameStats";
+import { MyFocusCard, MyWeek, PlayerPerformancePage, PlayerProfileSheet, TeamResources, UpNextCard } from "./app/PlayerHub";
+import { jerseyFor } from "./data/rosterPositions";
+import { nextEvent } from "./lib/playerHub";
 import { useSeasonCast } from "./components/game/Gamecast";
 import { isLockedOutRole } from "./lib/teamRoles";
 import { MessagesPage } from "./app/chat";
@@ -136,6 +139,13 @@ export default function TeamHubRolesApp() {
   });
   const openGameStats = (gameId) => { setStatsFocus({ gameId, at: Date.now() }); setTab("practice"); };
   const [videoFocus, setVideoFocus] = useState(null);
+  // Player Hub: Videos and Documents open inside Team ("videos" | "library").
+  const [teamView, setTeamView] = useState(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  // A chat push link (?chat=<channel> or ?dm=<threadId>) opens that
+  // conversation; `at` re-keys the chat page so it opens fresh.
+  const chatFocusFrom = (sp) => (sp.get("chat") ? { chat: sp.get("chat"), at: Date.now() } : sp.get("dm") ? { dm: sp.get("dm"), at: Date.now() } : null);
+  const [chatFocus, setChatFocus] = useState(() => { try { return chatFocusFrom(new URLSearchParams(window.location.search)); } catch { return null; } });
   // A Train link tapped in chat: documents / document folders open Train →
   // Documents, videos / video folders open Train → Videos.
   const openFromChat = (a = {}) => {
@@ -244,7 +254,7 @@ export default function TeamHubRolesApp() {
           const sp = new URLSearchParams(url.search);
           const t = sp.get("tab");
           if (sp.get("game")) openGameStats(sp.get("game"));
-          else if (t) routeToTab(t);
+          else if (t) { if (t === "messages") setChatFocus(chatFocusFrom(sp)); routeToTab(t); }
         }
       };
       navigator.serviceWorker.addEventListener("message", handler);
@@ -271,7 +281,7 @@ export default function TeamHubRolesApp() {
       const game = sp.get("game");
       if (tab === "messages" && activeTabRef.current === "messages") return;
       try { navigator.vibrate?.(30); } catch { /* not supported */ }
-      setInAppBanner({ id: Date.now(), title: n.title || d.title || "Brophy Soccer", body: n.body || d.body || "", tab, game });
+      setInAppBanner({ id: Date.now(), title: n.title || d.title || "Brophy Soccer", body: n.body || d.body || "", tab, game, chat: chatFocusFrom(sp) });
     });
   }, [user, lockedOut]);
   useEffect(() => {
@@ -770,7 +780,7 @@ export default function TeamHubRolesApp() {
     ? normalizeWellness(myWellnessDocs[0])
     : (wellness.find((w) => w.uid === user?.uid) || null);
   const wellnessLoggedToday = !!myWellnessToday;
-  const athleteLifts = useCollection(!noData && user?.role === "player" && tab === "train" ? "users/"+user.uid+"/liftLogs" : null, orderBy("createdAt","desc"), limit(60));
+  const athleteLifts = useCollection(!noData && user?.role === "player" && (tab === "train" || tab === "home") ? "users/"+user.uid+"/liftLogs" : null, orderBy("createdAt","desc"), limit(60));
   const loggedToday = useMemo(
     () => logged.some((l) => formatDayKey(l.createdAt) === today),
     [logged, today],
@@ -978,9 +988,10 @@ export default function TeamHubRolesApp() {
   // Numbers for the Athlete OS-style header on each Train area. Display
   // only, from data already loaded above; "—" while something is loading.
   const trainAreaHero = useMemo(() => {
+    const areaView = trainView || teamView;
     const n = (list) => (isLoading(list) ? null : list.length);
     const isPlayer = user?.role === "player";
-    if (trainView === "gym") {
+    if (areaView === "gym") {
       const base = new Date(`${today}T12:00:00Z`).getTime();
       const week = new Set(Array.from({ length: 7 }, (_, i) => new Date(base - i * 86400000).toISOString().slice(0, 10)));
       const lifts = isPlayer && !isLoading(athleteLifts) ? athleteLifts.filter((l) => week.has(l.date)).length : null;
@@ -988,7 +999,7 @@ export default function TeamHubRolesApp() {
         ? { line: "Log every lift so your coach can see progress.", tiles: [{ label: "Lifts", value: lifts, sub: "Last 7 days" }, { label: "Team", value: n(teamWorkouts), sub: "Workouts" }, { label: "Maxes", value: Object.keys(myMaxes).length, sub: "Saved" }] }
         : { line: "Build team workouts and check players' lift logs.", tiles: [{ label: "Team", value: n(teamWorkouts), sub: "Workouts" }, { label: "Mine", value: n(myWorkouts), sub: "Workouts" }] };
     }
-    if (trainView === "nutrition") {
+    if (areaView === "nutrition") {
       // This week, from the food log: which days have entries and the
       // average protein on those days. Today's totals are in the card below.
       if (isLoading(logged)) return { line: "", tiles: [{ label: "This week", value: null, sub: "Days logged" }, { label: "Avg protein", value: null, sub: "Per logged day" }] };
@@ -1004,10 +1015,10 @@ export default function TeamHubRolesApp() {
         { label: "Avg protein", value: avg, unit: avg != null ? "g" : "", sub: goal ? `Goal ${goal} g` : "Per logged day", pct: goal && avg != null ? (100 * avg) / goal : null },
       ] };
     }
-    if (trainView === "videos") { const c = n(videos); return { line: c == null ? "Film, drills and guides from your coaches." : `${c} ${c === 1 ? "video" : "videos"} · film, drills and guides from your coaches.`, tiles: [] }; }
-    if (trainView === "library") { const c = n(libraryItems); return { line: c == null ? "Playbooks, scouting, forms and plans." : `${c} ${c === 1 ? "file" : "files"} · playbooks, scouting, forms and plans.`, tiles: [] }; }
+    if (areaView === "videos") { const c = n(videos); return { line: c == null ? "Film, drills and guides from your coaches." : `${c} ${c === 1 ? "video" : "videos"} · film, drills and guides from your coaches.`, tiles: [] }; }
+    if (areaView === "library") { const c = n(libraryItems); return { line: c == null ? "Playbooks, scouting, forms and plans." : `${c} ${c === 1 ? "file" : "files"} · playbooks, scouting, forms and plans.`, tiles: [] }; }
     return {};
-  }, [trainView, today, user, athleteLifts, teamWorkouts, myWorkouts, myMaxes, myNutritionGoal, logged, loggedToday, videos, libraryItems]);
+  }, [trainView, teamView, today, user, athleteLifts, teamWorkouts, myWorkouts, myMaxes, myNutritionGoal, logged, loggedToday, videos, libraryItems]);
   const addTeamWorkout = (input) => {
     const base = typeof input === "string" ? { name: input } : (input || {});
     return addDoc(collection(db, "teamWorkouts"), {
@@ -1428,7 +1439,32 @@ export default function TeamHubRolesApp() {
     { id: "train", label: "Train", icon: Dumbbell, title: "Train" },
     { id: "messages", label: "Chat", icon: MessageCircle, title: "Team Chat" },
   ];
-  const tabs = effUser.role === "admin" ? coachTabs : playerTabs;
+  // Player Hub (v2.2): players get Home · Schedule · Train · Performance ·
+  // Team. Chat lives in Team (same "messages" id, so old ?tab=messages links
+  // and badges keep working). Team managers keep the four-tab layout.
+  const hubTabs = [
+    { id: "home", label: "Home", icon: Home, title: "Home" },
+    { id: "calendar", label: "Schedule", icon: CalendarIcon, title: "Schedule" },
+    { id: "train", label: "Train", icon: Dumbbell, title: "Train" },
+    { id: "performance", label: "Performance", icon: BarChart3, title: "Performance" },
+    { id: "messages", label: "Team", icon: Users, title: "Team Room" },
+  ];
+  const isHub = effUser.role === "player";
+  const tabs = effUser.role === "admin" ? coachTabs : isHub ? hubTabs : playerTabs;
+  // Old Videos / Documents links (Train sub-pages) open inside Team for
+  // players, with the same item selected.
+  if (isHub && tab === "train" && (trainView === "videos" || trainView === "library")) {
+    setTeamView(trainView);
+    setTrainView(null);
+    setTab("messages");
+  }
+  const myJersey = isHub ? jerseyFor(effUser, activeTeamId) : "";
+  const nowHM = new Date().toLocaleTimeString("en-GB", { timeZone: "America/Phoenix", hour: "2-digit", minute: "2-digit" });
+  // Push links: ?chat=<channel id> for group chats; ?dm=<threadId> for a
+  // direct message (a player's own thread is "coach-dm"; a coach opens the
+  // player's thread as dm:<threadId>).
+  const hubChannel = chatFocus?.chat || (chatFocus?.dm ? "coach-dm" : null);
+  const coachChannel = chatFocus?.chat || (chatFocus?.dm ? `dm:${chatFocus.dm}` : null);
   // Fall back to the first tab if the active one isn't available to this role
   // (e.g. a coach previewing as a player while on the Practice tab).
   const activeTab = tabs.some((t) => t.id === tab) ? tab : "home";
@@ -1449,7 +1485,7 @@ export default function TeamHubRolesApp() {
       {inAppBanner && (
         <button
           key={inAppBanner.id}
-          onClick={() => { if (inAppBanner.game) openGameStats(inAppBanner.game); else if (inAppBanner.tab) routeToTab(inAppBanner.tab); setInAppBanner(null); }}
+          onClick={() => { if (inAppBanner.game) openGameStats(inAppBanner.game); else if (inAppBanner.tab) { if (inAppBanner.chat) setChatFocus({ ...inAppBanner.chat, at: Date.now() }); routeToTab(inAppBanner.tab); } setInAppBanner(null); }}
           className="fixed left-3 right-3 z-[9000] flex items-start gap-3 text-left rounded-2xl bg-ink-800 border border-line-strong px-3.5 py-3 sm:max-w-sm sm:left-auto motion-reduce:!animate-none"
           style={{ top: "calc(10px + env(safe-area-inset-top))", animation: "banner-in .35s cubic-bezier(.2,.9,.3,1.2)" }}
         >
@@ -1501,7 +1537,7 @@ export default function TeamHubRolesApp() {
               const active = activeTab === t.id;
               const badge = t.id === "messages" ? chatUnread : 0;
               return (
-                <button key={t.id} onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); setStatsFocus(null); setTab(t.id); }} aria-current={active ? "page" : undefined} className={`relative flex items-center gap-3 px-3 min-h-[44px] rounded-xl text-[15px] font-semibold text-left transition-colors ${active ? "bg-ink-800 text-white" : "text-zinc-400 hover:text-white hover:bg-ink-850"}`}>
+                <button key={t.id} onClick={() => { setTrainView(null); setTeamView(null); setChatFocus(null); setLibraryFocus(null); setVideoFocus(null); setStatsFocus(null); setTab(t.id); }} aria-current={active ? "page" : undefined} className={`relative flex items-center gap-3 px-3 min-h-[44px] rounded-xl text-[15px] font-semibold text-left transition-colors ${active ? "bg-ink-800 text-white" : "text-zinc-400 hover:text-white hover:bg-ink-850"}`}>
                   {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-brand-bright" aria-hidden="true" />}
                   <span className="relative">
                     <Icon className={`w-5 h-5 ${active ? "text-brand-text" : "text-zinc-400"}`} strokeWidth={active ? 2.25 : 2} />
@@ -1529,10 +1565,11 @@ export default function TeamHubRolesApp() {
         {/* Clears the iPhone status bar / notch (the page runs edge to edge). */}
         <div className="lg:hidden flex-shrink-0 bg-ink-900" style={{ height: "env(safe-area-inset-top)" }} aria-hidden="true" />
         {updateReady && <UpdateBanner onReload={reload} color={COLORS.primary} />}
-        <Header title={title} user={effUser} onAvatarClick={() => setSettingsOpen(true)} refreshing={firestoreSyncing} stale={firestoreStale} />
+        <Header title={title} user={effUser} jersey={isHub ? myJersey : null} onAvatarClick={() => (isHub ? setProfileOpen(true) : setSettingsOpen(true))} refreshing={firestoreSyncing} stale={firestoreStale} />
         {canSeeMultipleTeams && <TeamSwitcher teams={visibleTeams} activeTeamId={activeTeamId} onSelect={switchTeam} />}
         {settingsOpen && <SettingsModal user={user} onClose={() => setSettingsOpen(false)} onSignOut={() => signOutUser(user.uid)} onReplayTour={() => { setSettingsOpen(false); setShowTour(true); }} onRefresh={() => { setSettingsOpen(false); resyncFirestore(); }} onPreview={effUser.role === "admin" ? () => { setSettingsOpen(false); setPreviewAsPlayer(true); setTab("home"); } : null} isOrgAdmin={user.role === "orgAdmin"} orgUsers={orgUsers} setUserRoleAndTeams={setUserRoleAndTeams} />}
         {!tourOpen && <PushApprovalSheet user={user} />}
+        {profileOpen && isHub && <PlayerProfileSheet user={effUser} activeTeamId={activeTeamId} positionsByUid={positionsByUid} jersey={myJersey} onClose={() => setProfileOpen(false)} onOpenSettings={() => { setProfileOpen(false); setSettingsOpen(true); }} />}
         <WelcomeTour key={tourOpen ? "tour-open" : "tour-closed"} open={tourOpen} role={effUser.role} onClose={closeTour} user={user} onUploadPhoto={uploadOwnPhoto} />
         {previewAsPlayer && realIsAdmin && (
           <button onClick={() => setPreviewAsPlayer(false)} className="w-full min-h-[44px] flex items-center justify-center gap-2 py-2 text-[13px] font-semibold text-white bg-brand/25 border-b border-brand/50 hover:bg-brand/35">
@@ -1563,8 +1600,18 @@ export default function TeamHubRolesApp() {
           )}
           {activeTab === "home" && effUser.role === "admin" && <HomePage groups={groupsList} addGroup={addGroup} updateGroupMembers={updateGroupMembers} deleteGroup={deleteGroup} user={effUser} isOrgAdmin={user.role === "orgAdmin"} practices={shownPractices} announcements={announcements} addAnnouncement={addAnnouncement} updateAnnouncement={updateAnnouncement} togglePinAnnouncement={togglePinAnnouncement} deleteAnnouncement={deleteAnnouncement} events={events} wellness={wellness} wellnessHistory={wellnessHistory} wellnessLoading={isLoading(wellnessRaw)} invites={invites} addInvite={addInvite} removeInvite={removeInvite} addInvitesBatch={addInvitesBatch} setInviteRole={setInviteRole} inviteLinks={inviteLinks} addInviteLink={addInviteLink} removeInviteLink={removeInviteLink} documents={documents} addDocument={addDocument} deleteDocument={deleteDocument} signDocument={signDocument} allUsers={allUsers} requestProfileUpdate={requestProfileUpdate} pushNotifications={pushNotifications} addPushNotification={addPushNotification} deletePushNotification={deletePushNotification} sendPushNotificationNow={sendPushNotificationNow} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} />}
           {activeTab === "home" && effUser.role !== "admin" && <div className="px-4 pt-4 -mb-1 empty:hidden"><PushPrompt user={effUser} /></div>}
-          {activeTab === "home" && effUser.role !== "admin" && <LatestGameCard user={effUser} activeTeamId={activeTeamId} allUsers={allUsers} positionsByUid={positionsByUid} isStatKeeper={isStatKeeper} statKeepers={statKeepers} lineups={lineups} />}
-          {activeTab === "home" && effUser.role !== "admin" && <PlayerTodayPage user={effUser} events={events} announcements={announcements} checkin={checkin} setCheckin={setCheckin} submitWellness={submitWellness} wellnessLoggedToday={wellnessLoggedToday} myWellness={myWellnessToday} loggedToday={loggedToday} waterCups={waterCups} setWaterCups={setWaterCups} documents={documents} signDocument={signDocument} onOpenTrain={(v) => { setTrainView(v); setTab("train"); }} onOpenSchedule={() => setTab("calendar")} practices={shownPractices} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} nutritionTarget={myNutritionGoal} nutritionTotals={myNutritionTotals} profilePrompt={profilePrompt} onOpenProfile={() => setSettingsOpen(true)} onUploadPhoto={uploadOwnPhoto} />}
+          {activeTab === "home" && effUser.role !== "admin" && <LatestGameCard mode={isHub ? "keeper" : "card"} user={effUser} activeTeamId={activeTeamId} allUsers={allUsers} positionsByUid={positionsByUid} isStatKeeper={isStatKeeper} statKeepers={statKeepers} lineups={lineups} />}
+          {activeTab === "home" && effUser.role !== "admin" && <PlayerTodayPage user={effUser} events={events} announcements={announcements} checkin={checkin} setCheckin={setCheckin} submitWellness={submitWellness} wellnessLoggedToday={wellnessLoggedToday} myWellness={myWellnessToday} loggedToday={loggedToday} waterCups={waterCups} setWaterCups={setWaterCups} documents={documents} signDocument={signDocument} onOpenTrain={(v) => { setTrainView(v); setTab("train"); }} onOpenSchedule={() => setTab("calendar")} practices={shownPractices} activeTeamId={activeTeamId} todayQuote={todayQuote} addQuote={addQuote} nutritionTarget={myNutritionGoal} nutritionTotals={myNutritionTotals} profilePrompt={profilePrompt} onOpenProfile={() => setSettingsOpen(true)} onUploadPhoto={uploadOwnPhoto}  hub={isHub ? {
+            jersey: myJersey,
+            event: isLoading(events) ? null : nextEvent(events, today, nowHM),
+            upNext: <UpNextCard events={isLoading(events) ? [] : events} todayKey={today} nowHM={nowHM} onOpen={() => setTab("calendar")} />,
+            afterCheckin: (
+              <>
+                <MyFocusCard uid={user.uid} onOpen={() => { setTrainView(null); setTab("train"); }} />
+                <MyWeek user={effUser} activeTeamId={activeTeamId} lifts={athleteLifts} todayKey={today} onOpenTrain={() => { setTrainView("gym"); setTab("train"); }} onOpenPerformance={() => setTab("performance")} />
+              </>
+            ),
+          } : null} />}
           {activeTab === "train" && (
             trainView ? (
               <div>
@@ -1575,7 +1622,7 @@ export default function TeamHubRolesApp() {
                 {trainView === "library" && <LibraryPage key={libraryFocus?.at || 0} focus={libraryFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} items={libraryItems} activeTeamId={activeTeamId} addItem={addLibraryItem} updateItem={updateLibraryItem} deleteItem={deleteLibraryItem} />}
                 {trainView === "videos" && <VideosPage key={videoFocus?.at || 0} focus={videoFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} videos={videos} addVideo={addVideo} updateVideo={updateVideo} deleteVideo={deleteVideo} importVideos={importVideos} videoFolders={videoFolderDocs} addVideoFolder={addVideoFolder} renameVideoFolder={renameVideoFolder} deleteVideoFolder={deleteVideoFolder} />}
               </div>
-            ) : <TrainHub onPick={setTrainView} info={{
+            ) : <TrainHub onPick={setTrainView} hide={isHub ? ["videos", "library"] : []} info={{
               gym: teamWorkouts.length ? `${teamWorkouts.length} team workout${teamWorkouts.length === 1 ? "" : "s"} ready` : "",
               nutrition: `Water today: ${waterCups} cup${waterCups === 1 ? "" : "s"}${recipes.length ? ` · ${recipes.length} recipes` : ""}`,
               videos: videos.length ? `${videos.length} video${videos.length === 1 ? "" : "s"}` : "",
@@ -1583,9 +1630,13 @@ export default function TeamHubRolesApp() {
             }}>
               {effUser.role === "player" && user?.uid && !noData && (
                 <AthleteOS key={user.uid + today} uid={user.uid} today={today}
-                  lifts={athleteLifts} proteinTarget={myNutritionGoal?.protein} foods={logged.map(l=>({date:formatDayKey(l.createdAt),p:l.p}))} wellness={wellnessLoggedToday} food={loggedToday} water={waterCups} onPick={setTrainView} />
+                  lifts={athleteLifts} proteinTarget={myNutritionGoal?.protein} foods={logged.map(l=>({date:formatDayKey(l.createdAt),p:l.p}))} wellness={wellnessLoggedToday} checkin={wellnessLoggedToday ? myWellnessToday : null} food={loggedToday} water={waterCups} onPick={setTrainView} />
               )}
             </TrainHub>
+          )}
+          {activeTab === "performance" && isHub && (
+            <PlayerPerformancePage user={effUser} activeTeamId={activeTeamId} allUsers={allUsers} positionsByUid={positionsByUid} isStatKeeper={isStatKeeper} statKeepers={statKeepers} lineups={lineups}
+              onOpenProfile={() => setProfileOpen(true)} onOpenFilm={() => { setTeamView("videos"); setTab("messages"); }} onOpenFocus={() => { setTrainView(null); setTab("train"); }} />
           )}
           {activeTab === "practice" && effUser.role === "admin" && (
             <CoachCenterPage
@@ -1602,7 +1653,16 @@ export default function TeamHubRolesApp() {
             />
           )}
           {activeTab === "calendar" && <CalendarPage user={effUser} events={events} practices={shownPractices} teamWorkouts={teamWorkouts} personalEvents={personalEvents} addEvent={addEvent} updateEvent={updateEvent} addPersonalEvent={addPersonalEvent} updatePersonalEvent={updatePersonalEvent} deleteEvent={deleteEvent} deletePersonalEvent={deletePersonalEvent} importEvents={importEvents} groups={groupsList} addGroup={addGroup} updateGroupMembers={updateGroupMembers} deleteGroup={deleteGroup} invites={invites} allUsers={allUsers} chatGroups={chatGroups} />}
-          {activeTab === "messages" && <MessagesPage onOpenDocument={openFromChat} renameChatGroup={renameChatGroup} user={effUser} activeTeamId={activeTeamId} hasOlderMessages={hasOlderMessages} onLoadOlder={loadOlderMessages} isOrgAdmin={user.role === "orgAdmin"} allUsers={allUsers} messages={messages} addMessage={addMessage} togglePinMessage={togglePinMessage} deleteMessage={deleteMessage} markMessagesRead={markMessagesRead} voteOnPoll={voteOnPoll} reactToMessage={reactToMessage} rosterCount={teamPeopleOf(invites, allUsers).length} chatGroups={chatGroups} addChatGroup={addChatGroup} deleteChatGroup={deleteChatGroup} updateChatGroup={updateChatGroup} onPinChannel={pinChatGroup} groups={groupsList} invites={invites} announcements={announcements} addAnnouncement={addAnnouncement} deleteAnnouncement={deleteAnnouncement} dms={dms} addDM={addDM} markDMsRead={markDMsRead} scheduled={scheduled} addScheduled={addScheduled} deleteScheduled={deleteScheduled} />}
+          {activeTab === "messages" && isHub && teamView && (
+            <div>
+              <div className="px-2 pt-2"><button onClick={() => { setTeamView(null); setLibraryFocus(null); setVideoFocus(null); }} className="min-h-[44px] px-2 text-[15px] font-semibold text-zinc-300 hover:text-white flex items-center gap-1"><ChevronLeft className="w-5 h-5" /> Team room</button></div>
+              <AthleteArea area={teamView} {...trainAreaHero} />
+              {teamView === "library" && <LibraryPage key={libraryFocus?.at || 0} focus={libraryFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} items={libraryItems} activeTeamId={activeTeamId} addItem={addLibraryItem} updateItem={updateLibraryItem} deleteItem={deleteLibraryItem} />}
+              {teamView === "videos" && <VideosPage key={videoFocus?.at || 0} focus={videoFocus} chatGroups={chatGroups} onSendToChat={sendLibraryToChat} user={effUser} videos={videos} addVideo={addVideo} updateVideo={updateVideo} deleteVideo={deleteVideo} importVideos={importVideos} videoFolders={videoFolderDocs} addVideoFolder={addVideoFolder} renameVideoFolder={renameVideoFolder} deleteVideoFolder={deleteVideoFolder} />}
+            </div>
+          )}
+          {activeTab === "messages" && isHub && !teamView && <MessagesPage key={chatFocus?.at || "team-room"} initialChannel={hubChannel} listEyebrow={`${getTeamShortName(activeTeamId)} / Brophy`} listTitle="Team room" listFooter={<TeamResources videos={videos.length} documents={libraryItems.length} onOpen={setTeamView} />} onOpenDocument={openFromChat} renameChatGroup={renameChatGroup} user={effUser} activeTeamId={activeTeamId} hasOlderMessages={hasOlderMessages} onLoadOlder={loadOlderMessages} isOrgAdmin={user.role === "orgAdmin"} allUsers={allUsers} messages={messages} addMessage={addMessage} togglePinMessage={togglePinMessage} deleteMessage={deleteMessage} markMessagesRead={markMessagesRead} voteOnPoll={voteOnPoll} reactToMessage={reactToMessage} rosterCount={teamPeopleOf(invites, allUsers).length} chatGroups={chatGroups} addChatGroup={addChatGroup} deleteChatGroup={deleteChatGroup} updateChatGroup={updateChatGroup} onPinChannel={pinChatGroup} groups={groupsList} invites={invites} announcements={announcements} addAnnouncement={addAnnouncement} deleteAnnouncement={deleteAnnouncement} dms={dms} addDM={addDM} markDMsRead={markDMsRead} scheduled={scheduled} addScheduled={addScheduled} deleteScheduled={deleteScheduled} />}
+          {activeTab === "messages" && !isHub && <MessagesPage key={chatFocus?.at || "chat"} initialChannel={coachChannel} onOpenDocument={openFromChat} renameChatGroup={renameChatGroup} user={effUser} activeTeamId={activeTeamId} hasOlderMessages={hasOlderMessages} onLoadOlder={loadOlderMessages} isOrgAdmin={user.role === "orgAdmin"} allUsers={allUsers} messages={messages} addMessage={addMessage} togglePinMessage={togglePinMessage} deleteMessage={deleteMessage} markMessagesRead={markMessagesRead} voteOnPoll={voteOnPoll} reactToMessage={reactToMessage} rosterCount={teamPeopleOf(invites, allUsers).length} chatGroups={chatGroups} addChatGroup={addChatGroup} deleteChatGroup={deleteChatGroup} updateChatGroup={updateChatGroup} onPinChannel={pinChatGroup} groups={groupsList} invites={invites} announcements={announcements} addAnnouncement={addAnnouncement} deleteAnnouncement={deleteAnnouncement} dms={dms} addDM={addDM} markDMsRead={markDMsRead} scheduled={scheduled} addScheduled={addScheduled} deleteScheduled={deleteScheduled} />}
           </div>
           </Suspense>
         </main>
@@ -1612,7 +1672,7 @@ export default function TeamHubRolesApp() {
               const Icon = t.icon; const active = activeTab === t.id;
               const badge = t.id === "messages" ? chatUnread : 0;
               return (
-                <button key={t.id} onClick={() => { setTrainView(null); setLibraryFocus(null); setVideoFocus(null); setStatsFocus(null); setTab(t.id); }} aria-current={active ? "page" : undefined} className="relative flex flex-col items-center justify-center min-h-[56px] pt-2 pb-1 gap-1">
+                <button key={t.id} onClick={() => { setTrainView(null); setTeamView(null); setChatFocus(null); setLibraryFocus(null); setVideoFocus(null); setStatsFocus(null); setTab(t.id); }} aria-current={active ? "page" : undefined} className="relative flex flex-col items-center justify-center min-h-[56px] pt-2 pb-1 gap-1">
                   <span className={`absolute top-0 h-[3px] w-8 rounded-b-full transition-colors ${active ? "bg-brand-bright" : "bg-transparent"}`} aria-hidden="true" />
                   <span className="relative">
                     <Icon className={`w-[22px] h-[22px] transition-colors ${active ? "text-white" : "text-zinc-500"}`} strokeWidth={active ? 2.25 : 2} />

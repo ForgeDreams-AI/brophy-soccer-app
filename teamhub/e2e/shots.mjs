@@ -36,6 +36,7 @@ const args = process.argv.slice(2)
 const onlyArg = args.includes('--only') ? args[args.indexOf('--only') + 1] || '' : ''
 const only = onlyArg ? onlyArg.split(',').map((s) => s.trim()).filter(Boolean) : null
 
+let PLAYER_UID = ''
 let TODAY = ''
 const written = []
 const failures = []
@@ -44,8 +45,8 @@ let browser
 // ── helpers ─────────────────────────────────────────────────────────────────
 // A fresh phone. By default the intro, the welcome tour and the push prompts
 // are marked as already seen, so each screen shows only itself.
-async function phone({ intro = false, tour = false, version = null, team = 'varsity' } = {}) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark', reducedMotion: 'no-preference', timezoneId: 'America/Phoenix', locale: 'en-US' })
+async function phone({ intro = false, tour = false, version = null, team = 'varsity', width = 390 } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark', reducedMotion: 'no-preference', timezoneId: 'America/Phoenix', locale: 'en-US' })
   await context.addInitScript(({ today, intro, tour, team }) => {
     try {
       if (!intro) localStorage.setItem('brophy_intro_day', today)
@@ -352,10 +353,10 @@ const AREAS = {
   async chat(shot, A) {
     const page = await phone()
     await signIn(page, 'player')
-    await navTab(page, 'Chat')
+    await navTab(page, 'Team')
     await step(A, 'list', async () => { await shot(page, 'channels') })
     await step(A, 'team-channel', async () => {
-      await text(page, 'Team').click(); await shot(page, 'team-channel')
+      await page.locator('main').getByText('Team', { exact: true }).first().click(); await shot(page, 'team-channel')
     })
     await step(A, 'poll', async () => {
       await page.getByText('Team dinner before the tournament?').first().scrollIntoViewIfNeeded()
@@ -370,11 +371,11 @@ const AREAS = {
       await back(page)
     })
     await step(A, 'captains', async () => {
-      await fresh(page); await navTab(page, 'Chat'); await settle(page, 300)
+      await fresh(page); await navTab(page, 'Team'); await settle(page, 300)
       await text(page, 'Captains').click(); await shot(page, 'group-channel')
     })
     await step(A, 'dm', async () => {
-      await fresh(page); await navTab(page, 'Chat'); await settle(page, 300)
+      await fresh(page); await navTab(page, 'Team'); await settle(page, 300)
       await page.getByText(/Ryan Whitfield|Coach/).first().click(); await shot(page, 'dm-thread')
     })
     await page.context().close()
@@ -506,6 +507,27 @@ const AREAS = {
     await page.context().close()
   },
 
+  // Player Hub (v2.2): the five player tabs, the jersey profile and the
+  // check-in, at the narrowest, common and widest phone widths.
+  async hub(shot, A) {
+    const focus = (page) => page.evaluate((uid) => localStorage.setItem(`brophy:athlete:v1:${encodeURIComponent(uid)}:plan`, JSON.stringify({ name: 'Start every league game', date: '2027-02-20', weekly: 3, target: 8, notes: [{ id: 'n1', title: 'Scan before you receive', body: 'Two looks over the shoulder before the ball arrives.', tags: '', pin: true, updated: '2026-12-20' }] })), PLAYER_UID)
+    for (const width of [390, 320, 430]) {
+      const tag = width === 390 ? '' : `-${width}`
+      const page = await phone({ width })
+      await signIn(page, 'player')
+      await focus(page); await fresh(page)
+      await step(A, `home${tag}`, async () => { await text(page, 'Up next').waitFor({ timeout: 15000 }).catch(() => {}); await shot(page, `home${tag}`); if (!tag) await shot(page, 'home-full', { fullPage: true }) })
+      await step(A, `performance${tag}`, async () => { await navTab(page, 'Performance'); await settle(page, 600); await shot(page, `performance${tag}`); if (!tag) await shot(page, 'performance-full', { fullPage: true }) })
+      await step(A, `profile${tag}`, async () => { await page.getByRole('button', { name: 'Open player profile' }).click(); await settle(page, 600); await shot(page, `profile${tag}`); if (!tag) { await sheet(page).getByRole('button', { name: 'Previous 5' }).click(); await shot(page, 'profile-previous5') } await back(page) })
+      if (tag) { await page.context().close(); continue }
+      await step(A, 'train', async () => { await navTab(page, 'Train'); await settle(page, 600); await shot(page, 'train'); await shot(page, 'train-full', { fullPage: true }) })
+      await step(A, 'team', async () => { await navTab(page, 'Team'); await settle(page, 400); await shot(page, 'team-room'); await shot(page, 'team-room-full', { fullPage: true }) })
+      await step(A, 'team-film', async () => { await page.getByRole('button', { name: /Film room/ }).first().click(); await settle(page, 400); await shot(page, 'team-film') })
+      await step(A, 'checkin', async () => { await navTab(page, 'Home'); await settle(page, 300); await text(page, 'Wellness check-in').scrollIntoViewIfNeeded(); await shot(page, 'checkin') })
+      await page.context().close()
+    }
+  },
+
   async empty(shot, A) {
     // JV A has no events, plans, games or chat: the coach switches to it.
     const page = await phone({ team: 'jva' })
@@ -551,6 +573,7 @@ let code = 0
 try {
   const s = await seed()
   TODAY = s.today
+  PLAYER_UID = s.uid.player
   console.log(`seeded ${s.docCount} docs (today ${TODAY})`)
   await server.listen()
   browser = await chromium.launch()
