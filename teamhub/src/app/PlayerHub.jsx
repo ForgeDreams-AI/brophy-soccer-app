@@ -11,6 +11,8 @@ import { athleteKey } from "../lib/athleteDay";
 import { durationMin, keptGoal, liftsThisWeek, myAppearances, nextEvent, POSITION_NAMES, STAT_GROUPS, trend, windowTotals } from "../lib/playerHub";
 import { getTeam } from "../data/teams";
 import { formatHourTime } from "./shared";
+import { useMyDevItems } from "../data/useCoachDev";
+import { DevItemList } from "./CoachHubViews";
 
 const card = "rounded-[19px] border border-white/[0.08] p-[15px]";
 const cardBg = { background: "linear-gradient(180deg, #202025 0%, #141417 100%)" };
@@ -174,6 +176,8 @@ export function PlayerProfileSheet({ user, activeTeamId, positionsByUid = {}, je
   const keeper = keptGoal(apps.slice(win, win + 5)) || positionsByUid[user.uid] === "GK";
   const { pinned, goal } = useMyFocus(user?.uid);
   const pos = positionsByUid[user.uid] || "";
+  const coachPlanRaw = useMyDevItems(user?.uid, activeTeamId);
+  const coachPlan = Array.isArray(coachPlanRaw) ? coachPlanRaw : [];
   const team = getTeam(activeTeamId);
   const closeRef = useRef(null);
   useEffect(() => {
@@ -232,6 +236,12 @@ export function PlayerProfileSheet({ user, activeTeamId, positionsByUid = {}, je
             </>
           ) : <p className="text-[14px] text-zinc-400">Pin a focus cue or set a goal in Train → Athlete OS.</p>}
         </div>
+        {coachPlan.length > 0 && (
+          <div className="space-y-2">
+            <h3 className="font-display text-[23px] text-white">From your coaches</h3>
+            <DevItemList items={coachPlan} />
+          </div>
+        )}
         <button onClick={onOpenSettings} className="press w-full min-h-[48px] rounded-xl bg-[#F7F7FA] text-ink-950 px-4 flex items-center justify-between text-[15px] font-semibold">
           Settings &amp; sign out<Settings className="w-5 h-5" aria-hidden="true" />
         </button>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { blockTimeline, coachPriority, nextGame, pooledWindow, rsvpCounts } from "./coachHub";
+import { blockTimeline, coachPriority, compareWindows, finishedRows, INSIGHT_METRICS, nextGame, pooledWindow, rsvpCounts, validateLineup } from "./coachHub";
+import { teamTotals } from "./gameStats";
 
 const day = "2026-12-23";
 const evs = [
@@ -81,5 +82,38 @@ describe("pooledWindow", () => {
   it("short windows report the real game count", () => {
     expect(pooledWindow(rows.slice(0, 3), 0, 5).games).toBe(3);
     expect(pooledWindow([], 0, 5)).toMatchObject({ games: 0, rate: null, perGame: null });
+  });
+});
+
+
+describe("Insights windows on real game events", () => {
+  const games = Array.from({ length: 7 }, (_, i) => ({ id: `g${i}`, date: `2026-11-${String(10 + i).padStart(2, "0")}`, status: i === 6 ? "live" : "final", homeAway: i % 2 ? "away" : "home" }));
+  const ev = (gameId, type, n) => Array.from({ length: n }, (_, k) => ({ gameId, type, uid: "p", ms: k, ts: k }));
+  const events = games.flatMap((g, i) => [...ev(g.id, "shot_on", 2), ...ev(g.id, "shot_off", i), ...ev(g.id, "goal", 1)]);
+  it("counts a goal once as a shot on target and skips unfinished games", () => {
+    const rows = finishedRows(games, events, teamTotals);
+    expect(rows).toHaveLength(6);
+    expect(rows[0].t).toMatchObject({ shots: 3 + 5, shotsOn: 3, goals: 1 });
+    const pct = compareWindows(rows, INSIGHT_METRICS[0], 5);
+    expect(pct.last.games).toBe(5);
+    expect(pct.prev.games).toBe(1);
+    // last five: games 5..1 → shots 8+7+6+5+4 = 30, on target 15.
+    expect([pct.last.num, pct.last.den]).toEqual([15, 30]);
+    expect(pct.last.value).toBeCloseTo(0.5);
+  });
+  it("venue filter", () => {
+    expect(finishedRows(games, events, teamTotals, "away").every((r) => r.game.homeAway === "away")).toBe(true);
+    expect(finishedRows(games, events, teamTotals, "home")).toHaveLength(3);
+  });
+});
+
+describe("validateLineup", () => {
+  const ok = [{ label: "GK", uid: "k" }, ...["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"].map((u) => ({ label: "", uid: u }))];
+  it("passes a full, valid line-up", () => { expect(validateLineup(ok)).toEqual([]); });
+  it("flags empty spots, missing keeper, duplicates and unavailable players", () => {
+    const bad = [{ label: "GK", uid: "" }, { label: "", uid: "a" }, { label: "", uid: "a" }, { label: "", uid: "" }];
+    expect(validateLineup(bad, { unavailable: ["a"], nameOf: (u) => u.toUpperCase() })).toEqual([
+      "2 spots are empty", "No keeper picked", "A is in the line-up 2 times", "A said they can't play",
+    ]);
   });
 });

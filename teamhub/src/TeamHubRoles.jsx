@@ -24,6 +24,8 @@ import { MyFocusCard, MyWeek, PlayerPerformancePage, PlayerProfileSheet, TeamRes
 import { jerseyFor } from "./data/rosterPositions";
 import { nextEvent } from "./lib/playerHub";
 import { CoachToday, CoachSection, CountBadge, LiveDot } from "./app/CoachHub";
+import { InsightsTab, MatchTabTop, PracticeTabTop } from "./app/CoachHubViews";
+import { useCoachDev } from "./data/useCoachDev";
 import { coachHubEnabled } from "./lib/flags";
 import { useSeasonCast } from "./components/game/Gamecast";
 import { isLockedOutRole } from "./lib/teamRoles";
@@ -639,6 +641,7 @@ export default function TeamHubRolesApp() {
   const deleteLibraryItem = (id) => deleteDoc(doc(db, "libraryItems", id));
 
   // Drills, practice plans, programs and line-ups: see data/useCoachPlans.js.
+  const coachDev = useCoachDev({ user, activeTeamId, enabled: isCoach && !noData });
   const { drills, addDrill, updateDrill, deleteDrill, practices: teamPractices, addPractice, updatePractice, deletePractice, programs, addProgram, updateProgram, sharedPrograms, loadPlans, copyProgram, deleteProgram, lineups, addLineup, updateLineup, deleteLineup } = useCoachPlans({ user, activeTeamId, noData, isCoach });
   const practices = useOlderPlans({ events, practices: teamPractices, isCoach });
 
@@ -1717,20 +1720,23 @@ export default function TeamHubRolesApp() {
               { id: "plans", icon: ClipboardList, title: "Practice plans & drills", sub: `${practices.length} plans · ${programs.length} programs · drill library`, onClick: () => openCoachTool("practice") },
               { id: "gym", icon: Dumbbell, title: "Workouts", sub: teamWorkouts.length ? `${teamWorkouts.length} team workouts · players' lift logs` : "Team workouts and lift logs", onClick: () => { setTrainView("gym"); setTab("train"); } },
               { id: "nutrition", icon: Apple, title: "Nutrition", sub: "Recipes and meal guidance", onClick: () => { setTrainView("nutrition"); setTab("train"); } },
-            ]} />
+            ]} top={<PracticeTabTop key={activeTeamId} events={events} practices={shownPractices} drills={drills} todayKey={today} nowHM={nowHM} updatePractice={updatePractice} onOpenPlan={(id) => openCoachTool("practice", { planId: id })} onAttachPlan={() => setTab("calendar")} />} />
           )}
           {isCoachHub && !coachView && activeTab === "match" && (
             <CoachSection eyebrowText={`${getTeamShortName(activeTeamId)} / Game day`} title="Match" items={[
               { id: "gameday", icon: Goal, title: "Line-up builder", sub: `${lineups.length} saved line-ups · formations · share`, onClick: () => openCoachTool("gameday") },
               { id: "stats", icon: Radio, title: "Track a game", sub: "Live tracker, finished games, reports and exports", onClick: () => openCoachTool("stats"), badge: <LiveDot n={liveGames.length} /> },
-            ]} />
+            ]} top={<MatchTabTop key={activeTeamId} user={effUser} activeTeamId={activeTeamId} events={events} todayKey={today} nowHM={nowHM} lineups={lineups} nameOf={(u) => allUsers.find((x) => (x.id || x.uid) === u)?.name || "A player"} onOpenLineups={() => openCoachTool("gameday")} onOpenGame={(id) => openCoachTool("stats", { gameId: id })} />} />
           )}
           {isCoachHub && !coachView && activeTab === "insights" && (
-            <CoachSection eyebrowText={`${getTeamShortName(activeTeamId)} / Coaches only`} title="Insights" items={[
-              { id: "intel", icon: Brain, title: "Intelligence", sub: "Last five vs previous five, players, passing, data quality", onClick: () => openCoachTool("intel") },
-              { id: "season", icon: BarChart3, title: "Season stats", sub: "Every finished game, leaders and player reports", onClick: () => openCoachTool("stats") },
-              { id: "film", icon: PlayCircle, title: "Film room", sub: videos.length ? `${videos.length} videos` : "Game film and clips", onClick: () => { setTrainView("videos"); setTab("train"); } },
-            ]} />
+            <InsightsTab key={activeTeamId} user={effUser} activeTeamId={activeTeamId} dev={coachDev} positionsByUid={positionsByUid}
+              players={allUsers.filter((p) => p.role === "player" && (p.teamIds || []).includes(activeTeamId))}
+              jerseyOf={(p) => jerseyFor(p, activeTeamId)}
+              sectionItems={{ eyebrow: `${getTeamShortName(activeTeamId)} / Coaches only`, items: [
+                { id: "intel", icon: Brain, title: "Intelligence", sub: "Players, passing, season trends, data quality", onClick: () => openCoachTool("intel") },
+                { id: "season", icon: BarChart3, title: "Season stats", sub: "Every finished game, leaders and player reports", onClick: () => openCoachTool("stats") },
+                { id: "film", icon: PlayCircle, title: "Film room", sub: videos.length ? `${videos.length} videos` : "Game film and clips", onClick: () => { setTrainView("videos"); setTab("train"); } },
+              ] }} />
           )}
           {isCoachHub && !coachView && activeTab === "team" && (
             <CoachSection eyebrowText={`${getTeamShortName(activeTeamId)} / Staff`} title="Team" items={[

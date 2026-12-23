@@ -123,10 +123,11 @@ export function CoachToday({ activeTeamId, todayKey, nowHM, events = [], liveGam
 
 // ─── Section pages (Practice, Match, Insights, Team) ───────────────────────
 // items: [{ id, icon, title, sub, onClick, badge? }]
-export function CoachSection({ eyebrowText, title, items = [], children = null }) {
+export function CoachSection({ eyebrowText, title, items = [], children = null, top = null }) {
   return (
     <div className="px-[18px] pt-5 pb-6 space-y-[10px]">
       <CoachTitle eyebrowText={eyebrowText} title={title} />
+      {top && <div className="pt-2">{top}</div>}
       <div className="pt-2 space-y-[10px]">
         {items.map((i) => <Row key={i.id} icon={i.icon} title={i.title} sub={i.sub} onClick={i.onClick} badge={i.badge || null} />)}
       </div>

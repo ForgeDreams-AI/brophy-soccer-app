@@ -39,38 +39,41 @@ with `localStorage.setItem("coachHub", "off")`.
 - [x] Pooled last-five vs previous-five rates (24/64 = 37.5% vs 15/45 = 33.3%; 4.8 vs 3.0 per game; tested, not yet on screen)
 - [x] Screenshots: `e2e/shots/coach/01–06`
 
-### Step 2: session planning — next
-- [ ] Practice tab: today's session card with proportional timeline and timed block list (uses `blockTimeline`)
-- [ ] Block detail: cues, equipment, setup, diagram, progressions, duration control
-- [ ] Field mode: big timer, pause, next block, back
-- [ ] Confirm before publishing; prompt before leaving an unsaved plan
-- [ ] Attendance and group assignment on the session
+### Step 2: session planning — done
+- [x] Practice tab: next practice card with proportional timeline, start times per block, total minutes, over-slot warning (calendar never changed)
+- [x] Block detail: cues, objectives, how it works, setup, equipment, diagram, progressions; − / + duration
+- [x] Duration changes stay local until Save; Revert discards; leaving the page with unsaved changes asks first
+- [x] Field mode: full-screen countdown, start/pause, previous/next block, "Next:" preview
+- [x] No plan attached → "Attach a plan" (opens the calendar)
+- [ ] Attendance and group assignment from the session card (the calendar's attendance sheet still does this)
 
-### Step 3: Match
-- [ ] Match header with formation picker over the existing line-up builder; tap-to-swap plus a list alternative
-- [ ] Validation: missing players, duplicates, red cards, unavailable players, keeper
-- [ ] Draft swaps never rewrite played minutes; live subs stay timestamped (existing tracker)
-- [ ] After full time: validation queue, report, private notes, PDF / CSV / raw export, preview before sharing
+### Step 3: Match — done (first slice)
+- [x] Line-up check on the newest saved line-up: empty spots, no keeper, duplicates, players who answered "can't make it" for the next game
+- [x] Last result card opens the finished game (validation, report, notes, PDF/CSV/raw export are the existing post-game tools; nothing is sent automatically)
+- [x] Draft swaps vs live subs: unchanged; the builder edits a draft, the tracker records timestamped subs
+- [ ] Formation picker in the Match header; tie a line-up to a specific game
 
-### Step 4: Insights and player files
-- [ ] Insights summary: last five vs previous five with the pooled maths, coverage, opponents, tap a number for its formula
-- [ ] Filters: match, season, opponent, role, minutes
-- [ ] Film notes: opponent, minute, player, topic, cue; link video only with a verified mapping
-- [ ] Coach player file: role, minutes, recent stats, focus, drills, film, milestones
-- [ ] Development items with draft / reviewed / published / archived states, player-view preview, explicit publish. **Needs a new Firestore collection and rules** (coach-only drafts must not be readable by players)
+### Step 4: Insights and player files — done
+- [x] Last five vs previous five: shots on target (pooled), shots, on target, goals, shots against, goals against per game; venue filter; game list and sample size shown; tap any number for its formula and per-game numbers
+- [x] Player files: search by name, number or position; raw last-5 vs previous-5 counts with minutes (no ratings)
+- [x] Development items: draft → reviewed → published → archived; publish asks first; "Player view" preview; players see only their own published items on their profile ("From your coaches")
+- [x] Private staff note per player: coaches only, never sent to players
+- [x] Film notes: game, minute, player or team, topic, cue, optional https link; no invented timestamps
+- [x] Database rules for devItems, devPrivate, filmNotes, with rules tests
+- [ ] Opponent and minutes filters on Insights
 
-### Step 5: checks
-- [ ] 320 / 390 / 430 / desktop screenshots for every coach screen
-- [ ] Rules tests: players can't read unpublished development items or coach notes
-- [ ] Each staff role (head coach, assistant, org admin, stat keeper) walked through
-- [ ] Real-phone check
+### Step 5: checks — done on test data
+- [x] Screenshots at 320, 390, 430 and 1280 (`e2e/shots/coach/`)
+- [x] Rules tests: players can't read drafts, other players' items, private notes or film notes; other squads' coaches can't read or write
+- [ ] Each staff role walked through on a real phone
+- [ ] Real-season data check
 
 ## Open questions / dependencies
-- Development plans and film notes have no home in the database yet (step 4).
+- Database changes for Muse: `DATABASE_CHANGES_2.3.md`.
 - Events have no "objective", "kit" or "field" field; Today shows the practice plan's description as the objective when there is one.
 - Several Today checklist items in the brief (assigned clips, athlete follow-ups, announcement drafts) need data the app doesn't store yet.
 
 ## Tests (latest run)
-- `eslint src e2e` clean · `vitest` 528 passed, 6 skipped · `npm run build` OK
-- `npm run test:e2e` all 5 flows pass on the new coach tabs
+- `eslint src e2e` clean · `vitest` 532 passed, 6 skipped · `npm run build` OK
+- `npm run test:rules` 132 passed · `npm run test:e2e` all 5 flows pass
 - Fixture data only; not yet checked against the real season.

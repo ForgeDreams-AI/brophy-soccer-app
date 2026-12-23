@@ -406,6 +406,36 @@ const AREAS = {
     // Coach Hub tabs (v2.3).
     await step(A, 'today', async () => { await shot(page, 'coach-today'); await shot(page, 'coach-today-full', { fullPage: true }) })
     for (const t of ['Practice', 'Match', 'Insights', 'Team']) await step(A, `tab-${t}`, async () => { await navTab(page, t); await settle(page, 300); await shot(page, `coach-${t.toLowerCase()}`) })
+    await step(A, 'practice-session', async () => {
+      await navTab(page, 'Practice'); await settle(page, 300); await shot(page, 'coach-practice-full', { fullPage: true })
+      const blk = page.locator('main button').filter({ hasText: /minutes$/ }).first()
+      if (await blk.count()) { await blk.click(); await settle(page, 200); await shot(page, 'coach-block'); await page.getByRole('button', { name: 'Close' }).first().click() }
+      const fm = page.getByRole('button', { name: /Field mode/ })
+      if (await fm.count()) { await fm.click(); await settle(page, 200); await shot(page, 'coach-field-mode'); await page.getByRole('button', { name: 'Done' }).click() }
+    })
+    await step(A, 'insights-detail', async () => {
+      await navTab(page, 'Insights'); await settle(page, 600); await shot(page, 'coach-insights-full', { fullPage: true })
+      const m = page.locator('main button').filter({ hasText: 'Shots on target' }).first()
+      if (await m.count()) { await m.click(); await settle(page, 200); await shot(page, 'coach-insight-formula'); await page.getByRole('button', { name: 'Close' }).first().click() }
+      await page.getByText('Player files', { exact: true }).first().click(); await settle(page, 300); await shot(page, 'coach-player-files')
+      await page.locator('main li button').first().click(); await settle(page, 400); await shot(page, 'coach-player-file')
+      await page.getByLabel('Focus').fill('Scan before receiving'); await page.getByRole('button', { name: 'Save draft' }).click(); await settle(page, 500)
+      await page.getByRole('button', { name: 'Publish…' }).first().click(); await settle(page, 200); await shot(page, 'coach-publish-confirm')
+      await page.getByRole('button', { name: 'Publish', exact: true }).click(); await settle(page, 500)
+      await shot(page, 'coach-player-file-full', { fullPage: true })
+      await page.getByRole('button', { name: 'Close' }).first().click()
+      await page.getByRole('button', { name: /Insights/ }).first().click(); await settle(page, 300)
+      await page.getByText('Film notes', { exact: true }).first().click(); await settle(page, 300)
+      await page.getByLabel('Match minute').fill('34'); await page.getByLabel('Topic').fill('Press trigger on their 6'); await page.getByLabel('Coaching cue').fill('Curve the run, cut the pass back')
+      await page.getByRole('button', { name: 'Add note' }).click(); await settle(page, 500); await shot(page, 'coach-film-notes')
+      await page.getByRole('button', { name: /Insights/ }).first().click()
+    })
+    for (const w of [320, 430, 1280]) await step(A, `widths-${w}`, async () => {
+      const p2 = await phone({ width: w }); await signIn(p2, 'coach')
+      await shot(p2, `coach-today-${w}`)
+      for (const t of ['Practice', 'Insights']) { await navTab(p2, t); await settle(p2, 500); await shot(p2, `coach-${t.toLowerCase()}-${w}`) }
+      await p2.context().close()
+    })
     await step(A, 'roster', async () => { await openCoach(page, 'Roster'); await shot(page, 'roster'); await shot(page, 'roster-full', { fullPage: true }) })
     await step(A, 'invites', async () => {
       const inv = page.getByText(/Invite links?|Invites/).first()
