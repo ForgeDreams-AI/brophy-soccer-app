@@ -13,7 +13,11 @@ import { getMessaging } from "firebase/messaging";
 // a throwaway "demo-" project. Never set in a real build.
 const E2E = import.meta.env.VITE_E2E === "1";
 
-const SAME_SITE_AUTH_HOSTS = ["brophy-soccer-app.firebaseapp.com"];
+const SAME_SITE_AUTH_HOSTS = [
+  "brophy-soccer-app.firebaseapp.com",
+  "brophy-soccer-app.web.app",
+  "brophysoccer.forgedreams.ai",
+];
 
 const firebaseConfig = {
   apiKey: "AIzaSyCsKiTGtjJmh9tCHCPQ82oUFLXnUcpUy6Q",
